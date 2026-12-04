@@ -1,0 +1,25 @@
+{
+  "name": "Mayat Paediatric Study Hub",
+  "short_name": "Mayat Paeds",
+  "description": "SA FCPaed Part II Interactive Study Hub \u2014 1,411 MCQs, 1,665 Flashcards, 8-Station CCA/OSCE Guide, ECG Mastery, CHBAH Bara Neonates & Wits Clinical Skills.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
