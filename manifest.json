@@ -1,7 +1,7 @@
 {
   "name": "Mayat Paediatric Study Hub",
   "short_name": "Mayat Paeds",
-  "description": "SA FCPaed Part II Interactive Study Hub \u2014 1,411 Audited MCQs, 1,665 Source-Traced Flashcards & 10 Compendia linked to verifiable official SA guidelines.",
+  "description": "SA FCPaed Part II Interactive Study Hub \u2014 1,411 Audited MCQs, 1,665 Flashcards & 10 Compendia linked to specific primary clinical guidelines.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

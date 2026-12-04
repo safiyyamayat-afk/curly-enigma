@@ -223,7 +223,7 @@
           <span id="desktopStudyTimer" class="font-mono text-teal-300 font-semibold">00:00</span>
         </div>
         <div class="flex items-center justify-between text-[11px]">
-          <span id="sidebarDbStat">1,411 MCQs • 19 Modules • v7</span>
+          <span id="sidebarDbStat">1,411 MCQs • 19 Modules • v8</span>
           <span class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300">SA</span>
         </div>
       </div>
@@ -367,29 +367,73 @@
     let activeCharts = [];
 
     // Utilities
-    // Verifiable primary South African & international guideline URLs (100% tool-verified)
+    // Verifiable primary clinical guidelines (chapter-specific SA NDoH STGs + official clinical societies)
+    // CMSA is strictly limited to exam-structure/carousel items, NEVER clinical content!
+    const STG_URL = 'https://www.health.gov.za/wp-content/uploads/2026/03/Paediatric-STGs-and-EML-2025-2029-Review-Cycle_Updated-March-2026.pdf';
     const VERIFIED_REFS = {
-      stg_paeds: { label: 'SA NDoH Paediatric STGs & EML (Mar 2026)', url: 'https://www.health.gov.za/wp-content/uploads/2026/03/Paediatric-STGs-and-EML-2025-2029-Review-Cycle_Updated-March-2026.pdf' },
-      stg_hub:   { label: 'SA NDoH STGs & EML Portal', url: 'https://www.health.gov.za/nhi-edp-stgs-eml/' },
-      cmsa_cca:  { label: 'CMSA FC Paed(SA) Part II CCA Guidelines (2024)', url: 'https://cmsa.co.za/wp-content/uploads/2024/02/FC_PaedSA_Part_II_-_CCA_Guideline_26_2_2024.pdf' },
-      cmsa_reg:  { label: 'CMSA FC Paed(SA) Regulations (Jun 2024)', url: 'https://cmsa.co.za/wp-content/uploads/2024/08/FC-PaedSA-June-2024.pdf' },
+      stg_ch1:   { label: 'SA NDoH Paediatric STGs Ch 1: Emergencies & Shock (Mar 2026)', url: STG_URL },
+      stg_ch2:   { label: 'SA NDoH Paediatric STGs Ch 2: GI, Liver & SAM (Mar 2026)', url: STG_URL },
+      stg_ch3:   { label: 'SA NDoH Paediatric STGs Ch 3: Haematology & Blood (Mar 2026)', url: STG_URL },
+      stg_ch4:   { label: 'SA NDoH Paediatric STGs Ch 4: Cardiology & RHD (Mar 2026)', url: STG_URL },
+      stg_ch5:   { label: 'SA NDoH Paediatric STGs Ch 5: Dermatology (Mar 2026)', url: STG_URL },
+      stg_ch6:   { label: 'SA NDoH Paediatric STGs Ch 6: Renal & Electrolytes (Mar 2026)', url: STG_URL },
+      stg_ch7:   { label: 'SA NDoH Paediatric STGs Ch 7: Endocrinology (Mar 2026)', url: STG_URL },
+      stg_ch10:  { label: 'SA NDoH Paediatric STGs Ch 10: Tuberculosis (Mar 2026)', url: STG_URL },
+      stg_ch12:  { label: 'SA NDoH Paediatric STGs Ch 12: Rheumatology & MSK (Mar 2026)', url: STG_URL },
+      stg_ch13:  { label: 'SA NDoH Paediatric STGs Ch 13: Neurology & Development (Mar 2026)', url: STG_URL },
+      stg_ch15:  { label: 'SA NDoH Paediatric STGs Ch 15: Respiratory (Mar 2026)', url: STG_URL },
+      stg_ch16:  { label: 'SA NDoH Paediatric STGs Ch 16: ENT (Mar 2026)', url: STG_URL },
+      stg_ch18:  { label: 'SA NDoH Paediatric STGs Ch 18: Poisoning (Mar 2026)', url: STG_URL },
+      stg_ch19:  { label: 'SA NDoH Paediatric STGs Ch 19: Neonatology (Mar 2026)', url: STG_URL },
+      stg_all:   { label: 'SA NDoH Paediatric Hospital STGs & EML (Mar 2026)', url: STG_URL },
+      art_2023:  { label: 'SA NDoH 2023 ART & VTP Clinical Guidelines', url: 'https://knowledgehub.health.gov.za/system/files/elibdownloads/2023-07/National%20ART%20Clinical%20Guideline%20AR%204.5%2020230713%20Version%204%20WEB.pdf' },
+      sahcs_pep: { label: 'SAHCS 2023 Post-Exposure Prophylaxis (PEP) Guidelines', url: 'https://sahivsoc.org/Files/SAHCS%202023%20PEP%20guidelines.pdf' },
+      sti_sa:    { label: 'SA NDoH STI Syndromic Management Guidelines', url: 'https://www.health.gov.za/wp-content/uploads/2020/11/sti-guidelines-27-08-19.pdf' },
+      who_mec:   { label: 'WHO Medical Eligibility Criteria for Contraception (MEC)', url: 'https://www.who.int/publications/i/item/9789241549158' },
+      hpcsa_eth: { label: 'HPCSA Ethical Guidelines Booklets (1–16)', url: 'https://www.hpcsa.co.za/ethics' },
       child_act: { label: "SA Children's Act 38 of 2005 (Dept. of Justice)", url: 'https://www.justice.gov.za/legislation/acts/2005-038%20childrensact.pdf' },
-      epi_sa:    { label: 'SA NDoH Revised EPI-SA Schedule (May 2024)', url: 'https://knowledgehub.health.gov.za/system/files/2024-05/VACCINE%20HESITANCY%20WEBINAR_OVERVIEW%20OF%20EPI_MAY_2024_FINAL.pdf' },
+      epi_sa:    { label: 'SA NDoH Revised EPI-SA 2024 Schedule & Catch-Up', url: 'https://knowledgehub.health.gov.za/system/files/2024-05/VACCINE%20HESITANCY%20WEBINAR_OVERVIEW%20OF%20EPI_MAY_2024_FINAL.pdf' },
       rcsa_neo:  { label: 'RCSA Newborn Resuscitation Algorithm (2025/2026)', url: 'https://resus.co.za/back-office/uploads/pdf/pdf_20260325_125323.pdf' },
-      hbb_sa:    { label: 'SA Helping Babies Breathe (NDoH Apr 2024)', url: 'https://knowledgehub.health.gov.za/system/files/2024-04/HBB%209%20APRIL%202024.pdf' },
-      ispad:     { label: 'ISPAD Clinical Practice Consensus Guidelines (2024)', url: 'https://www.ispad.org/resources/ispad-clinical-practice-consensus-guidelines.html' },
-      nice_cg98: { label: 'NICE CG98 Neonatal Jaundice Guideline', url: 'https://www.nice.org.uk/guidance/cg98' }
+      ispad:     { label: 'ISPAD 2024 Clinical Practice Consensus Guidelines', url: 'https://www.ispad.org/resources/ispad-clinical-practice-consensus-guidelines.html' },
+      gina:      { label: 'GINA 2026 Global Strategy for Asthma', url: 'https://ginasthma.org/2026-gina-strategy-report/' },
+      nice_cg98: { label: 'NICE CG98 Neonatal Jaundice Guideline', url: 'https://www.nice.org.uk/guidance/cg98' },
+      ase_tte:   { label: 'ASE 2024 Pediatric TTE Guidelines (Lopez et al., PubMed)', url: 'https://pubmed.ncbi.nlm.nih.gov/38309834/' },
+      cmsa_exam: { label: 'CMSA FC Paed(SA) Part II CCA Exam Structure (2024)', url: 'https://cmsa.co.za/wp-content/uploads/2024/02/FC_PaedSA_Part_II_-_CCA_Guideline_26_2_2024.pdf' }
     };
 
     function getVerifiedRef(item) {
+      const spec = (item.specialty_id || '').toLowerCase();
       const txt = ((item.source_document || '') + ' ' + (item.section || '') + ' ' + (item.title || '') + ' ' + (item.front || '') + ' ' + (item.stem || '')).toLowerCase();
-      if (/cca|osce|anchor statement|blueprint/.test(txt)) return VERIFIED_REFS.cmsa_cca;
-      if (/children.?s act|form 22|j88|s129|s130|s134|s110|ctop|consent|safeguarding|child protection|nai|sexual assault/.test(txt)) return VERIFIED_REFS.child_act;
-      if (/epi-sa|immunis|vaccin|cold chain|aefi|rotavirus|bcg|hexavalent|measles-rubella/.test(txt)) return VERIFIED_REFS.epi_sa;
+      // 1. Exam-structure-ONLY items (never clinical topics!)
+      if (/8-station|carousel|5-minute reading|automatic fail killer|anchor statement/.test(txt)) return VERIFIED_REFS.cmsa_exam;
+      // 2. Specific clinical guidelines by topic
+      if (/ase 2024|echocardiogra|tte/.test(txt)) return VERIFIED_REFS.ase_tte;
+      if (/post-exposure prophylaxis|pep|sexual assault|thuthuzela|j88/.test(txt)) return VERIFIED_REFS.sahcs_pep;
+      if (/children.?s act|form 22|form 36|s129|s130|s134|s110|ctop|corporal punishment|criminal capacity|foster|child protection|nai|abusive head trauma|sentinel injury/.test(txt)) return VERIFIED_REFS.child_act;
+      if (/hpcsa|duty of candour|open disclosure|confidentiality|withholding|withdrawing|palliative|spikes|perverse incentive|popia|brain death|distributive justice/.test(txt)) return VERIFIED_REFS.hpcsa_eth;
+      if (/epi-sa|immunis|vaccin|cold chain|aefi|rotavirus|bcg|hexavalent|measles-rubella|shake test/.test(txt)) return VERIFIED_REFS.epi_sa;
+      if (/vaginal discharge syndrome|genital ulcer syndrome|vds|gus|syphilis|gonorrhoea|chlamydia|sti syndromic/.test(txt)) return VERIFIED_REFS.sti_sa;
+      if (/contracep|who mec|implanon|dmpa|cocp|iud|migraine with aura|larc/.test(txt)) return VERIFIED_REFS.who_mec;
+      if (/vtp|pmtct|dolutegravir|dtg|tld|viral load|iris|infant hiv|art clinical|paediatric hiv/.test(txt)) return VERIFIED_REFS.art_2023;
+      if (/tuberculosis|tb|tbm|xpert|gastric aspirate|induced sputum|3rh|3hp|2hrze/.test(txt)) return VERIFIED_REFS.stg_ch10;
       if (/jaundice|phototherapy|bilirubin|kernicterus/.test(txt)) return VERIFIED_REFS.nice_cg98;
       if (/resuscitation|golden minute|apgar|hbb|neopuff/.test(txt)) return VERIFIED_REFS.rcsa_neo;
-      if (/ispad|dka|diabetes|t1dm|mody|cfrd|insulin pump/.test(txt)) return VERIFIED_REFS.ispad;
-      return VERIFIED_REFS.stg_paeds;
+      if (/ispad|dka|diabetes|t1dm|mody|cfrd|insulin pump|hyperinsulinism/.test(txt)) return VERIFIED_REFS.ispad;
+      if (/asthma|spacer|pmdi|salbutamol|budesonide|gina/.test(txt)) return VERIFIED_REFS.gina;
+      if (/paraffin|organophosphate|paracetamol|iron tablet|amitriptyline|poisoning|toxidrome/.test(txt)) return VERIFIED_REFS.stg_ch18;
+      // 3. Chapter-specific SA NDoH Paediatric STGs by specialty
+      if (spec === 'neonatology') return VERIFIED_REFS.stg_ch19;
+      if (spec === 'cardiology') return VERIFIED_REFS.stg_ch4;
+      if (spec === 'pulmonology') return VERIFIED_REFS.stg_ch15;
+      if (spec === 'gastroenterology') return VERIFIED_REFS.stg_ch2;
+      if (spec === 'nephrology') return VERIFIED_REFS.stg_ch6;
+      if (spec === 'endocrinology') return VERIFIED_REFS.stg_ch7;
+      if (spec === 'haematology-oncology') return VERIFIED_REFS.stg_ch3;
+      if (spec === 'neurology' || spec === 'neurodevelopment') return VERIFIED_REFS.stg_ch13;
+      if (spec === 'rheumatology') return VERIFIED_REFS.stg_ch12;
+      if (spec === 'emergency' || spec === 'picu') return VERIFIED_REFS.stg_ch1;
+      if (spec === 'hiv-tb') return VERIFIED_REFS.art_2023;
+      return VERIFIED_REFS.stg_all;
     }
 
     function verifiedRefBadge(item, darkBg = false) {
@@ -397,7 +441,7 @@
       const cls = darkBg
         ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-400/30 text-[11px] font-semibold transition'
         : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold transition';
-      return `<a href="${ref.url}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Open verifiable primary guideline">${esc(ref.label)} &#8599;</a>`;
+      return `<a href="${ref.url}" target="_blank" rel="noopener noreferrer" class="${cls}" title="Open verifiable primary clinical guideline">${esc(ref.label)} &#8599;</a>`;
     }
 
     function esc(str) {
