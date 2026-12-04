@@ -691,6 +691,25 @@
       updateEcgCalc(k, val) { ecgCalc[k] = val; render(); },
       setOsceMode(m) { activeOsceMode = m; render(); },
       setWitsSys(id) { activeWitsSys = id; render(); },
+      setSkillsSubtab(t) { activeSkillsSubtab = t; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      setSkillsSys(id) { activeSkillsSys = id; render(); },
+      toggleSkillCheck(k) { skillsChecked[k] = !skillsChecked[k]; saveSkillsChecked(); render(); },
+      openEcgFlashcards() {
+        activeFc.deckSpec = 'cardiology';
+        activeFc.filter = 'all';
+        activeFc.idx = 0;
+        activeFc.flipped = false;
+        HUB.navigate('flashcards');
+      },
+      openEcgMcqs() { HUB.practiceSpecialty('cardiology'); },
+      openDangorFlashcards() {
+        activeFc.deckSpec = 'social-community';
+        activeFc.filter = 'all';
+        activeFc.idx = 0;
+        activeFc.flipped = false;
+        HUB.navigate('flashcards');
+      },
+      openDangorMcqs() { HUB.practiceSpecialty('social-community'); },
 
       navigate,
       openImageModal,
@@ -2470,10 +2489,12 @@
                 </div>
               </div>
 
-              ${cur.key_clues && cur.key_clues.length ? `
+              ${cur.key_clues && (Array.isArray(cur.key_clues) ? cur.key_clues.length : String(cur.key_clues).trim()) ? `
                 <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
                   <div class="text-xs font-extrabold text-amber-900 mb-1.5">High-Yield Peripheral Syndromes &amp; Key Clues</div>
-                  <ul class="list-disc pl-5 text-xs text-amber-950 space-y-1">${cur.key_clues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+                  ${Array.isArray(cur.key_clues)
+                    ? `<ul class="list-disc pl-5 text-xs text-amber-950 space-y-1">${cur.key_clues.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`
+                    : `<p class="text-xs text-amber-950 leading-relaxed">${esc(cur.key_clues)}</p>`}
                 </div>
               ` : ''}
 
