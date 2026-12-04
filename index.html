@@ -223,7 +223,7 @@
           <span id="desktopStudyTimer" class="font-mono text-teal-300 font-semibold">00:00</span>
         </div>
         <div class="flex items-center justify-between text-[11px]">
-          <span id="sidebarDbStat">1,411 MCQs • 19 Modules</span>
+          <span id="sidebarDbStat">1,411 MCQs • 19 Modules • v6</span>
           <span class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300">SA</span>
         </div>
       </div>
@@ -690,6 +690,18 @@
       setEcgAtlas(idx) { activeEcgAtlasIdx = idx; render(); },
       updateEcgCalc(k, val) { ecgCalc[k] = val; render(); },
       setOsceMode(m) { activeOsceMode = m; render(); },
+      setOscePlaybook(id) { activeOscePlaybook = id; render(); },
+      openOsceFlashcards() {
+        activeFc.deckSpec = 'social-community';
+        activeFc.filter = 'all';
+        activeFc.idx = 0;
+        activeFc.flipped = false;
+        HUB.navigate('flashcards');
+      },
+      openOsceNotes() {
+        activeSpecId = 'social-community';
+        HUB.navigate('library');
+      },
       setWitsSys(id) { activeWitsSys = id; render(); },
       setSkillsSubtab(t) { activeSkillsSubtab = t; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setSkillsSys(id) { activeSkillsSys = id; render(); },
@@ -5308,7 +5320,9 @@
   <script>
     if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js').then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
       });
     }
   </script>
