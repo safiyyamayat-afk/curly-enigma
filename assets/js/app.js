@@ -1250,7 +1250,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <button type="button" onclick="HUB.navigate('osce')" class="quick-launch-btn p-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-left">OSCE &amp; Viva (${getHubCounts().osce})</button>
                 <button type="button" onclick="HUB.navigate('high-yield')" class="quick-launch-btn p-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-left">High-Yield Matrices</button>
                 <button type="button" onclick="HUB.navigate('reference')" class="quick-launch-btn p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-left">SA EPI &amp; RTHB Ref</button>
-                <button type="button" onclick="HUB.navigate('bedside-manual')" class="col-span-2 p-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-left flex items-center justify-between"><span>How to Examine &amp; Not Freeze (7-Step • Age 0–18 • 98 Approaches • 13 OSCEs)</span><span class="text-[10px] bg-emerald-950/70 text-white px-2 py-0.5 rounded">NEW Manual</span></button>
+                <button type="button" onclick="HUB.navigate('bedside-manual')" class="col-span-2 p-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-left flex items-center justify-between"><span>Approaching a Patient (Anti-Freeze • Age 0–18 • 98 Approaches • 13 OSCEs)</span><span class="text-[10px] bg-emerald-950/70 text-white px-2 py-0.5 rounded">NEW Manual</span></button>
                 <button type="button" onclick="HUB.navigate('neonatal')" class="col-span-2 p-2.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-semibold text-left flex items-center justify-between"><span>Neonatal Teaching (CHBAH Resus → NICU)</span><span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">11 Modules</span></button>
                 <button type="button" onclick="HUB.navigate('ecg')" class="col-span-2 p-2.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-left flex items-center justify-between"><span>ECG Mastery: Zero → Paediatric Cardiologist (7 Stages)</span><span class="text-[10px] bg-rose-900/60 px-1.5 py-0.5 rounded">0→Pro</span></button>
                 <button type="button" onclick="HUB.navigate('procedures')" class="col-span-2 p-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-left flex items-center justify-between"><span>Procedures &amp; Imaging: CUS • ECG • DKA • CXR • Echo • 50 SOPs</span><span class="text-[10px] bg-teal-900/60 px-2 py-0.5 rounded">Interactive</span></button>
@@ -7344,7 +7344,7 @@ create policy "Users manage own progress only"
               <span class="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white font-bold">SA Registrar Bedside Manual</span>
               <span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 font-semibold">11 Modules • 98 Presentations • 13 CMSA OSCEs</span>
             </div>
-            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">How to Examine a Child &amp; Never Freeze on Rounds</h1>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Approaching a Patient — How to Examine &amp; Never Freeze</h1>
             <p class="text-xs sm:text-sm text-slate-200 max-w-3xl leading-relaxed">${esc(M.meta.subtitle)} Anchored to ${esc(M.meta.evidenceAnchor)}.</p>
           </div>
 
