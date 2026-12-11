@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mayat-study-hub-v9';
+const CACHE_NAME = 'mayat-study-hub-v10';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -13,7 +13,6 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Network-First strategy: always load latest GitHub Pages update when online; fallback to cache offline
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   event.respondWith(
