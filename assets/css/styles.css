@@ -296,3 +296,9 @@ html.dark .text-violet-700,
 html.dark .text-violet-800 {
   color: #c4b5fd !important;
 }
+
+/* High-contrast active sidebar badge pill (WCAG 2.1 AA >= 4.5:1) */
+.nav-item.active > span:last-child {
+  background-color: #042f2e !important;
+  color: #ffffff !important;
+}

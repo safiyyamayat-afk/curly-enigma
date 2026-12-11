@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'mayat-hub-v12.1.0';
+const CACHE_VERSION = 'mayat-hub-v12.2.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -6,7 +6,8 @@ const CORE_ASSETS = [
   './assets/js/app.js',
   './assets/data/hub-db.js',
   './assets/data/hub-curated.js',
-  './assets/data/hub-images.js'
+  './assets/data/hub-images.js',
+  './assets/data/hub-registrar-manual.js'
 ];
 
 self.addEventListener('install', (event) => {

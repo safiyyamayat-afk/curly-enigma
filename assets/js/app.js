@@ -770,7 +770,46 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     });
 
     // Global helper functions exposed for clean dynamic buttons
+    // Bedside Examination & Anti-Freeze Manual UI State
+    let bmTab = 'antifreeze';
+    let bmAgeCode = '3A';
+    let bmSysCode = '4A';
+    let bmDomain = 'ALL';
+    let bmQuery = '';
+    let bmExpandedPres = null;
+    let bmScenarioSub = 'osce';
+    let bmRapidQuery = '';
+    let bmRevealedTemplates = {};
+    let bmColdCallIdx = null;
+    let bmWardSub = 'ward';
+    let bmExpandedOsce = { 1: true };
+
     window.HUB = {
+      setBmTab(t) { bmTab = t; render(); },
+      setBmAge(c) { bmAgeCode = c; render(); },
+      setBmSys(c) { bmSysCode = c; render(); },
+      setBmDomain(d) { bmDomain = d; bmExpandedPres = null; render(); },
+      setBmQuery(q) { bmQuery = q || ''; render(); const el = document.getElementById('bmPresSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      toggleBmPres(code) { bmExpandedPres = (bmExpandedPres === code) ? null : code; render(); },
+      setBmScenarioSub(s) { bmScenarioSub = s; render(); },
+      setBmRapidQuery(q) { bmRapidQuery = q || ''; render(); const el = document.getElementById('bmRapidSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      toggleBmTemplate(idx) { bmRevealedTemplates[idx] = !bmRevealedTemplates[idx]; render(); },
+      revealAllBmTemplates(show) {
+        const list = (window.SA_REGISTRAR_MANUAL && window.SA_REGISTRAR_MANUAL.antiFreeze && window.SA_REGISTRAR_MANUAL.antiFreeze.verbalTemplates) || [];
+        list.forEach((_, i) => { bmRevealedTemplates[i] = !!show; });
+        render();
+      },
+      randomColdCall() {
+        const list = (window.SA_REGISTRAR_MANUAL && window.SA_REGISTRAR_MANUAL.antiFreeze && window.SA_REGISTRAR_MANUAL.antiFreeze.verbalTemplates) || [];
+        if (!list.length) return;
+        let next = Math.floor(Math.random() * list.length);
+        if (list.length > 1 && next === bmColdCallIdx) next = (next + 1) % list.length;
+        bmColdCallIdx = next;
+        bmRevealedTemplates[next] = false;
+        render();
+      },
+      toggleBmOsce(num) { bmExpandedOsce[num] = !bmExpandedOsce[num]; render(); },
+      setBmWardSub(s) { bmWardSub = s; render(); },
       setNeoModule(id) { activeNeoModule = id; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setNeoWeight(val) { neoResusWeight = parseFloat(val) || 3.0; render(); },
       setThompson(k, val) { neoThompson[k] = Number(val) || 0; render(); },
@@ -1211,6 +1250,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <button type="button" onclick="HUB.navigate('osce')" class="quick-launch-btn p-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-left">OSCE &amp; Viva (${getHubCounts().osce})</button>
                 <button type="button" onclick="HUB.navigate('high-yield')" class="quick-launch-btn p-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-left">High-Yield Matrices</button>
                 <button type="button" onclick="HUB.navigate('reference')" class="quick-launch-btn p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-left">SA EPI &amp; RTHB Ref</button>
+                <button type="button" onclick="HUB.navigate('bedside-manual')" class="col-span-2 p-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-left flex items-center justify-between"><span>How to Examine &amp; Not Freeze (7-Step • Age 0–18 • 98 Approaches • 13 OSCEs)</span><span class="text-[10px] bg-emerald-950/70 text-white px-2 py-0.5 rounded">NEW Manual</span></button>
                 <button type="button" onclick="HUB.navigate('neonatal')" class="col-span-2 p-2.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-semibold text-left flex items-center justify-between"><span>Neonatal Teaching (CHBAH Resus → NICU)</span><span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">11 Modules</span></button>
                 <button type="button" onclick="HUB.navigate('ecg')" class="col-span-2 p-2.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-left flex items-center justify-between"><span>ECG Mastery: Zero → Paediatric Cardiologist (7 Stages)</span><span class="text-[10px] bg-rose-900/60 px-1.5 py-0.5 rounded">0→Pro</span></button>
                 <button type="button" onclick="HUB.navigate('procedures')" class="col-span-2 p-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-left flex items-center justify-between"><span>Procedures &amp; Imaging: CUS • ECG • DKA • CXR • Echo • 50 SOPs</span><span class="text-[10px] bg-teal-900/60 px-2 py-0.5 rounded">Interactive</span></button>
@@ -6809,6 +6849,517 @@ create policy "Users manage own progress only"
 
     // ================= MASTER RENDER & EVENT BINDING =================
 
+    function formatBmParagraphs(text) {
+      if (!text) return '';
+      return String(text)
+        .split(/\n\n+/)
+        .map(block => {
+          const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+          if (!lines.length) return '';
+          if (lines.every(l => l.startsWith('•') || l.startsWith('- '))) {
+            return '<ul class="list-disc pl-5 space-y-1 text-sm text-slate-700">' +
+              lines.map(l => '<li>' + esc(l.replace(/^[•-]\s*/, '')) + '</li>').join('') + '</ul>';
+          }
+          return '<p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">' + esc(lines.join('\n')) + '</p>';
+        })
+        .join('');
+    }
+
+    function renderBedsideManual() {
+      const M = window.SA_REGISTRAR_MANUAL;
+      if (!M) {
+        return '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-700">Bedside Examination Manual dataset is loading. Please refresh the page.</div>';
+      }
+
+      const tabs = [
+        { id: 'antifreeze', label: 'Anti-Freeze & Cold-Call' },
+        { id: 'age', label: 'Age-Based Exam (0–18 yr)' },
+        { id: 'systematic', label: 'Systematic Exam (4A–4F)' },
+        { id: 'presentations', label: '98 Presenting Complaints' },
+        { id: 'scenarios', label: '33 Scenarios & 13 OSCEs' },
+        { id: 'ward', label: 'Ward Rounds, Emergencies & Labs' }
+      ];
+
+      let bodyHtml = '';
+
+      if (bmTab === 'antifreeze') {
+        const af = M.antiFreeze;
+        const coldCallItem = (bmColdCallIdx !== null && af.verbalTemplates[bmColdCallIdx]) ? af.verbalTemplates[bmColdCallIdx] : null;
+        bodyHtml = `
+          <div class="space-y-6">
+            <!-- Cold-Call Simulator Banner -->
+            <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Consultant Cold-Call Drill — Don't Freeze Under Pressure</h2>
+                  <p class="text-xs text-slate-600 mt-0.5">Hit the button below to simulate a consultant putting you on the spot on ward rounds or in the CMSA viva. Say your 7-step opening out loud before revealing the registrar template.</p>
+                </div>
+                <button type="button" onclick="HUB.randomColdCall()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">Put Me on the Spot</button>
+              </div>
+              ${coldCallItem ? `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                  <div class="text-xs font-bold uppercase tracking-wide text-emerald-700">Consultant asks:</div>
+                  <div class="text-sm font-bold text-slate-900">${esc(coldCallItem.question)}</div>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="HUB.toggleBmTemplate(${bmColdCallIdx})" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">${bmRevealedTemplates[bmColdCallIdx] ? 'Hide Model Verbal Opening' : 'Reveal Model Verbal Opening'}</button>
+                  </div>
+                  ${bmRevealedTemplates[bmColdCallIdx] ? `<div class="p-3.5 rounded-lg bg-white border border-emerald-200 text-sm text-slate-800 leading-relaxed">${esc(coldCallItem.template)}</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- 7-Step Anti-Freeze Mental Framework -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">The 7-Step Anti-Freeze Mental Framework</h2>
+                <p class="text-xs text-slate-600 mt-0.5">Run this exact 7-step mental scaffold in your head in 5 seconds before speaking whenever asked "How do you examine this child?"</p>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${af.sevenSteps.map(s => `
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md bg-teal-700 text-white text-xs font-bold">${esc(s.num)}</span>
+                      <h3 class="text-sm font-bold text-slate-900">${esc(s.title)}</h3>
+                    </div>
+                    <p class="text-xs font-semibold text-teal-800">${esc(s.short)}</p>
+                    <p class="text-xs text-slate-700 leading-relaxed">${esc(s.detail)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 7 Registrar Verbal Templates -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">7 Registrar-Level Verbal Templates for Sudden Consultant Questions</h2>
+                  <p class="text-xs text-slate-600 mt-0.5">Practice your response first, then reveal the exact consultant-grade verbal bridge.</p>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" onclick="HUB.revealAllBmTemplates(true)" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Reveal All</button>
+                  <button type="button" onclick="HUB.revealAllBmTemplates(false)" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Hide All</button>
+                </div>
+              </div>
+              <div class="space-y-2.5">
+                ${af.verbalTemplates.map((t, idx) => `
+                  <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <button type="button" onclick="HUB.toggleBmTemplate(${idx})" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 text-left flex items-center justify-between gap-3">
+                      <span class="text-sm font-semibold text-slate-900">${idx + 1}. ${esc(t.question)}</span>
+                      <span class="text-xs font-bold text-teal-700 shrink-0">${bmRevealedTemplates[idx] ? 'Hide' : 'Reveal'}</span>
+                    </button>
+                    ${bmRevealedTemplates[idx] ? `
+                      <div class="px-4 py-3 bg-white border-t border-slate-200 text-sm text-slate-800 leading-relaxed">${esc(t.template)}</div>
+                    ` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 5 Fatal Pitfalls & 8 High-Speed Checklists -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div class="bg-white rounded-2xl border border-rose-200 p-5 shadow-sm space-y-3">
+                <h2 class="text-base font-bold text-rose-800">5 Fatal Pitfalls That Immediately Fail Registrars</h2>
+                <div class="space-y-2.5">
+                  ${af.fatalPitfalls.map((p, i) => `
+                    <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                      <div class="text-xs font-bold text-rose-900">${i + 1}. ${esc(p.title)}</div>
+                      <p class="text-xs text-slate-700 leading-relaxed">${esc(p.detail)}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h2 class="text-base font-bold text-slate-900">8 High-Speed Bedside Mental Checklists</h2>
+                <div class="space-y-2.5">
+                  ${af.bedsideChecklists.map(c => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div class="text-xs font-bold text-teal-800">${esc(c.trigger)}</div>
+                      <p class="text-xs text-slate-700 leading-relaxed">${esc(c.algorithm)}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (bmTab === 'age') {
+        const age = M.ageApproach;
+        const activeCh = age.chapters.find(c => c.code === bmAgeCode) || age.chapters[0];
+        bodyHtml = `
+          <div class="space-y-6">
+            <!-- Master Vitals Reference -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Master Age-Specific Paediatric Vitals &amp; Examination Reference</h2>
+                <p class="text-xs text-slate-600 mt-0.5">${esc(age.altitudeNote)}</p>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-800 border-b border-slate-200">
+                      <th class="py-2 px-2.5 font-bold">Age Bracket</th>
+                      <th class="py-2 px-2.5 font-bold">HR (bpm)</th>
+                      <th class="py-2 px-2.5 font-bold">RR (/min)</th>
+                      <th class="py-2 px-2.5 font-bold">SBP (mmHg)</th>
+                      <th class="py-2 px-2.5 font-bold">Temp &amp; CRT</th>
+                      <th class="py-2 px-2.5 font-bold">Growth Metrics</th>
+                      <th class="py-2 px-2.5 font-bold">HC / SpO₂</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200">
+                    ${age.vitalsTable.map(r => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="py-2 px-2.5 font-semibold text-slate-900">${esc(r.age)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(r.hr)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(r.rr)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(r.sbp)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(r.temp_crt)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(r.growth)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(r.hc_spo2)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 7 Age-Bracket Selector & 14 Bedside Steps -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap gap-2">
+                ${age.chapters.map(c => `
+                  <button type="button" onclick="HUB.setBmAge('${esc(c.code)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${c.code === activeCh.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">${esc(c.title)}</button>
+                `).join('')}
+              </div>
+              <div class="pt-1">
+                <h3 class="text-base font-bold text-slate-900 mb-3">${esc(activeCh.title)} — 14-Step Bedside Examination</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${activeCh.items.map(it => `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div class="flex items-center gap-2">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">${it.num}</span>
+                        <span class="text-xs font-bold text-slate-900">${esc(it.label)}</span>
+                      </div>
+                      <p class="text-xs text-slate-700 leading-relaxed">${esc(it.content)}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (bmTab === 'systematic') {
+        const activeSys = M.systematicExams.find(s => s.code === bmSysCode) || M.systematicExams[0];
+        bodyHtml = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap gap-2">
+              ${M.systematicExams.map(s => `
+                <button type="button" onclick="HUB.setBmSys('${esc(s.code)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${s.code === activeSys.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">${esc(s.title)}</button>
+              `).join('')}
+            </div>
+            <div class="space-y-4 pt-1">
+              <h2 class="text-base font-bold text-slate-900">${esc(activeSys.title)}</h2>
+              <div class="space-y-3">${formatBmParagraphs(activeSys.body)}</div>
+              ${activeSys.mistakes ? `
+                <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
+                  <div class="text-xs font-bold uppercase tracking-wide text-rose-800">Common Registrar Mistakes to Avoid</div>
+                  <div class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">${esc(activeSys.mistakes)}</div>
+                </div>
+              ` : ''}
+              ${activeSys.presentation ? `
+                <div class="p-4 rounded-xl bg-teal-50 border border-teal-200 space-y-1.5">
+                  <div class="text-xs font-bold uppercase tracking-wide text-teal-800">Verbatim Consultant Presentation Template</div>
+                  <div class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">${esc(activeSys.presentation)}</div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      } else if (bmTab === 'presentations') {
+        const q = bmQuery.trim().toLowerCase();
+        const filtered = M.presentations.filter(p => {
+          if (bmDomain !== 'ALL' && p.domainCode !== bmDomain) return false;
+          if (!q) return true;
+          const hay = (p.code + ' ' + p.title + ' ' + p.domain + ' ' + Object.values(p.sections || {}).join(' ')).toLowerCase();
+          return hay.includes(q);
+        });
+        const secLabels = [
+          ['abcde', '1. Immediate Stabilization (ABCDE)'],
+          ['history', '2. Key Focused History'],
+          ['exam', '3. Targeted Bedside Examination'],
+          ['ddx', '4. Differential Diagnosis'],
+          ['red_flags', '5. Red Flags'],
+          ['investigations', '6. Rational Investigations'],
+          ['management', '7. Initial SA Management'],
+          ['escalation', '8. Escalation & Consultant Presentation'],
+          ['qa_traps', '9. Consultant Q&A & Exam Traps']
+        ];
+        bodyHtml = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">98 Presenting-Complaint Approaches (10 Paediatric Domains)</h2>
+                <p class="text-xs text-slate-600 mt-0.5">Filter by domain or search any symptom, sign, differential, or red flag across all ${M.presentations.length} structured syndrome entries.</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">${filtered.length} shown</span>
+            </div>
+            <div>
+              <label for="bmPresSearch" class="sr-only">Search presenting complaints</label>
+              <input id="bmPresSearch" aria-label="Search presenting complaints" type="search" value="${esc(bmQuery)}" oninput="HUB.setBmQuery(this.value)" placeholder="Search e.g. stridor, bilious vomiting, DKA, murmur, jaundice, seizure, SAM..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="HUB.setBmDomain('ALL')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === 'ALL' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">All Domains (${M.presentations.length})</button>
+              ${M.domains.map(d => `
+                <button type="button" onclick="HUB.setBmDomain('${esc(d.code)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === d.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">${esc(d.code)} ${esc(d.name)}</button>
+              `).join('')}
+            </div>
+            <div class="space-y-2.5">
+              ${filtered.length ? filtered.map(p => {
+                const isOpen = bmExpandedPres === p.code;
+                return `
+                  <div class="rounded-xl border border-slate-200 overflow-hidden">
+                    <button type="button" onclick="HUB.toggleBmPres('${esc(p.code)}')" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 text-left flex items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <span class="inline-block px-2 py-0.5 rounded bg-teal-700 text-white text-[11px] font-bold mr-2">${esc(p.code)}</span>
+                        <span class="text-sm font-bold text-slate-900">${esc(p.title)}</span>
+                        <span class="ml-2 text-xs text-slate-600">(${esc(p.domain)})</span>
+                      </div>
+                      <span class="text-xs font-bold text-teal-700 shrink-0">${isOpen ? 'Collapse' : 'Open 9-Step'}</span>
+                    </button>
+                    ${isOpen ? `
+                      <div class="p-4 bg-white border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3">
+                        ${secLabels.map(([k, lbl]) => p.sections && p.sections[k] ? `
+                          <div class="p-3 rounded-xl ${k === 'red_flags' ? 'bg-rose-50 border border-rose-200' : (k === 'qa_traps' ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50 border border-slate-200')} space-y-1">
+                            <div class="text-xs font-bold ${k === 'red_flags' ? 'text-rose-800' : (k === 'qa_traps' ? 'text-amber-800' : 'text-teal-800')}">${esc(lbl)}</div>
+                            <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(p.sections[k])}</p>
+                          </div>
+                        ` : '').join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('') : '<p class="text-sm text-slate-600 py-4 text-center">No matching presenting complaints found. Try clearing your search filter.</p>'}
+            </div>
+          </div>
+        `;
+      } else if (bmTab === 'scenarios') {
+        const rq = bmRapidQuery.trim().toLowerCase();
+        const rapidFiltered = M.scenarios.rapid.filter(r => !rq || (r.summary || '').toLowerCase().includes(rq) || String(r.num).includes(rq));
+        bodyHtml = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="HUB.setBmScenarioSub('osce')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmScenarioSub === 'osce' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">13 CMSA CCA / OSCE Stations</button>
+              <button type="button" onclick="HUB.setBmScenarioSub('deep')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmScenarioSub === 'deep' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">3 Deep-Dive Bedside Walkthroughs</button>
+              <button type="button" onclick="HUB.setBmScenarioSub('rapid')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmScenarioSub === 'rapid' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">30 Rapid SA Scenarios</button>
+            </div>
+
+            ${bmScenarioSub === 'osce' ? `
+              <div class="space-y-3">
+                ${M.osceStations.map(st => {
+                  const open = !!bmExpandedOsce[st.num];
+                  return `
+                    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                      <button type="button" onclick="HUB.toggleBmOsce(${st.num})" class="w-full px-5 py-3.5 bg-slate-50 hover:bg-slate-100 text-left flex items-center justify-between gap-3">
+                        <div>
+                          <span class="inline-block px-2 py-0.5 rounded bg-indigo-700 text-white text-[11px] font-bold mr-2">Station ${st.num}</span>
+                          <span class="text-sm font-bold text-slate-900">${esc(st.title)}</span>
+                        </div>
+                        <span class="text-xs font-bold text-teal-700 shrink-0">${open ? 'Collapse' : 'Expand Station'}</span>
+                      </button>
+                      ${open ? `
+                        <div class="p-5 space-y-3 border-t border-slate-200">
+                          <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200">
+                            <div class="text-xs font-bold text-indigo-800 mb-1">Candidate Instructions</div>
+                            <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.instructions)}</p>
+                          </div>
+                          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                              <div class="text-xs font-bold text-teal-800 mb-1">Step-by-Step Execution</div>
+                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.execution)}</p>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                              <div class="text-xs font-bold text-teal-800 mb-1">Expected Findings</div>
+                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.findings)}</p>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                              <div class="text-xs font-bold text-emerald-800 mb-1">CMSA Marking Rubric</div>
+                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.rubric)}</p>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200">
+                              <div class="text-xs font-bold text-teal-800 mb-1">Model Verbal Presentation</div>
+                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.presentation)}</p>
+                            </div>
+                          </div>
+                          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+                            <div class="text-xs font-bold text-amber-800 mb-1">Examiner Interrogation Q&amp;A</div>
+                            <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.examiner_qa)}</p>
+                          </div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : bmScenarioSub === 'deep' ? `
+              <div class="space-y-4">
+                ${M.scenarios.deep.map(d => `
+                  <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                    <h3 class="text-base font-bold text-slate-900">Scenario ${d.num}: ${esc(d.title)}</h3>
+                    <div class="space-y-2.5">${formatBmParagraphs(d.body)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div>
+                  <label for="bmRapidSearch" class="sr-only">Search rapid scenarios</label>
+                  <input id="bmRapidSearch" aria-label="Search rapid scenarios" type="search" value="${esc(bmRapidQuery)}" oninput="HUB.setBmRapidQuery(this.value)" placeholder="Filter 30 rapid SA scenarios (e.g. Kwashiorkor, TB, HIV, Rheumatic, DKA, Pyloric)..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${rapidFiltered.map(r => `
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <span class="inline-block px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">Scenario ${r.num}</span>
+                      <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(r.summary)}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      } else if (bmTab === 'ward') {
+        const w = M.wardRounds;
+        bodyHtml = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="HUB.setBmWardSub('ward')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmWardSub === 'ward' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">14-Point Ward Rounds</button>
+              <button type="button" onclick="HUB.setBmWardSub('emergencies')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmWardSub === 'emergencies' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">13 SA Emergencies</button>
+              <button type="button" onclick="HUB.setBmWardSub('labs')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmWardSub === 'labs' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">18 Key Investigations</button>
+              <button type="button" onclick="HUB.setBmWardSub('guidelines')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${bmWardSub === 'guidelines' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">11 Official SA Guidelines</button>
+            </div>
+
+            ${bmWardSub === 'ward' ? `
+              <div class="space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                  <h2 class="text-base font-bold text-slate-900">14-Point Registrar Ward-Round Presentation Structure</h2>
+                  <ol class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs text-slate-800">
+                    ${w.structure14.map((item, i) => `
+                      <li class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-start gap-2">
+                        <span class="px-1.5 py-0.5 rounded bg-teal-700 text-white text-[11px] font-bold shrink-0">${i + 1}</span>
+                        <span class="leading-relaxed">${esc(item)}</span>
+                      </li>
+                    `).join('')}
+                  </ol>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                  <h3 class="text-sm font-bold text-slate-900">Handling Consultant Interruptions Smoothly</h3>
+                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    ${w.interruptions.map(it => `
+                      <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200 space-y-1">
+                        <div class="text-xs font-bold text-teal-900">${esc(it.scenario)}</div>
+                        <p class="text-xs text-slate-800 leading-relaxed">${esc(it.response)}</p>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                  <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm space-y-1.5">
+                    <div class="text-xs font-bold uppercase text-emerald-800">Good Registrar Presentation</div>
+                    <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(w.goodExample)}</p>
+                  </div>
+                  <div class="bg-white rounded-2xl border border-rose-200 p-4 shadow-sm space-y-1.5">
+                    <div class="text-xs font-bold uppercase text-rose-800">Bad Example: Too Long / Unfocused</div>
+                    <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(w.badLongExample)}</p>
+                  </div>
+                  <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm space-y-1.5">
+                    <div class="text-xs font-bold uppercase text-amber-800">Bad Example: Too Short / Unsafe</div>
+                    <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(w.badShortExample)}</p>
+                  </div>
+                </div>
+              </div>
+            ` : bmWardSub === 'emergencies' ? `
+              <div class="space-y-4">
+                <div class="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-xs text-amber-950 leading-relaxed">
+                  <strong>Mandatory Safety Rule:</strong> ${esc(M.meta.safetyRule)}
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${M.emergencies.map(em => `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-1.5">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-rose-700 text-white text-[11px] font-bold">${em.num}</span>
+                        <h3 class="text-sm font-bold text-slate-900">${esc(em.title)}</h3>
+                      </div>
+                      <p class="text-xs text-slate-700 leading-relaxed whitespace-pre-line">${esc(em.content)}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : bmWardSub === 'labs' ? `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
+                <h2 class="text-base font-bold text-slate-900 mb-3">Rational Investigation Strategy &amp; Interpretation (18 Core Paediatric Tests)</h2>
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-800 border-b border-slate-200">
+                      <th class="py-2 px-2.5 font-bold">#</th>
+                      <th class="py-2 px-2.5 font-bold">Investigation</th>
+                      <th class="py-2 px-2.5 font-bold">When to Order vs Skip</th>
+                      <th class="py-2 px-2.5 font-bold">How to Interpret</th>
+                      <th class="py-2 px-2.5 font-bold">Immediate Action</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200">
+                    ${M.investigations.map(inv => `
+                      <tr class="hover:bg-slate-50 align-top">
+                        <td class="py-2 px-2.5 font-bold text-slate-900">${inv.num}</td>
+                        <td class="py-2 px-2.5 font-semibold text-slate-900">${esc(inv.name)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(inv.order_skip)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(inv.interpret)}</td>
+                        <td class="py-2 px-2.5 text-slate-700">${esc(inv.action)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h2 class="text-base font-bold text-slate-900">Verified Official South African &amp; International Guidelines Directory</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  ${M.saGuidelines.map(g => `
+                    <a href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(g.title)} (opens in new tab)" class="p-3.5 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 transition flex items-center justify-between gap-3">
+                      <span class="text-xs font-bold text-slate-900">${esc(g.title)}</span>
+                      <span class="text-xs font-bold text-teal-700 shrink-0">Open ↗</span>
+                    </a>
+                  `).join('')}
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-5">
+          <!-- Hero Header -->
+          <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-teal-950 to-emerald-950 text-white p-6 shadow-md space-y-2">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-2.5 py-0.5 rounded-full bg-emerald-700 text-white font-bold">SA Registrar Bedside Manual</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-100 font-semibold">11 Modules • 98 Presentations • 13 CMSA OSCEs</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">How to Examine a Child &amp; Never Freeze on Rounds</h1>
+            <p class="text-xs sm:text-sm text-slate-200 max-w-3xl leading-relaxed">${esc(M.meta.subtitle)} Anchored to ${esc(M.meta.evidenceAnchor)}.</p>
+          </div>
+
+          <!-- 6-Tab Navigation -->
+          <div class="flex flex-wrap gap-2" role="tablist" aria-label="Bedside examination manual sections">
+            ${tabs.map(t => `
+              <button type="button" role="tab" aria-selected="${bmTab === t.id ? 'true' : 'false'}" onclick="HUB.setBmTab('${t.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${bmTab === t.id ? 'bg-teal-700 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-800 hover:bg-slate-100'}">${esc(t.label)}</button>
+            `).join('')}
+          </div>
+
+          ${bodyHtml}
+        </div>
+      `;
+    }
+
     function renderLetsStudy() {
       const ern = CURATED.lets_study_ern;
       if (!ern || !Array.isArray(ern.chapters)) {
@@ -8111,6 +8662,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'specialists') root.innerHTML = renderSpecialists();
       else if (currentView === 'lets-study') root.innerHTML = renderLetsStudy();
       else if (currentView === 'neonatal-imaging') root.innerHTML = renderNeonatalImaging();
+      else if (currentView === 'bedside-manual') root.innerHTML = renderBedsideManual();
 
       if (window.lucide) window.lucide.createIcons();
       bindDynamicEvents();
@@ -8536,7 +9088,7 @@ create policy "Users manage own progress only"
         }
       }
       const validViews = new Set([
-        'dashboard', 'lets-study', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
+        'dashboard', 'lets-study', 'bedside-manual', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
         'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal',
         'ecg', 'neonatal-imaging', 'procedures', 'reference', 'tracker', 'planner',
         'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account'
