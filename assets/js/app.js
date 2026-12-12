@@ -1201,6 +1201,33 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             `).join('')}
           </div>
 
+          <!-- New v12.5 Comprehensive Registrar Clinical Guides -->
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-extrabold text-sm text-slate-900">New Registrar Clinical Guides (v12.5)</h3>
+                <p class="text-xs text-slate-500">Full non-summarised guides integrated into their relevant specialty &amp; imaging hubs</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <button type="button" onclick="HUB.openClinicalGuide('cranial_us')" class="text-left p-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 transition">
+                <div class="text-[10px] font-extrabold uppercase text-sky-800">Neonatal Imaging &amp; Radiology</div>
+                <div class="font-bold text-xs text-slate-900 mt-0.5">ASUM Cranial Ultrasound Style Guide</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">6-step approach, Tables 1–7, Harris datasheet, 10 variants &amp; 37-fig atlas</div>
+              </button>
+              <button type="button" onclick="HUB.openClinicalGuide('picu_stg_ch23')" class="text-left p-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 transition">
+                <div class="text-[10px] font-extrabold uppercase text-teal-800">Study Library • PICU &amp; Emergency</div>
+                <div class="font-bold text-xs text-slate-900 mt-0.5">SA Paediatric ICU STG/EML Ch. 23 (2023)</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">RSI, COMFORT-B, TPN, fluids, electrolytes, TBI, inotrope calc, VTE &amp; 13 drugs</div>
+              </button>
+              <button type="button" onclick="HUB.openClinicalGuide('meningitis_masterclass')" class="text-left p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
+                <div class="text-[10px] font-extrabold uppercase text-amber-900">Study Library • ID, Neuro, HIV/TB &amp; Neo</div>
+                <div class="font-bold text-xs text-slate-900 mt-0.5">Meningitis Registrar Masterclass (SA STG)</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">CSF grid, LP safety, TBM 6-mo HRZEth, CCM, SIADH vs CSW &amp; 5 Viva Traps</div>
+              </button>
+            </div>
+          </div>
+
           <!-- Recently Studied & Weak Topics -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
@@ -1387,6 +1414,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
           <!-- Linked Compendia / Study Notes -->
           <div class="space-y-4">
+            ${renderStructuredClinicalGuidesForSpec(spec.id)}
             <h4 class="font-bold text-sm text-slate-900">Detailed Study Notes &amp; Compendia (${allNotesForSpec.length})</h4>
             ${allNotesForSpec.length ? allNotesForSpec.map(n => `
               <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -8215,6 +8243,537 @@ create policy "Users manage own progress only"
       `;
     }
 
+
+    // =========================================================================
+    // v12.5 COMPREHENSIVE CLINICAL GUIDES RENDERERS (ASUM Cranial US, SA PICU Ch 23, SA Meningitis)
+    // =========================================================================
+    const cgUi = {
+      cranialSub: 'overview',
+      harrisChecks: {},
+      vivaOpen: {},
+      picuDrugQ: '',
+      inoDrug: 'Adrenaline',
+      inoWeight: '10',
+      inoDose: '0.1'
+    };
+
+    function cgFmt(s) {
+      return esc(String(s || '')).replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-900">$1</strong>');
+    }
+
+    function renderCgBlocks(blocks, prefix) {
+      return (blocks || []).map((b, bi) => {
+        if (b.type === 'numbered') {
+          return `
+            <div class="space-y-2">
+              ${b.heading ? `<h5 class="font-extrabold text-xs uppercase tracking-wider text-teal-900">${esc(b.heading)}</h5>` : ''}
+              <ol class="list-decimal list-inside space-y-1.5 text-sm text-slate-700 leading-relaxed">
+                ${(b.items || []).map(it => `<li class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">${cgFmt(it)}</li>`).join('')}
+              </ol>
+            </div>
+          `;
+        }
+        if (b.type === 'bullets') {
+          return `
+            <div class="space-y-2">
+              ${b.heading ? `<h5 class="font-extrabold text-xs uppercase tracking-wider text-slate-800">${esc(b.heading)}</h5>` : ''}
+              <ul class="space-y-1.5 text-sm text-slate-700 leading-relaxed">
+                ${(b.items || []).map(it => `<li class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex gap-2"><span class="text-teal-700 font-bold shrink-0">•</span><span>${cgFmt(it)}</span></li>`).join('')}
+              </ul>
+            </div>
+          `;
+        }
+        if (b.type === 'callout') {
+          const tones = {
+            rose: 'bg-rose-50 border-rose-200 text-rose-950',
+            amber: 'bg-amber-50 border-amber-200 text-amber-950',
+            sky: 'bg-sky-50 border-sky-200 text-sky-950',
+            teal: 'bg-teal-50 border-teal-200 text-teal-950'
+          };
+          const cls = tones[b.tone] || tones.amber;
+          return `
+            <div class="p-4 rounded-xl border ${cls} space-y-2">
+              ${b.heading ? `<h5 class="font-extrabold text-xs uppercase tracking-wider">${esc(b.heading)}</h5>` : ''}
+              <ul class="space-y-1.5 text-xs sm:text-sm leading-relaxed">
+                ${(b.items || []).map(it => `<li>${esc(it).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</li>`).join('')}
+              </ul>
+            </div>
+          `;
+        }
+        if (b.type === 'table') {
+          return `
+            <div class="space-y-2">
+              ${b.heading ? `<h5 class="font-extrabold text-xs uppercase tracking-wider text-slate-800">${esc(b.heading)}</h5>` : ''}
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white">
+                    <tr>${(b.headers || []).map(h => `<th class="px-3 py-2 text-left font-bold">${esc(h)}</th>`).join('')}</tr>
+                  </thead>
+                  <tbody>
+                    ${(b.rows || []).map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        ${r.map((c, ci) => `<td class="px-3 py-2 align-top ${ci === 0 ? 'font-bold text-slate-900' : 'text-slate-700'}">${cgFmt(c)}</td>`).join('')}
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+        if (b.type === 'inotrope_calc') {
+          const concs = { Adrenaline: 100, Dobutamine: 2500, Dopamine: 1000, Phenylephrine: 100 };
+          const w = parseFloat(cgUi.inoWeight) || 0;
+          const d = parseFloat(cgUi.inoDose) || 0;
+          const conc = concs[cgUi.inoDrug] || 100;
+          const rate = (w > 0 && d > 0) ? ((d * w * 60) / conc).toFixed(2) : '0.00';
+          return `
+            <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-3">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-sky-900">${esc(b.heading)}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                <label class="text-xs font-semibold text-slate-700">Agent
+                  <select id="cgInoDrug" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900">
+                    ${Object.keys(concs).map(k => `<option value="${k}" ${cgUi.inoDrug === k ? 'selected' : ''}>${k} (${concs[k]} mcg/mL)</option>`).join('')}
+                  </select>
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Weight (kg)
+                  <input id="cgInoWeight" type="number" step="0.5" min="0.5" value="${esc(cgUi.inoWeight)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                </label>
+                <label class="text-xs font-semibold text-slate-700">Dose (mcg/kg/min)
+                  <input id="cgInoDose" type="number" step="0.05" min="0.01" value="${esc(cgUi.inoDose)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                </label>
+                <div class="p-2.5 rounded-lg bg-slate-900 text-white text-center">
+                  <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Infusion Rate</div>
+                  <div id="cgInoResult" class="text-lg font-extrabold text-white">${rate} mL/hr</div>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-600">Educational revision calculator based on SA STG Ch. 23.8 formula: (mcg/kg/min × kg × 60) ÷ standard concentration. Always verify against bedside unit protocol.</p>
+            </div>
+          `;
+        }
+        if (b.type === 'drug_table') {
+          const q = (cgUi.picuDrugQ || '').trim().toLowerCase();
+          const list = (b.drugs || []).filter(dr => !q || (dr.agent + ' ' + dr.ind + ' ' + dr.dose + ' ' + dr.incompat).toLowerCase().includes(q));
+          return `
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <input id="cgPicuDrugSearch" type="search" value="${esc(cgUi.picuDrugQ)}" oninput="HUB.cgFilterPicuDrugs(this.value)" aria-label="Filter PICU medications" placeholder="Search 13 ICU drugs by name, indication, dose, or incompatibility..." class="flex-1 min-w-[240px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900" />
+                <span id="cgPicuDrugCount" class="text-xs font-bold text-slate-600">Showing ${list.length} / ${(b.drugs || []).length} drugs</span>
+              </div>
+              <div id="cgPicuDrugRows" class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white">
+                    <tr>
+                      <th class="px-3 py-2 text-left font-bold">Agent &amp; Formulation</th>
+                      <th class="px-3 py-2 text-left font-bold">Indications &amp; Route</th>
+                      <th class="px-3 py-2 text-left font-bold">Dose &amp; Dilution</th>
+                      <th class="px-3 py-2 text-left font-bold">Compatible / Incompatible</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${list.map((dr, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2 align-top"><div class="font-bold text-slate-900">${esc(dr.agent)}</div><div class="text-[11px] text-slate-500 mt-0.5">${esc(dr.comp)}</div></td>
+                        <td class="px-3 py-2 align-top text-slate-700"><div>${esc(dr.ind)}</div><div class="text-[11px] font-semibold text-teal-800 mt-0.5">Route: ${esc(dr.route)}</div></td>
+                        <td class="px-3 py-2 align-top text-slate-800 font-medium">${esc(dr.dose)}</td>
+                        <td class="px-3 py-2 align-top text-[11px]"><div class="text-emerald-800"><strong>Compat:</strong> ${esc(dr.compat)}</div>${dr.incompat && dr.incompat !== '—' ? `<div class="text-rose-800 mt-0.5"><strong>Incompat:</strong> ${esc(dr.incompat)}</div>` : ''}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        }
+        return '';
+      }).join('');
+    }
+
+    function renderCranialUsGuide() {
+      const g = window.HUB_CLINICAL_GUIDES && window.HUB_CLINICAL_GUIDES.cranial_us;
+      if (!g) return '<div class="p-5 bg-white rounded-2xl border">ASUM Cranial Ultrasound Guide unavailable.</div>';
+      const subTabs = [
+        ['overview', '1. 6-Step Approach & Core'],
+        ['planes', '2. Views & Landmarks (Tables 1–3)'],
+        ['grading', '3. PVL & GMH/IVH (Tables 4–7)'],
+        ['variants', '4. Artefacts & Variants (10)'],
+        ['atlas', '5. 37-Figure Sign Atlas'],
+        ['viva', '6. Self-Check & Refs (21)']
+      ];
+      let subBody = '';
+      if (cgUi.cranialSub === 'overview') {
+        subBody = `
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-sm uppercase tracking-wider text-sky-900">Systematic 6-Step Approach to Documentation of Cranial Ultrasound Findings</h4>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                ${g.systematic_steps.map(st => `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                    <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-sky-700 text-white text-xs font-extrabold">Step ${st.num}</span><span class="font-bold text-sm text-slate-900">${esc(st.title)}</span></div>
+                    <p class="text-xs text-slate-700 leading-relaxed">${esc(st.summary)}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            ${g.core_sections.map(sec => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+                <h4 class="font-extrabold text-base text-slate-900">${esc(sec.title)}</h4>
+                <ul class="space-y-2 text-sm text-slate-700 leading-relaxed">
+                  ${sec.bullets.map(b => `<li class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">${cgFmt(b)}</li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (cgUi.cranialSub === 'planes') {
+        const t1 = g.tables.table1_coronal;
+        const t2 = g.tables.table2_sagittal;
+        const t3 = g.tables.table3_supplemental;
+        subBody = `
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+              <h4 class="font-extrabold text-base text-slate-900">${esc(t1.title)}</h4>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white">
+                    <tr><th class="px-3 py-2 text-left">Coronal Section</th><th class="px-3 py-2 text-left">Hallmark Skull / Midline Sign</th><th class="px-3 py-2 text-left">Key Structures Visualised</th></tr>
+                  </thead>
+                  <tbody>
+                    ${t1.sections.map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2.5 font-bold text-slate-900 align-top">${esc(r.section)} <span class="text-sky-700">(${esc(r.fig)})</span></td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top">${cgFmt(r.hallmark)}</td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top">${esc(r.structures)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                ${Object.entries(t1.grouped_structures).map(([grp, items]) => `
+                  <div class="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+                    <div class="font-extrabold text-xs uppercase tracking-wider text-sky-900">${esc(grp)}</div>
+                    <ul class="list-disc list-inside space-y-1 text-xs text-slate-700">${items.map(it => `<li>${cgFmt(it)}</li>`).join('')}</ul>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-base text-slate-900">${esc(t2.title)}</h4>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white"><tr><th class="px-3 py-2 text-left">Sagittal Section</th><th class="px-3 py-2 text-left">Skull Base Hallmark</th><th class="px-3 py-2 text-left">Structures Visualised</th></tr></thead>
+                  <tbody>
+                    ${t2.rows.map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2.5 font-bold text-slate-900 align-top">${esc(r.section)}</td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top">${cgFmt(r.hallmark)}</td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top"><ul class="list-disc list-inside space-y-0.5">${r.structures.map(s => `<li>${cgFmt(s)}</li>`).join('')}</ul></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-base text-slate-900">${esc(t3.title)}</h4>
+              <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1 text-xs text-amber-950">
+                <div class="font-extrabold uppercase">Most Common Clinical Applications</div>
+                <ul class="list-disc list-inside space-y-1">${t3.key_applications.map(k => `<li>${esc(k).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</li>`).join('')}</ul>
+              </div>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white"><tr><th class="px-3 py-2 text-left">Supplemental Window / View</th><th class="px-3 py-2 text-left">Structures Seen</th></tr></thead>
+                  <tbody>
+                    ${t3.rows.map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2.5 font-bold text-slate-900 align-top">${esc(r.view)}</td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top"><ul class="list-disc list-inside space-y-0.5">${r.structures.map(s => `<li>${esc(s)}</li>`).join('')}</ul></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (cgUi.cranialSub === 'grading') {
+        const t4 = g.tables.table4_pvl;
+        const t5 = g.tables.table5_blush_vs_pvl;
+        const t6 = g.tables.table6_papile;
+        const t7 = g.tables.table7_harris;
+        subBody = `
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-base text-slate-900">${esc(t4.title)}</h4>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white"><tr><th class="px-3 py-2 text-left">Grade</th><th class="px-3 py-2 text-left">Description</th><th class="px-3 py-2 text-left">Ultrasound Findings &amp; Differentials</th></tr></thead>
+                  <tbody>
+                    ${t4.rows.map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2.5 font-extrabold text-sky-800 align-top">${esc(r.grade)}</td>
+                        <td class="px-3 py-2.5 font-semibold text-slate-900 align-top">${esc(r.description)}</td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top">${cgFmt(r.findings)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-base text-slate-900">${esc(t5.title)}</h4>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white"><tr><th class="px-3 py-2 text-left">Feature</th><th class="px-3 py-2 text-left">Physiological Periventricular Blush (Fig 14)</th><th class="px-3 py-2 text-left">Mild PVL</th></tr></thead>
+                  <tbody>
+                    ${t5.rows.map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2.5 font-bold text-slate-900 align-top">${esc(r[0])}</td>
+                        <td class="px-3 py-2.5 text-emerald-900 align-top">${cgFmt(r[1])}</td>
+                        <td class="px-3 py-2.5 text-rose-900 align-top">${cgFmt(r[2])}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-base text-slate-900">${esc(t6.title)}</h4>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-900 text-white"><tr><th class="px-3 py-2 text-left">Grade</th><th class="px-3 py-2 text-left">Pathology</th><th class="px-3 py-2 text-left">Ultrasound Findings</th></tr></thead>
+                  <tbody>
+                    ${t6.rows.map((r, ri) => `
+                      <tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200">
+                        <td class="px-3 py-2.5 font-extrabold text-rose-800 align-top">${esc(r[0])}</td>
+                        <td class="px-3 py-2.5 font-semibold text-slate-900 align-top">${esc(r[1])}</td>
+                        <td class="px-3 py-2.5 text-slate-700 align-top">${esc(r[2])}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="font-extrabold text-base text-slate-900">${esc(t7.title)}</h4>
+                <button type="button" onclick="HUB.cgResetHarris()" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Reset Worksheet</button>
+              </div>
+              <p class="text-xs text-slate-600">Interactive practice datasheet: click findings below to structure a reproducible, observer-independent cranial US report.</p>
+              <div class="space-y-2">
+                ${t7.items.map((it, idx) => `
+                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div><span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-sky-100 text-sky-900 mr-1.5">${esc(it.region)}</span><span class="text-xs font-bold text-slate-900">${esc(it.finding)}</span></div>
+                    <div class="flex flex-wrap gap-1.5">
+                      ${it.options.map(opt => {
+                        const sel = cgUi.harrisChecks[idx] === opt;
+                        return `<button type="button" onclick="HUB.cgToggleHarris(${idx}, '${opt.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${sel ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${esc(opt)}</button>`;
+                      }).join('')}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 space-y-1 text-xs text-sky-950">
+                <div class="font-extrabold uppercase">Visual Ventricular Dilatation Severity Guide (Table 7 Diagram)</div>
+                <ul class="list-disc list-inside space-y-0.5">${t7.dilatation_guide.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (cgUi.cranialSub === 'variants') {
+        subBody = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${g.artefacts_variants.map((v, vi) => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-1.5">
+                <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">#${vi + 1}</span><h4 class="font-bold text-sm text-slate-900">${esc(v.name)}</h4></div>
+                <p class="text-xs text-slate-700 leading-relaxed">${cgFmt(v.clue)}</p>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (cgUi.cranialSub === 'atlas') {
+        subBody = `
+          <div class="space-y-4">
+            <div class="p-3.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-700">
+              Complete indexed sonographic sign reference for all <strong>37 ASUM CCPU Figures</strong> (structured descriptions keyed to the original ASUM 06/24 style guide; raw copyrighted images are not redistributed).
+            </div>
+            ${g.figure_atlas.map(grp => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+                <h4 class="font-extrabold text-sm text-sky-900 uppercase tracking-wider">${esc(grp.group)}</h4>
+                <ul class="space-y-1.5 text-xs text-slate-700">
+                  ${grp.items.map(it => `<li class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">${cgFmt(it)}</li>`).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        subBody = `
+          <div class="space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+              <h4 class="font-extrabold text-base text-slate-900">ASUM CCPU Cranial US — High-Yield Viva Self-Check (${g.self_check.length} Questions)</h4>
+              ${g.self_check.map((sc, si) => {
+                const key = 'cus-' + si;
+                const open = !!cgUi.vivaOpen[key];
+                return `
+                  <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="font-bold text-sm text-slate-900">${si + 1}. ${esc(sc.q)}</div>
+                      <button type="button" onclick="HUB.cgToggleViva('${key}')" class="px-3 py-1 rounded-lg text-xs font-bold shrink-0 ${open ? 'bg-slate-900 text-white' : 'bg-teal-700 text-white hover:bg-teal-600'}">${open ? 'Hide Answer' : 'Reveal Answer'}</button>
+                    </div>
+                    ${open ? `<div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 leading-relaxed">${cgFmt(sc.a)}</div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-2">
+              <h4 class="font-extrabold text-sm uppercase tracking-wider text-slate-800">ASUM CCPU Peer-Reviewed References (${g.references.length})</h4>
+              <ol class="space-y-1 text-xs text-slate-600 leading-relaxed">
+                ${g.references.map(r => `<li>${esc(r)}</li>`).join('')}
+              </ol>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-sky-200 p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-sky-700 text-white">ASUM CCPU Style Guide (06/24)</span>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-900">7 Complete Tables • 10 Variants • 37-Figure Index</span>
+            </div>
+            <h3 class="text-xl font-extrabold text-slate-900">${esc(g.title)}</h3>
+            <p class="text-xs text-slate-600">${esc(g.subtitle)}</p>
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${subTabs.map(([id, lbl]) => `<button type="button" onclick="HUB.cgSetCranialSub('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${cgUi.cranialSub === id ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${lbl}</button>`).join('')}
+            </div>
+          </div>
+          ${subBody}
+        </div>
+      `;
+    }
+
+    function renderStructuredClinicalGuidesForSpec(specId) {
+      const cg = window.HUB_CLINICAL_GUIDES;
+      if (!cg) return '';
+      const out = [];
+
+      // Cross-link card in Neonatology to ASUM Cranial US in Neonatal Imaging & Radiology
+      if (specId === 'neonatology' && cg.cranial_us) {
+        out.push(`
+          <div class="bg-gradient-to-r from-sky-900 to-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">New v12.5 • ASUM CCPU (06/24)</span>
+              <h5 class="font-extrabold text-base mt-1">${esc(cg.cranial_us.title)}</h5>
+              <p class="text-xs text-slate-300 mt-0.5">6-step cranial US documentation, Coronal C1–C6 &amp; Sagittal/Supplemental Tables 1–3, PVL/Papile/Harris Tables 4–7, 10 variants &amp; 37-figure atlas.</p>
+            </div>
+            <button type="button" onclick="HUB.openClinicalGuide('cranial_us')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs shadow shrink-0">Open in Neonatal Imaging →</button>
+          </div>
+        `);
+      }
+
+      const candidates = [cg.picu_stg_ch23, cg.meningitis_masterclass].filter(Boolean);
+      candidates.forEach(guide => {
+        const isPrimary = guide.specialty_id === specId;
+        const isCross = !isPrimary && (guide.cross_tags || []).includes(specId);
+        if (!isPrimary && !isCross) return;
+        const isMen = guide.id === 'sa-meningitis-registrar-masterclass';
+        out.push(`
+          <div id="cg-card-${guide.id}" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-600 text-white uppercase">Complete Registrar Guide • v12.5</span>
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/30">${esc(guide.jurisdiction)}</span>
+                  ${isCross ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-700 text-slate-200">Cross-tagged from ${esc(specName(guide.specialty_id))}</span>` : ''}
+                </div>
+                <h5 class="font-extrabold text-base">${esc(guide.title)}</h5>
+                <p class="text-xs text-slate-300 mt-0.5">${esc(guide.source)}</p>
+              </div>
+              <button type="button" onclick="HUB.toggleBookmark('${guide.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[guide.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
+                ${state.bookmarks[guide.id] ? '★ Bookmarked' : '☆ Bookmark'}
+              </button>
+            </div>
+            ${guide.notice ? `<div class="px-5 py-2.5 bg-amber-50 border-b border-amber-200 text-xs text-amber-950 font-medium">${esc(guide.notice)}</div>` : ''}
+            <div class="px-5 py-3 bg-white border-b border-slate-100 flex flex-wrap gap-1.5 items-center">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">Jump to:</span>
+              ${guide.sections.map(sec => `
+                <button type="button" data-jump-page="cg-${guide.id}-${sec.id}" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-100 text-xs font-semibold transition">${esc(sec.code)}: ${esc(sec.title.slice(0, 28))}${sec.title.length > 28 ? '…' : ''}</button>
+              `).join('')}
+              ${isMen ? `<button type="button" data-jump-page="cg-${guide.id}-viva" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-bold transition">6. Viva Traps (5)</button>` : ''}
+            </div>
+            <div class="divide-y divide-slate-200 bg-slate-50/50">
+              ${guide.sections.map((sec, si) => `
+                <details id="cg-${guide.id}-${sec.id}" class="group px-5 sm:px-7 py-5" ${si === 0 ? 'open' : ''}>
+                  <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-bold text-base text-slate-900 hover:text-teal-700">
+                    <span class="flex items-center gap-2.5">
+                      <span class="px-2 py-0.5 rounded-md bg-teal-100 text-teal-900 text-xs font-extrabold">${esc(sec.code)}</span>
+                      <span>${esc(sec.title)}</span>
+                    </span>
+                    <span class="text-xs text-slate-400 group-open:rotate-180 transition shrink-0">▼</span>
+                  </summary>
+                  <div class="mt-4 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
+                    ${sec.intro ? `<p class="text-sm text-slate-700 leading-relaxed">${cgFmt(sec.intro)}</p>` : ''}
+                    ${renderCgBlocks(sec.blocks, guide.id + '-' + sec.id)}
+                  </div>
+                </details>
+              `).join('')}
+              ${isMen ? `
+                <details id="cg-${guide.id}-viva" class="group px-5 sm:px-7 py-5" open>
+                  <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-bold text-base text-slate-900 hover:text-rose-700">
+                    <span class="flex items-center gap-2.5">
+                      <span class="px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 text-xs font-extrabold">6–7</span>
+                      <span>5 Registrar Viva Traps (Interactive) &amp; 'MENINGES' Rapid Summary</span>
+                    </span>
+                    <span class="text-xs text-slate-400 group-open:rotate-180 transition shrink-0">▼</span>
+                  </summary>
+                  <div class="mt-4 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
+                    <div class="space-y-2.5">
+                      ${guide.viva_traps.map(tr => {
+                        const key = 'men-trap-' + tr.num;
+                        const open = !!cgUi.vivaOpen[key];
+                        return `
+                          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div class="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <div class="text-xs font-extrabold uppercase text-rose-800">${esc(tr.title)}</div>
+                                <p class="text-sm font-semibold text-slate-900 mt-0.5">"${esc(tr.scenario)}"</p>
+                              </div>
+                              <button type="button" onclick="HUB.cgToggleViva('${key}')" class="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${open ? 'bg-slate-900 text-white' : 'bg-teal-700 text-white hover:bg-teal-600'}">${open ? 'Hide Perfect Answer' : 'Reveal Perfect Answer'}</button>
+                            </div>
+                            ${open ? `<div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 leading-relaxed"><strong>Perfect Registrar Answer:</strong> "${esc(tr.answer)}"</div>` : ''}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                    <div class="p-4 rounded-xl bg-teal-50 border border-teal-200 space-y-2">
+                      <h5 class="font-extrabold text-xs uppercase tracking-wider text-teal-900">7. Rapid Viva Summary: "MENINGES"</h5>
+                      <ul class="space-y-1 text-xs sm:text-sm text-teal-950">
+                        ${guide.rapid_summary_meninges.map(m => `<li>${esc(m).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</li>`).join('')}
+                      </ul>
+                    </div>
+                  </div>
+                </details>
+              ` : ''}
+              ${guide.references && guide.references.length ? `
+                <div class="px-5 sm:px-7 py-3 bg-white text-[11px] text-slate-500">
+                  <strong>References:</strong> ${guide.references.map(r => esc(r)).join(' • ')}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `);
+      });
+      return out.join('');
+    }
+
     function renderNeonatalImaging() {
       ensureV12State();
       const data = CURATED.neonatal_imaging_rad;
@@ -8233,7 +8792,8 @@ create policy "Users manage own progress only"
         ['interactive', `2. Interactive Image Lab (${icases.length})`],
         ['cases', `3. Clinical Cases (${neoCases.length})`],
         ['practice', `4. MCQs (${neoMcqs.length}) & Flashcards (${neoFcs.length})`],
-        ['progress', '5. Progress & Weak Topics']
+        ['progress', '5. Progress & Weak Topics'],
+        ['cranial-us', '6. Cranial US Guide (ASUM)']
       ];
 
       let body = '';
@@ -8315,6 +8875,12 @@ create policy "Users manage own progress only"
                 </div>
               </div>
 
+              ${curMod.id === 4 ? `
+                <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
+                  <div class="text-xs text-sky-950"><strong>ASUM CCPU Cranial Ultrasound Style Guide (06/24):</strong> Complete 6-step approach, Coronal C1–C6 &amp; Sagittal/Supplemental Tables 1–3, PVL/Papile/Harris Tables 4–7, 10 variants &amp; 37-figure atlas.</div>
+                  <button type="button" onclick="HUB.v12SetNeoTab('cranial-us')" class="px-3 py-1.5 rounded-lg bg-sky-700 text-white text-xs font-bold hover:bg-sky-600 shrink-0">Open ASUM Cranial US Guide →</button>
+                </div>
+              ` : ''}
               <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onclick="HUB.v12SetNeoTab('interactive')" class="px-3.5 py-2 rounded-xl bg-sky-700 text-white text-xs font-bold hover:bg-sky-600">Open Interactive Image Lab →</button>
                 <button type="button" onclick="HUB.v12SetNeoTab('practice')" class="px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-600">Practice Linked MCQs &amp; Flashcards →</button>
@@ -8508,6 +9074,9 @@ create policy "Users manage own progress only"
           </div>
         `;
       }
+      if (v12Ui.neoTab === 'cranial-us') {
+        body = renderCranialUsGuide();
+      }
 
       return `
         <div class="space-y-5 fade-in">
@@ -8632,6 +9201,50 @@ create policy "Users manage own progress only"
         state.serialLabProgress[sid] = { stepsDone: stepIdx + 1, lastOptimal: ch.optimal };
         saveState();
         render();
+      },
+      // v12.5 Clinical Guides interactive helpers
+      openClinicalGuide(key) {
+        if (key === 'cranial_us') {
+          v12Ui.neoTab = 'cranial-us';
+          navigate('neonatal-imaging');
+        } else if (key === 'picu_stg_ch23') {
+          activeSpecId = 'picu';
+          navigate('library');
+        } else if (key === 'meningitis_masterclass') {
+          activeSpecId = 'infectious-diseases';
+          navigate('library');
+        }
+      },
+      cgSetCranialSub(sub) { cgUi.cranialSub = sub; render(); },
+      cgToggleHarris(idx, opt) { cgUi.harrisChecks[idx] = (cgUi.harrisChecks[idx] === opt) ? null : opt; render(); },
+      cgResetHarris() { cgUi.harrisChecks = {}; render(); },
+      cgToggleViva(k) { cgUi.vivaOpen[k] = !cgUi.vivaOpen[k]; render(); },
+      cgUpdateIno() {
+        const dEl = document.getElementById('cgInoDrug');
+        const wEl = document.getElementById('cgInoWeight');
+        const dsEl = document.getElementById('cgInoDose');
+        const rEl = document.getElementById('cgInoResult');
+        if (dEl) cgUi.inoDrug = dEl.value;
+        if (wEl) cgUi.inoWeight = wEl.value;
+        if (dsEl) cgUi.inoDose = dsEl.value;
+        const concs = { Adrenaline: 100, Dobutamine: 2500, Dopamine: 1000, Phenylephrine: 100 };
+        const w = parseFloat(cgUi.inoWeight) || 0;
+        const d = parseFloat(cgUi.inoDose) || 0;
+        const conc = concs[cgUi.inoDrug] || 100;
+        if (rEl) rEl.textContent = (w > 0 && d > 0 ? ((d * w * 60) / conc).toFixed(2) : '0.00') + ' mL/hr';
+      },
+      cgFilterPicuDrugs(val) {
+        cgUi.picuDrugQ = val || '';
+        const g = window.HUB_CLINICAL_GUIDES && window.HUB_CLINICAL_GUIDES.picu_stg_ch23;
+        const drugs = g && g.sections.find(s => s.id === '23.10')?.blocks?.[0]?.drugs || [];
+        const q = cgUi.picuDrugQ.trim().toLowerCase();
+        const list = drugs.filter(dr => !q || (dr.agent + ' ' + dr.ind + ' ' + dr.dose + ' ' + dr.incompat).toLowerCase().includes(q));
+        const cnt = document.getElementById('cgPicuDrugCount');
+        if (cnt) cnt.textContent = `Showing ${list.length} / ${drugs.length} drugs`;
+        const box = document.getElementById('cgPicuDrugRows');
+        if (box) {
+          box.innerHTML = `<table class="w-full text-xs"><thead class="bg-slate-900 text-white"><tr><th class="px-3 py-2 text-left font-bold">Agent &amp; Formulation</th><th class="px-3 py-2 text-left font-bold">Indications &amp; Route</th><th class="px-3 py-2 text-left font-bold">Dose &amp; Dilution</th><th class="px-3 py-2 text-left font-bold">Compatible / Incompatible</th></tr></thead><tbody>${list.map((dr, ri) => `<tr class="${ri % 2 ? 'bg-slate-50' : 'bg-white'} border-t border-slate-200"><td class="px-3 py-2 align-top"><div class="font-bold text-slate-900">${esc(dr.agent)}</div><div class="text-[11px] text-slate-500 mt-0.5">${esc(dr.comp)}</div></td><td class="px-3 py-2 align-top text-slate-700"><div>${esc(dr.ind)}</div><div class="text-[11px] font-semibold text-teal-800 mt-0.5">Route: ${esc(dr.route)}</div></td><td class="px-3 py-2 align-top text-slate-800 font-medium">${esc(dr.dose)}</td><td class="px-3 py-2 align-top text-[11px]"><div class="text-emerald-800"><strong>Compat:</strong> ${esc(dr.compat)}</div>${dr.incompat && dr.incompat !== '—' ? `<div class="text-rose-800 mt-0.5"><strong>Incompat:</strong> ${esc(dr.incompat)}</div>` : ''}</td></tr>`).join('')}</tbody></table>`;
+        }
       }
     });
 

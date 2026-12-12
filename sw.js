@@ -1,13 +1,14 @@
-const CACHE_VERSION = 'mayat-hub-v12.4.0';
+const CACHE_VERSION = 'mayat-hub-v12.5.0';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './assets/css/styles.css?v=12.4',
-  './assets/js/app.js?v=12.4',
+  './assets/css/styles.css?v=12.5',
+  './assets/js/app.js?v=12.5',
   './assets/data/hub-db.js',
   './assets/data/hub-curated.js',
   './assets/data/hub-images.js',
-  './assets/data/hub-registrar-manual.js?v=12.4'
+  './assets/data/hub-registrar-manual.js?v=12.5',
+  './assets/data/hub-clinical-guides.js?v=12.5'
 ];
 
 self.addEventListener('install', (event) => {
