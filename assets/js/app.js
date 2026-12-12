@@ -772,6 +772,15 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     // Global helper functions exposed for clean dynamic buttons
     // Bedside Examination & Anti-Freeze Manual UI State
     let bmTab = 'antifreeze';
+    let nelsonSecNum = 1;
+    let nelsonChapFilter = 'ALL';
+    let nelsonQuery = '';
+    let nelsonShowStgMaster = false;
+    let nelsonQuizAnswers = {};
+    try { nelsonQuizAnswers = JSON.parse(localStorage.getItem('mayat_nelson_quiz_v12_6') || '{}'); } catch (e) { nelsonQuizAnswers = {}; }
+    function saveNelsonQuizState() {
+      try { localStorage.setItem('mayat_nelson_quiz_v12_6', JSON.stringify(nelsonQuizAnswers)); } catch (e) {}
+    }
     let bmAgeCode = '3A';
     let bmSysCode = '4A';
     let bmDomain = 'ALL';
@@ -786,6 +795,23 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
     window.HUB = {
       setBmTab(t) { bmTab = t; render(); },
+      setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'ALL'; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      setNelsonChap(val) { nelsonChapFilter = val === 'ALL' ? 'ALL' : Number(val); render(); },
+      setNelsonQuery(q) { nelsonQuery = q || ''; render(); const el = document.getElementById('nelsonSearchInput'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      toggleNelsonStgMaster() { nelsonShowStgMaster = !nelsonShowStgMaster; render(); },
+      scrollToNelsonQuiz() { const el = document.getElementById('nelsonSectionQuiz'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+      answerNelsonQuiz(secNum, qIdx, optIdx) {
+        const key = secNum + '_' + qIdx;
+        if (nelsonQuizAnswers[key] !== undefined) return;
+        nelsonQuizAnswers[key] = optIdx;
+        saveNelsonQuizState();
+        render();
+      },
+      resetNelsonQuiz(secNum) {
+        for (let i = 0; i < 10; i++) delete nelsonQuizAnswers[secNum + '_' + i];
+        saveNelsonQuizState();
+        render();
+      },
       setBmAge(c) { bmAgeCode = c; render(); },
       setBmSys(c) { bmSysCode = c; render(); },
       setBmDomain(d) { bmDomain = d; bmExpandedPres = null; render(); },
@@ -1277,6 +1303,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <button type="button" onclick="HUB.navigate('osce')" class="quick-launch-btn p-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-left">OSCE &amp; Viva (${getHubCounts().osce})</button>
                 <button type="button" onclick="HUB.navigate('high-yield')" class="quick-launch-btn p-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-left">High-Yield Matrices</button>
                 <button type="button" onclick="HUB.navigate('reference')" class="quick-launch-btn p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-left">SA EPI &amp; RTHB Ref</button>
+                <button type="button" onclick="HUB.navigate('nelson-7e')" class="col-span-2 p-2.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-left flex items-center justify-between"><span>Nelson Essentials 7e (All 26 Sections • 204 Chapters • SA STG Updates • 130 Quizzes)</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-white/20">NEW</span></button>
                 <button type="button" onclick="HUB.navigate('bedside-manual')" class="col-span-2 p-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-left flex items-center justify-between"><span>Approaching a Patient (Anti-Freeze • Age 0–18 • 98 Approaches • 13 OSCEs)</span><span class="text-[10px] bg-emerald-950/70 text-white px-2 py-0.5 rounded">NEW Manual</span></button>
                 <button type="button" onclick="HUB.navigate('neonatal')" class="col-span-2 p-2.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-semibold text-left flex items-center justify-between"><span>Neonatal Teaching (CHBAH Resus → NICU)</span><span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">11 Modules</span></button>
                 <button type="button" onclick="HUB.navigate('ecg')" class="col-span-2 p-2.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-left flex items-center justify-between"><span>ECG Mastery: Zero → Paediatric Cardiologist (7 Stages)</span><span class="text-[10px] bg-rose-900/60 px-1.5 py-0.5 rounded">0→Pro</span></button>
@@ -6893,6 +6920,244 @@ create policy "Users manage own progress only"
         .join('');
     }
 
+
+    function renderNelson7e() {
+      const N = window.HUB_NELSON_7E;
+      if (!N || !N.sections) {
+        return '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-700">Nelson Essentials 7e dataset is loading. Please refresh the page.</div>';
+      }
+
+      const activeSec = N.sections.find(s => s.secNum === nelsonSecNum) || N.sections[0];
+      const qTerm = (nelsonQuery || '').trim().toLowerCase();
+
+      // Calculate how many section quizzes are completed (5/5 answered)
+      let completedQuizzes = 0;
+      N.sections.forEach(sec => {
+        const answered = (sec.quiz || []).filter((_, qi) => nelsonQuizAnswers[sec.secNum + '_' + qi] !== undefined).length;
+        if (answered === (sec.quiz || []).length && answered > 0) completedQuizzes++;
+      });
+
+      // Global search across all 26 sections & 204 chapters if search query is active
+      let searchResultsHtml = '';
+      if (qTerm.length >= 2) {
+        const matches = [];
+        N.sections.forEach(sec => {
+          sec.chapters.forEach(ch => {
+            const hay = (sec.title + ' ' + ch.title + ' ' + (ch.saStgNote || '')).toLowerCase();
+            if (hay.includes(qTerm)) {
+              matches.push({ secNum: sec.secNum, secTitle: sec.title, ch });
+            }
+          });
+        });
+        searchResultsHtml = `
+          <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-800">Chapter Search Results (${matches.length} found)</div>
+              <button type="button" onclick="HUB.setNelsonQuery('')" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">Clear</button>
+            </div>
+            ${matches.length ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                ${matches.slice(0, 40).map(m => `
+                  <button type="button" onclick="HUB.setNelsonSec(${m.secNum}); HUB.setNelsonChap(${m.ch.num});" class="p-2.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-left transition">
+                    <div class="text-[11px] font-bold text-indigo-700">Section ${m.secNum}: ${esc(m.secTitle)}</div>
+                    <div class="text-xs font-bold text-slate-900">Ch. ${m.ch.num}: ${esc(m.ch.title)} ${m.ch.saStgNote ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px]">SA STG</span>' : ''}</div>
+                  </button>
+                `).join('')}
+              </div>
+            ` : '<p class="text-xs text-slate-500">No matching chapters found. Try another keyword (e.g., DKA, malaria, asthma, meningitis, HIV, TB, fluids).</p>'}
+          </div>
+        `;
+      }
+
+      // Filter chapters within active section
+      const visibleChapters = nelsonChapFilter === 'ALL'
+        ? activeSec.chapters
+        : activeSec.chapters.filter(c => c.num === nelsonChapFilter);
+
+      // Build End-of-Section Quiz HTML
+      const quizList = activeSec.quiz || [];
+      let secAnswered = 0;
+      let secCorrect = 0;
+      quizList.forEach((qObj, qi) => {
+        const chosen = nelsonQuizAnswers[activeSec.secNum + '_' + qi];
+        if (chosen !== undefined) {
+          secAnswered++;
+          if (chosen === qObj.ans) secCorrect++;
+        }
+      });
+
+      const quizHtml = `
+        <div id="nelsonSectionQuiz" class="bg-white rounded-2xl border-2 border-indigo-200 p-5 sm:p-6 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold uppercase tracking-wide">End-of-Section Mastery Quiz</span>
+              <h3 class="text-lg font-extrabold text-slate-900 mt-1">Section ${activeSec.secNum}: ${esc(activeSec.title)}</h3>
+              <p class="text-xs text-slate-600">5 high-yield FCPaed (SA) &amp; South African STG clinical questions testing this section.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Score: ${secCorrect} / ${quizList.length} ${secAnswered < quizList.length ? '(' + secAnswered + ' answered)' : '✓'}</span>
+              ${secAnswered > 0 ? `<button type="button" onclick="HUB.resetNelsonQuiz(${activeSec.secNum})" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">Reset</button>` : ''}
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            ${quizList.map((qObj, qi) => {
+              const chosen = nelsonQuizAnswers[activeSec.secNum + '_' + qi];
+              const isAnswered = chosen !== undefined;
+              return `
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div class="text-sm font-bold text-slate-900 leading-snug">
+                    <span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-indigo-700 text-white text-xs font-extrabold">Q${qi + 1}</span>
+                    ${esc(qObj.q)}
+                  </div>
+                  <div class="space-y-2">
+                    ${qObj.options.map((opt, oi) => {
+                      let cls = 'bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800';
+                      let badge = String.fromCharCode(65 + oi);
+                      if (isAnswered) {
+                        if (oi === qObj.ans) {
+                          cls = 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold';
+                          badge = '✓';
+                        } else if (oi === chosen) {
+                          cls = 'bg-rose-50 border-rose-400 text-rose-950';
+                          badge = '✗';
+                        } else {
+                          cls = 'bg-white border-slate-200 text-slate-500 opacity-75';
+                        }
+                      }
+                      return `
+                        <button type="button" ${isAnswered ? 'disabled' : ''} onclick="HUB.answerNelsonQuiz(${activeSec.secNum}, ${qi}, ${oi})" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm transition flex items-start gap-2.5 ${cls}">
+                          <span class="w-5 h-5 rounded-md bg-slate-900/10 flex items-center justify-center text-xs font-extrabold shrink-0 mt-0.5">${badge}</span>
+                          <span class="leading-relaxed">${esc(opt)}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${isAnswered ? `
+                    <div class="p-3.5 rounded-xl ${chosen === qObj.ans ? 'bg-emerald-50 border border-emerald-200 text-emerald-950' : 'bg-amber-50 border border-amber-200 text-amber-950'} text-xs sm:text-sm leading-relaxed">
+                      <span class="font-extrabold uppercase text-[11px] tracking-wide block mb-1">${chosen === qObj.ans ? 'Correct — Clinical & SA STG Pearl' : 'Explanation & SA STG Pearl'}</span>
+                      ${esc(qObj.exp)}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      return `
+        <div class="space-y-5">
+          <!-- Hero Header -->
+          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-teal-950 text-white rounded-2xl p-5 sm:p-6 shadow-md space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wide">Complete Unabridged Textbook + South African STG Overlay</div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (7th Ed)</h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-1">All 26 Sections • All 204 Chapters • 130 End-of-Section MCQs • SA STGs &amp; EML (2023–2026) Highlighted</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <span class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-emerald-300 border border-emerald-400/30">Quizzes Done: ${completedQuizzes} / 26</span>
+                <button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold shadow">Jump to Section ${activeSec.secNum} Quiz</button>
+              </div>
+            </div>
+            <div class="relative">
+              <input id="nelsonSearchInput" type="search" value="${esc(nelsonQuery)}" oninput="HUB.setNelsonQuery(this.value)" placeholder="Search any of the 204 Nelson chapters or SA STG updates (e.g., fluids, DKA, meningitis, TB, HIV, asthma, Kawasaki)..." class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-300 text-xs sm:text-sm focus:outline-none focus:bg-white focus:text-slate-900 focus:placeholder-slate-400" />
+            </div>
+          </div>
+
+          ${searchResultsHtml}
+
+          <!-- 26-Section Selector Grid -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">Select Section (1–26)</h2>
+              <span class="text-[11px] text-slate-500 font-semibold">Click any section to read all chapters + take its quiz</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5">
+              ${N.sections.map(sec => {
+                const isAct = sec.secNum === activeSec.secNum;
+                const qDone = (sec.quiz || []).filter((_, qi) => nelsonQuizAnswers[sec.secNum + '_' + qi] !== undefined).length === (sec.quiz || []).length;
+                return `
+                  <button type="button" onclick="HUB.setNelsonSec(${sec.secNum})" class="px-2.5 py-2 rounded-xl border text-left transition text-xs ${isAct ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm' : 'bg-slate-50 hover:bg-indigo-50 border-slate-200 text-slate-800'}">
+                    <div class="flex items-center justify-between gap-1">
+                      <span class="font-extrabold ${isAct ? 'text-indigo-200' : 'text-indigo-700'}">Sec ${sec.secNum}</span>
+                      <span class="text-[10px] ${isAct ? 'text-indigo-200' : 'text-slate-400'}">${qDone ? '✓ Quiz' : 'Ch ' + sec.chStart + '–' + sec.chEnd}</span>
+                    </div>
+                    <div class="font-bold truncate mt-0.5">${esc(sec.title)}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Active Section Header & SA STG Updates Box -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Section ${activeSec.secNum} of 26 • Chapters ${activeSec.chStart}–${activeSec.chEnd} • Book pp. ${esc(activeSec.pageRange)}</div>
+                <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">${esc(activeSec.title)}</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Authors: ${esc(activeSec.authors)} • ~${activeSec.wordCount.toLocaleString()} words (Unabridged)</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${activeSec.secNum > 1 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum - 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700">← Sec ${activeSec.secNum - 1}</button>` : ''}
+                ${activeSec.secNum < 26 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum + 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700">Sec ${activeSec.secNum + 1} →</button>` : ''}
+              </div>
+            </div>
+
+            <!-- Section-Level South African STG Alert Box -->
+            <div class="p-4 sm:p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-300 space-y-2.5">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-md bg-emerald-700 text-white text-[11px] font-extrabold uppercase tracking-wide">🇿🇦 SA STG &amp; EML Updates (2023–2026)</span>
+                <span class="text-xs font-bold text-emerald-900">Key South African Differences for Section ${activeSec.secNum}</span>
+              </div>
+              ${activeSec.saStgHtml}
+            </div>
+
+            <!-- Chapter Filter Bar -->
+            <div class="space-y-2 pt-1">
+              <div class="text-xs font-extrabold uppercase tracking-wide text-slate-500">Chapters in Section ${activeSec.secNum} (${activeSec.chapters.length})</div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" onclick="HUB.setNelsonChap('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${nelsonChapFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">All ${activeSec.chapters.length} Chapters</button>
+                ${activeSec.chapters.map(ch => `
+                  <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${nelsonChapFilter === ch.num ? 'bg-indigo-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+                    Ch ${ch.num}: ${esc(ch.title)}${ch.saStgNote ? ' 🇿🇦' : ''}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Full Unabridged Chapters -->
+          <div class="space-y-5">
+            ${visibleChapters.map(ch => `
+              <article id="nelson-ch-${ch.num}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3">
+                <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Chapter ${ch.num} • Book Page ${ch.page}</span>
+                    <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${esc(ch.title)}</h3>
+                  </div>
+                  <span class="text-[11px] font-semibold text-slate-400">~${ch.wordCount.toLocaleString()} words</span>
+                </div>
+                ${ch.saStgNote ? `
+                  <div class="p-3.5 rounded-xl bg-amber-50 border-l-4 border-amber-500 text-xs sm:text-sm text-amber-950 leading-relaxed">
+                    <span class="font-extrabold text-amber-900 uppercase text-[11px] tracking-wide block mb-0.5">🇿🇦 South African STG / Clinical Note (Ch. ${ch.num})</span>
+                    ${ch.saStgNote.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}
+                  </div>
+                ` : ''}
+                <div class="prose-nelson">
+                  ${ch.html}
+                </div>
+              </article>
+            `).join('')}
+          </div>
+
+          <!-- End-of-Section Interactive Quiz -->
+          ${quizHtml}
+        </div>
+      `;
+    }
+
     function renderBedsideManual() {
       const M = window.SA_REGISTRAR_MANUAL;
       if (!M) {
@@ -7086,13 +7351,52 @@ create policy "Users manage own progress only"
             </div>
             <div class="space-y-4 pt-1">
               <h2 class="text-base font-bold text-slate-900">${esc(activeSys.title)}</h2>
-              <div class="space-y-3">${formatBmParagraphs(activeSys.body)}</div>
-              ${activeSys.mistakes ? `
+              ${activeSys.structuredSections ? `
+                <div class="space-y-4">
+                  ${activeSys.structuredSections.map(sec => `
+                    <div class="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+                      <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center gap-2.5">
+                        <span class="px-2 py-0.5 rounded-md bg-teal-600 text-white text-[11px] font-extrabold uppercase tracking-wide">${esc(sec.step)}</span>
+                        <h3 class="text-sm font-bold">${esc(sec.heading)}</h3>
+                      </div>
+                      <div class="p-4 divide-y divide-slate-100 space-y-4">
+                        ${sec.items.map((it, idx) => `
+                          <div class="${idx > 0 ? 'pt-4' : ''} space-y-2.5">
+                            <h4 class="text-sm font-extrabold text-teal-900">${esc(it.sub)}</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-600 mb-1.5">What to Look For &amp; Technique</div>
+                                <ul class="list-disc pl-4 space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                                  ${it.technique.map(t => `<li>${esc(t)}</li>`).join('')}
+                                </ul>
+                              </div>
+                              <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-amber-900 mb-1.5">Abnormal Findings &amp; SA Differentials</div>
+                                <ul class="list-disc pl-4 space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                                  ${it.abnormal.map(a => `<li>${esc(a)}</li>`).join('')}
+                                </ul>
+                              </div>
+                            </div>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="space-y-3">${formatBmParagraphs(activeSys.body)}</div>`}
+              ${activeSys.mistakesList ? `
+                <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-2">
+                  <div class="text-xs font-bold uppercase tracking-wide text-rose-800">Common Registrar Mistakes to Avoid</div>
+                  <ul class="list-disc pl-5 space-y-1 text-sm text-slate-800 leading-relaxed">
+                    ${activeSys.mistakesList.map(m => `<li>${esc(m)}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : (activeSys.mistakes ? `
                 <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
                   <div class="text-xs font-bold uppercase tracking-wide text-rose-800">Common Registrar Mistakes to Avoid</div>
                   <div class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">${esc(activeSys.mistakes)}</div>
                 </div>
-              ` : ''}
+              ` : '')}
               ${activeSys.presentation ? `
                 <div class="p-4 rounded-xl bg-teal-50 border border-teal-200 space-y-1.5">
                   <div class="text-xs font-bold uppercase tracking-wide text-teal-800">Verbatim Consultant Presentation Template</div>
@@ -9276,6 +9580,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'lets-study') root.innerHTML = renderLetsStudy();
       else if (currentView === 'neonatal-imaging') root.innerHTML = renderNeonatalImaging();
       else if (currentView === 'bedside-manual') root.innerHTML = renderBedsideManual();
+      else if (currentView === 'nelson-7e') root.innerHTML = renderNelson7e();
 
       if (window.lucide) window.lucide.createIcons();
       bindDynamicEvents();
@@ -9701,7 +10006,7 @@ create policy "Users manage own progress only"
         }
       }
       const validViews = new Set([
-        'dashboard', 'lets-study', 'bedside-manual', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
+        'dashboard', 'lets-study', 'bedside-manual', 'nelson-7e', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
         'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal',
         'ecg', 'neonatal-imaging', 'procedures', 'reference', 'tracker', 'planner',
         'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account'
@@ -9721,7 +10026,13 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js?v=12.7', { updateViaCache: 'none' })
+          .then((reg) => { try { reg.update(); } catch (e) {} })
+          .catch(() => {});
+      });
+      let swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!swReloaded) { swReloaded = true; window.location.reload(); }
       });
     }
 
