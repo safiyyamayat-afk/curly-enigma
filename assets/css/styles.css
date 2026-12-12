@@ -302,3 +302,21 @@ html.dark .text-violet-800 {
   background-color: #042f2e !important;
   color: #ffffff !important;
 }
+
+
+/* Nelson v12.8 Interactive Active Recall Mode */
+.nelson-recall-active .nelson-key {
+  background: #e0e7ff;
+  color: transparent !important;
+  border-radius: 4px;
+  padding: 0 4px;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.18s ease;
+}
+.nelson-recall-active .nelson-key:hover,
+.nelson-recall-active .nelson-key.revealed {
+  background: #fef3c7;
+  color: #0f172a !important;
+  user-select: auto;
+}

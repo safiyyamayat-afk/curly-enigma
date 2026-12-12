@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'mayat-hub-v12.7.0';
+const CACHE_VERSION = 'mayat-hub-v12.8.0';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

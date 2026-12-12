@@ -773,13 +773,20 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     // Bedside Examination & Anti-Freeze Manual UI State
     let bmTab = 'antifreeze';
     let nelsonSecNum = 1;
-    let nelsonChapFilter = 'ALL';
+    let nelsonChapFilter = 'FIRST';
     let nelsonQuery = '';
     let nelsonShowStgMaster = false;
+    let nelsonRecallMode = false;
+    let nelsonOpenCards = {};
     let nelsonQuizAnswers = {};
+    let nelsonStudiedChaps = {};
     try { nelsonQuizAnswers = JSON.parse(localStorage.getItem('mayat_nelson_quiz_v12_6') || '{}'); } catch (e) { nelsonQuizAnswers = {}; }
+    try { nelsonStudiedChaps = JSON.parse(localStorage.getItem('mayat_nelson_studied_v12_8') || '{}'); } catch (e) { nelsonStudiedChaps = {}; }
     function saveNelsonQuizState() {
       try { localStorage.setItem('mayat_nelson_quiz_v12_6', JSON.stringify(nelsonQuizAnswers)); } catch (e) {}
+    }
+    function saveNelsonStudiedState() {
+      try { localStorage.setItem('mayat_nelson_studied_v12_8', JSON.stringify(nelsonStudiedChaps)); } catch (e) {}
     }
     let bmAgeCode = '3A';
     let bmSysCode = '4A';
@@ -795,9 +802,24 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
     window.HUB = {
       setBmTab(t) { bmTab = t; render(); },
-      setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'ALL'; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'FIRST'; nelsonOpenCards = {}; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setNelsonChap(val) { nelsonChapFilter = val === 'ALL' ? 'ALL' : Number(val); render(); },
       setNelsonQuery(q) { nelsonQuery = q || ''; render(); const el = document.getElementById('nelsonSearchInput'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      toggleNelsonRecall() { nelsonRecallMode = !nelsonRecallMode; render(); },
+      toggleNelsonCard(cardKey) { nelsonOpenCards[cardKey] = (nelsonOpenCards[cardKey] === false) ? true : (nelsonOpenCards[cardKey] === true ? false : false); render(); },
+      setAllNelsonCards(chNum, openState) {
+        const N = window.HUB_NELSON_7E;
+        const sec = N && N.sections.find(s => s.secNum === nelsonSecNum);
+        const ch = sec && sec.chapters.find(c => c.num === chNum);
+        if (ch && ch.cards) { ch.cards.forEach((_, ci) => { nelsonOpenCards[chNum + '_' + ci] = !!openState; }); }
+        render();
+      },
+      toggleNelsonStudied(chNum) {
+        nelsonStudiedChaps[chNum] = !nelsonStudiedChaps[chNum];
+        saveNelsonStudiedState();
+        render();
+      },
+      revealRecallTerm(el) { if (el && el.classList) el.classList.toggle('revealed'); },
       toggleNelsonStgMaster() { nelsonShowStgMaster = !nelsonShowStgMaster; render(); },
       scrollToNelsonQuiz() { const el = document.getElementById('nelsonSectionQuiz'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
       answerNelsonQuiz(secNum, qIdx, optIdx) {
@@ -6930,20 +6952,30 @@ create policy "Users manage own progress only"
       const activeSec = N.sections.find(s => s.secNum === nelsonSecNum) || N.sections[0];
       const qTerm = (nelsonQuery || '').trim().toLowerCase();
 
-      // Calculate how many section quizzes are completed (5/5 answered)
+      // Default to first chapter of section so user never gets hit by a 70,000-word scroll wall (can still click "All Chapters" anytime!)
+      const activeChapNum = (nelsonChapFilter === 'FIRST')
+        ? (activeSec.chapters[0] ? activeSec.chapters[0].num : 'ALL')
+        : nelsonChapFilter;
+
+      // Progress stats
       let completedQuizzes = 0;
+      let totalStudied = 0;
       N.sections.forEach(sec => {
         const answered = (sec.quiz || []).filter((_, qi) => nelsonQuizAnswers[sec.secNum + '_' + qi] !== undefined).length;
         if (answered === (sec.quiz || []).length && answered > 0) completedQuizzes++;
+        sec.chapters.forEach(ch => { if (nelsonStudiedChaps[ch.num]) totalStudied++; });
       });
+      const secStudiedCount = activeSec.chapters.filter(c => nelsonStudiedChaps[c.num]).length;
+      const secPct = activeSec.chapters.length ? Math.round((secStudiedCount / activeSec.chapters.length) * 100) : 0;
 
-      // Global search across all 26 sections & 204 chapters if search query is active
+      // Global search across all 26 sections & 204 chapters
       let searchResultsHtml = '';
       if (qTerm.length >= 2) {
         const matches = [];
         N.sections.forEach(sec => {
           sec.chapters.forEach(ch => {
-            const hay = (sec.title + ' ' + ch.title + ' ' + (ch.saStgNote || '')).toLowerCase();
+            const cardTitles = (ch.cards || []).map(c => c.heading).join(' ');
+            const hay = (sec.title + ' ' + ch.title + ' ' + cardTitles + ' ' + (ch.saStgNote || '')).toLowerCase();
             if (hay.includes(qTerm)) {
               matches.push({ secNum: sec.secNum, secTitle: sec.title, ch });
             }
@@ -6952,7 +6984,7 @@ create policy "Users manage own progress only"
         searchResultsHtml = `
           <div class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between">
-              <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-800">Chapter Search Results (${matches.length} found)</div>
+              <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-800">Chapter &amp; Topic Search (${matches.length} found)</div>
               <button type="button" onclick="HUB.setNelsonQuery('')" class="text-xs text-slate-500 hover:text-slate-800 font-semibold">Clear</button>
             </div>
             ${matches.length ? `
@@ -6969,10 +7001,9 @@ create policy "Users manage own progress only"
         `;
       }
 
-      // Filter chapters within active section
-      const visibleChapters = nelsonChapFilter === 'ALL'
+      const visibleChapters = activeChapNum === 'ALL'
         ? activeSec.chapters
-        : activeSec.chapters.filter(c => c.num === nelsonChapFilter);
+        : activeSec.chapters.filter(c => c.num === activeChapNum);
 
       // Build End-of-Section Quiz HTML
       const quizList = activeSec.quiz || [];
@@ -7043,26 +7074,36 @@ create policy "Users manage own progress only"
               `;
             }).join('')}
           </div>
+
+          ${activeSec.secNum < 26 ? `
+            <div class="pt-2 flex justify-end">
+              <button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum + 1})" class="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold shadow">Continue to Section ${activeSec.secNum + 1} →</button>
+            </div>
+          ` : ''}
         </div>
       `;
 
       return `
-        <div class="space-y-5">
+        <div class="space-y-5 ${nelsonRecallMode ? 'nelson-recall-active' : ''}" onclick="if(event.target && event.target.classList && event.target.classList.contains('nelson-key')) HUB.revealRecallTerm(event.target)">
           <!-- Hero Header -->
-          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-teal-950 text-white rounded-2xl p-5 sm:p-6 shadow-md space-y-3">
+          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-teal-950 text-white rounded-2xl p-5 sm:p-6 shadow-md space-y-3.5">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wide">Complete Unabridged Textbook + South African STG Overlay</div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wide">Interactive Bulleted Study Mode • SA STG Highlighted</div>
                 <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (7th Ed)</h1>
-                <p class="text-xs sm:text-sm text-slate-300 mt-1">All 26 Sections • All 204 Chapters • 130 End-of-Section MCQs • SA STGs &amp; EML (2023–2026) Highlighted</p>
+                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">26 Sections • 204 Bulleted Chapters • 130 End-of-Section MCQs • Depth Without Text Walls</p>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <span class="px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-emerald-300 border border-emerald-400/30">Quizzes Done: ${completedQuizzes} / 26</span>
-                <button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3.5 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold shadow">Jump to Section ${activeSec.secNum} Quiz</button>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-teal-200 border border-white/15">Chapters: ${totalStudied}/204</span>
+                <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-emerald-300 border border-emerald-400/30">Quizzes: ${completedQuizzes}/26</span>
+                <button type="button" onclick="HUB.toggleNelsonRecall()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition border ${nelsonRecallMode ? 'bg-amber-400 text-slate-950 border-amber-300 shadow' : 'bg-white/10 hover:bg-white/20 text-white border-white/20'}">
+                  ${nelsonRecallMode ? 'Active Recall: ON (Click Blurred Terms)' : 'Active Recall Blur: OFF'}
+                </button>
+                <button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold shadow">Section ${activeSec.secNum} Quiz</button>
               </div>
             </div>
             <div class="relative">
-              <input id="nelsonSearchInput" type="search" value="${esc(nelsonQuery)}" oninput="HUB.setNelsonQuery(this.value)" placeholder="Search any of the 204 Nelson chapters or SA STG updates (e.g., fluids, DKA, meningitis, TB, HIV, asthma, Kawasaki)..." class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-300 text-xs sm:text-sm focus:outline-none focus:bg-white focus:text-slate-900 focus:placeholder-slate-400" />
+              <input id="nelsonSearchInput" type="search" value="${esc(nelsonQuery)}" oninput="HUB.setNelsonQuery(this.value)" placeholder="Search any of the 204 chapters, topics, or SA STG updates (e.g., fluids, DKA, meningitis, TB, HIV, asthma, Kawasaki)..." class="w-full px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-white placeholder-slate-300 text-xs sm:text-sm focus:outline-none focus:bg-white focus:text-slate-900 focus:placeholder-slate-400" />
             </div>
           </div>
 
@@ -7072,7 +7113,7 @@ create policy "Users manage own progress only"
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
             <div class="flex items-center justify-between">
               <h2 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">Select Section (1–26)</h2>
-              <span class="text-[11px] text-slate-500 font-semibold">Click any section to read all chapters + take its quiz</span>
+              <span class="text-[11px] text-slate-500 font-semibold">Tap any section to study bulleted chapters + take its 5-Q quiz</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-1.5">
               ${N.sections.map(sec => {
@@ -7091,13 +7132,16 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
-          <!-- Active Section Header & SA STG Updates Box -->
+          <!-- Active Section Header, Progress & SA STG Updates -->
           <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div>
+              <div class="space-y-1">
                 <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Section ${activeSec.secNum} of 26 • Chapters ${activeSec.chStart}–${activeSec.chEnd} • Book pp. ${esc(activeSec.pageRange)}</div>
-                <h2 class="text-xl font-extrabold text-slate-900 mt-0.5">${esc(activeSec.title)}</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Authors: ${esc(activeSec.authors)} • ~${activeSec.wordCount.toLocaleString()} words (Unabridged)</p>
+                <h2 class="text-xl font-extrabold text-slate-900">${esc(activeSec.title)}</h2>
+                <div class="flex items-center gap-3 pt-1">
+                  <div class="w-36 h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-emerald-600 transition-all" style="width:${secPct}%"></div></div>
+                  <span class="text-xs font-bold text-slate-600">${secStudiedCount}/${activeSec.chapters.length} chapters studied (${secPct}%)</span>
+                </div>
               </div>
               <div class="flex flex-wrap gap-2">
                 ${activeSec.secNum > 1 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum - 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700">← Sec ${activeSec.secNum - 1}</button>` : ''}
@@ -7114,42 +7158,107 @@ create policy "Users manage own progress only"
               ${activeSec.saStgHtml}
             </div>
 
-            <!-- Chapter Filter Bar -->
+            <!-- Chapter Picker Pills (1 chapter at a time by default for clean focus, or All Chapters) -->
             <div class="space-y-2 pt-1">
-              <div class="text-xs font-extrabold uppercase tracking-wide text-slate-500">Chapters in Section ${activeSec.secNum} (${activeSec.chapters.length})</div>
+              <div class="text-xs font-extrabold uppercase tracking-wide text-slate-500">Pick a Chapter to Study (${activeSec.chapters.length} Chapters)</div>
               <div class="flex flex-wrap gap-1.5">
-                <button type="button" onclick="HUB.setNelsonChap('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${nelsonChapFilter === 'ALL' ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">All ${activeSec.chapters.length} Chapters</button>
-                ${activeSec.chapters.map(ch => `
-                  <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${nelsonChapFilter === ch.num ? 'bg-indigo-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
-                    Ch ${ch.num}: ${esc(ch.title)}${ch.saStgNote ? ' 🇿🇦' : ''}
-                  </button>
-                `).join('')}
+                ${activeSec.chapters.map(ch => {
+                  const isActCh = activeChapNum === ch.num;
+                  const isDone = !!nelsonStudiedChaps[ch.num];
+                  return `
+                    <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${isActCh ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm' : (isDone ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100' : 'bg-slate-100 border-slate-200 hover:bg-slate-200 text-slate-700')}">
+                      ${isDone ? '✓ ' : ''}Ch ${ch.num}: ${esc(ch.title)}${ch.saStgNote ? ' 🇿🇦' : ''}
+                    </button>
+                  `;
+                }).join('')}
+                <button type="button" onclick="HUB.setNelsonChap('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${activeChapNum === 'ALL' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 hover:bg-slate-100 text-slate-700'}">Show All ${activeSec.chapters.length}</button>
               </div>
             </div>
           </div>
 
-          <!-- Full Unabridged Chapters -->
+          <!-- Interactive Bulleted Chapter Cards -->
           <div class="space-y-5">
-            ${visibleChapters.map(ch => `
-              <article id="nelson-ch-${ch.num}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-3">
-                <div class="border-b border-slate-100 pb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Chapter ${ch.num} • Book Page ${ch.page}</span>
-                    <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${esc(ch.title)}</h3>
+            ${visibleChapters.map(ch => {
+              const isDone = !!nelsonStudiedChaps[ch.num];
+              const chIdx = activeSec.chapters.findIndex(x => x.num === ch.num);
+              const nextCh = (chIdx >= 0 && chIdx + 1 < activeSec.chapters.length) ? activeSec.chapters[chIdx + 1] : null;
+              return `
+                <article id="nelson-ch-${ch.num}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                  <div class="border-b border-slate-100 pb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                    <div>
+                      <span class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Chapter ${ch.num} • Book p. ${ch.page} • ${(ch.cards || []).length} Topic Cards • ${ch.bulletCount} Key Bullets</span>
+                      <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${esc(ch.title)}</h3>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onclick="HUB.setAllNelsonCards(${ch.num}, true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
+                      <button type="button" onclick="HUB.setAllNelsonCards(${ch.num}, false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
+                      <button type="button" onclick="HUB.toggleNelsonStudied(${ch.num})" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${isDone ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'}">${isDone ? '✓ Studied' : 'Mark Studied'}</button>
+                    </div>
                   </div>
-                  <span class="text-[11px] font-semibold text-slate-400">~${ch.wordCount.toLocaleString()} words</span>
-                </div>
-                ${ch.saStgNote ? `
-                  <div class="p-3.5 rounded-xl bg-amber-50 border-l-4 border-amber-500 text-xs sm:text-sm text-amber-950 leading-relaxed">
-                    <span class="font-extrabold text-amber-900 uppercase text-[11px] tracking-wide block mb-0.5">🇿🇦 South African STG / Clinical Note (Ch. ${ch.num})</span>
-                    ${ch.saStgNote.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}
+
+                  ${ch.saStgNote ? `
+                    <div class="p-3.5 rounded-xl bg-amber-50 border-l-4 border-amber-500 text-xs sm:text-sm text-amber-950 leading-relaxed">
+                      <span class="font-extrabold text-amber-900 uppercase text-[11px] tracking-wide block mb-0.5">🇿🇦 South African STG / Clinical Update (Ch. ${ch.num})</span>
+                      ${ch.saStgNote.replace(/\*\*(.+?)\*\*/g, '<strong class="nelson-key">$1</strong>')}
+                    </div>
+                  ` : ''}
+
+                  ${(ch.pearls && ch.pearls.length) ? `
+                    <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+                      <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">Quick High-Yield Pearls (Ch. ${ch.num})</div>
+                      <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                        ${ch.pearls.map(p => `<li>${p}</li>`).join('')}
+                      </ul>
+                    </div>
+                  ` : ''}
+
+                  <!-- Collapsible Subtopic Bullet Accordions -->
+                  <div class="space-y-2.5">
+                    ${(ch.cards || []).map((card, ci) => {
+                      const cKey = ch.num + '_' + ci;
+                      // Open first 2 cards by default for zero visual overwhelm; user clicks any card to toggle!
+                      const isOpen = (nelsonOpenCards[cKey] !== undefined) ? nelsonOpenCards[cKey] : (ci < 2);
+                      return `
+                        <div class="rounded-xl border ${isOpen ? 'border-teal-300 bg-white' : 'border-slate-200 bg-slate-50/70'} overflow-hidden transition">
+                          <button type="button" onclick="HUB.toggleNelsonCard('${cKey}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
+                            <div class="flex items-center gap-2 min-w-0">
+                              <span class="w-5 h-5 rounded-md ${isOpen ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
+                              <span class="text-sm font-extrabold text-slate-900 truncate">${esc(card.heading)}</span>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                              <span class="text-[11px] font-semibold text-slate-500">${card.bullets.length} pts</span>
+                              <span class="text-xs font-extrabold text-teal-700">${isOpen ? '▾' : '▸'}</span>
+                            </div>
+                          </button>
+                          ${isOpen ? `
+                            <div class="px-4 pb-4 pt-1 border-t border-slate-100 space-y-3">
+                              ${card.bullets.length ? `
+                                <ul class="list-disc pl-5 space-y-2 text-sm text-slate-700 leading-relaxed">
+                                  ${card.bullets.map(b => `<li>${b}</li>`).join('')}
+                                </ul>
+                              ` : ''}
+                              ${(card.tables && card.tables.length) ? `
+                                <div class="space-y-2 pt-1">
+                                  ${card.tables.map(t => `<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed">${t}</div>`).join('')}
+                                </div>
+                              ` : ''}
+                            </div>
+                          ` : ''}
+                        </div>
+                      `;
+                    }).join('')}
                   </div>
-                ` : ''}
-                <div class="prose-nelson">
-                  ${ch.html}
-                </div>
-              </article>
-            `).join('')}
+
+                  <!-- Chapter Bottom Nav -->
+                  <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="HUB.toggleNelsonStudied(${ch.num})" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${isDone ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-emerald-700 hover:bg-emerald-800 text-white'}">${isDone ? '✓ Chapter Marked Studied' : 'Mark Chapter Studied ✓'}</button>
+                    <div class="flex items-center gap-2">
+                      ${nextCh ? `<button type="button" onclick="HUB.setNelsonChap(${nextCh.num}); window.scrollTo({top: 0, behavior: 'smooth'});" class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold">Next: Ch ${nextCh.num} →</button>` : `<button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold">Take Section ${activeSec.secNum} Quiz →</button>`}
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
           </div>
 
           <!-- End-of-Section Interactive Quiz -->
@@ -10026,7 +10135,7 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=12.7', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=12.8', { updateViaCache: 'none' })
           .then((reg) => { try { reg.update(); } catch (e) {} })
           .catch(() => {});
       });
