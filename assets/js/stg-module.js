@@ -540,30 +540,8 @@
   // =========================================================================
   // SUB-TAB RENDERERS
   // =========================================================================
-  function renderGovernanceBanner(compact) {
-    const m = getData().meta || {};
-    if (compact) {
-      return `
-        <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2.5">
-          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
-          <div>
-            <span class="font-extrabold">Educational Reference Only:</span> Extracted from <b>${esc(m.officialTitle)}</b> (${esc(m.lastUpdated)}). Not a substitute for clinical assessment or prescribing judgement. Calculator rules require independent paediatric clinician &amp; pharmacist verification before clinical use.
-          </div>
-        </div>
-      `;
-    }
-    return `
-      <div class="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border-2 border-amber-300 text-amber-950 space-y-1.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2 font-extrabold text-xs uppercase tracking-wide text-amber-900">
-            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-700"></i>
-            Clinical Safety &amp; Educational Governance Notice
-          </div>
-          <span class="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 text-[10px] font-extrabold">Status: Pending Independent Clinician &amp; Pharmacist Sign-Off</span>
-        </div>
-        <p class="text-xs leading-relaxed">${esc(m.educationalGovernanceNotice)}</p>
-      </div>
-    `;
+  function renderGovernanceBanner() {
+    return '';
   }
 
   function renderOverviewTab() {
@@ -1305,11 +1283,7 @@
           <p class="text-slate-700 leading-relaxed">${esc(m.copyrightNotice)}</p>
           <p class="text-[11px] text-slate-600">Before public redistribution, ensure compliance with the NDoH not-for-profit distribution condition.</p>
         </div>
-        <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-xs space-y-1.5">
-          <div class="font-extrabold text-amber-950">Official Disclaimer &amp; Clinical Governance</div>
-          <p class="text-amber-900 leading-relaxed">${esc(m.sourceDisclaimer)}</p>
-          <p class="text-amber-950 font-semibold">${esc(m.educationalGovernanceNotice)}</p>
-        </div>
+
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
           <div class="font-extrabold text-slate-900">Traceable Version Log</div>
           ${(m.versionLog || []).map(v => `<div class="text-slate-700"><b>${esc(v.version)}</b> (${esc(v.date)}): ${esc(v.note)}</div>`).join('')}
@@ -1348,7 +1322,10 @@
                 <span class="px-2.5 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-200 text-[10px] font-extrabold uppercase tracking-wider">South Africa • Paediatric Hospital Level</span>
                 <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold">${esc(m.lastUpdated || 'March 2026')}</span>
               </div>
-              <h2 class="text-xl sm:text-2xl font-black mt-1.5 tracking-tight">Paediatric STG &amp; EML</h2>
+              <div class="flex items-center gap-3 mt-1.5">
+                <img src="assets/img/illustrations/paed-baby-cross.png" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1 shadow-sm shrink-0" />
+                <h2 class="text-xl sm:text-2xl font-black tracking-tight">Paediatric STG &amp; EML</h2>
+              </div>
               <p class="text-xs text-slate-300 mt-0.5">${esc(m.edition || 'NEMLC Review Cycle 2025–2029')} • ${m.totalChapters || 25} Chapters • ${m.totalSections || 435} Sections • ${m.totalDrugs || 33} Verified Drugs • ${m.totalPathways || 10} Pathways</p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -1536,6 +1513,22 @@
     searchUnified,
     renderStgLinksForMcq,
     renderStgLinksForSpecialty,
+    toggleStgCard(secKey, ci) {
+      const cKey = String(secKey) + '_' + ci;
+      const cur = (stgOpenCards[cKey] !== undefined) ? stgOpenCards[cKey] : (ci < 3);
+      stgOpenCards[cKey] = !cur;
+      rerenderIfActive();
+      if (ui.drawerOpen) renderDrawerDom();
+    },
+    setAllStgCards(secKey, openState) {
+      const s = findSection(secKey) || findSectionByNum(secKey);
+      const count = s ? parseStgToNelsonCards(s).length : 40;
+      for (let i = 0; i < count; i++) {
+        stgOpenCards[String(secKey) + '_' + i] = !!openState;
+      }
+      rerenderIfActive();
+      if (ui.drawerOpen) renderDrawerDom();
+    },
     setTab(tab) { ui.tab = tab; rerenderIfActive(); },
     setIndexQuery(val) { ui.indexQuery = val; rerenderIfActive(); const el = document.getElementById('stgIndexSearch'); if (el) { el.focus(); el.setSelectionRange(val.length, val.length); } },
     setChapterFilter(val) { ui.chapterFilter = val; ui.specialPageKey = null; rerenderIfActive(); },

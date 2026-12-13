@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mayat Study Hub v13.0 — FCPaed (SA) Part II + Nelson 7e (26 Sections)</title>
+  <title>Mayat Study Hub v17.0 — FCPaed (SA) Part II + Nelson 7e (26 Sections)</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -16,7 +16,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   
-  <link rel="stylesheet" href="./assets/css/styles.css?v=16.0" />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=17.0" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -195,12 +195,10 @@
     </main>
       <footer class="hub-footer mt-8 border-t border-slate-200 bg-white px-4 sm:px-6 lg:px-8 py-6 text-xs text-slate-600">
         <div class="max-w-6xl mx-auto space-y-3">
-          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 leading-relaxed">
-            <strong>Educational &amp; Medical Disclaimer:</strong> This platform is designed exclusively for <strong>FCPaed (SA) Part II</strong> postgraduate examination revision and self-assessment. It must <strong>not</strong> be used for clinical decision-making, prescribing, or direct patient care. Always verify dosing and protocols against current South African National Department of Health (NDoH) Standard Treatment Guidelines and institutional clinical policies.
-          </div>
+
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
-              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v13.0)</span>
+              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v17.0)</span>
               <span class="mx-1.5">•</span>
               <span>Postgraduate Paediatrics Revision Project • Original, SA STG-annotated &amp; AI-assisted content clearly labelled</span>
             </div>
@@ -209,7 +207,7 @@
               <span>•</span>
               <span>Storage: Local-first device profile (optional user-configured cloud sync)</span>
               <span>•</span>
-              <span>Use: Non-commercial postgraduate medical education</span>
+              <button type="button" onclick="window.openWelcomeNote()" class="text-teal-700 hover:underline font-semibold">✨ Note for N.</button>
             </div>
           </div>
         </div>
@@ -248,14 +246,58 @@
     <script defer src="./assets/data/hub-db.js"></script>
   <script defer src="./assets/data/hub-curated.js"></script>
   <script defer src="./assets/data/hub-images.js"></script>
-  <script defer src="./assets/data/hub-registrar-manual.js?v=16.0"></script>
-  <script defer src="./assets/data/hub-clinical-guides.js?v=16.0"></script>
-  <script defer src="./assets/data/hub-nelson-7e.js?v=16.0"></script>
+  <script defer src="./assets/data/hub-registrar-manual.js?v=17.0"></script>
+  <script defer src="./assets/data/hub-clinical-guides.js?v=17.0"></script>
+  <script defer src="./assets/data/hub-nelson-7e.js?v=17.0"></script>
 
-    <script defer src="./assets/data/hub-stg-eml.js?v=16.0"></script>
-  <script defer src="./assets/js/stg-module.js?v=16.0"></script>
-  <script defer src="./assets/data/hub-blood-gas.js?v=16.0"></script>
-  <script defer src="./assets/js/blood-gas-module.js?v=16.0"></script>
-  <script defer src="./assets/js/app.js?v=16.0"></script>
+    <script defer src="./assets/data/hub-stg-eml.js?v=17.0"></script>
+  <script defer src="./assets/js/stg-module.js?v=17.0"></script>
+  <script defer src="./assets/data/hub-blood-gas.js?v=17.0"></script>
+  <script defer src="./assets/js/blood-gas-module.js?v=17.0"></script>
+  <script defer src="./assets/js/mindmap-module.js?v=17.0"></script>
+  <script defer src="./assets/js/app.js?v=17.0"></script>
+
+  <!-- Personalised Launch Welcome Popup ("To my N.") -->
+  <div id="welcomeNoteModal" class="fixed inset-0 z-[70] hidden bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300">
+    <div class="relative max-w-2xl w-full bg-gradient-to-b from-white via-white to-teal-50/40 rounded-3xl shadow-2xl border border-teal-100/90 px-6 sm:px-10 py-9 sm:py-12 text-center space-y-7 overflow-hidden">
+      <div class="pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full bg-teal-200/25 blur-2xl"></div>
+      <div class="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-amber-200/25 blur-2xl"></div>
+
+      <div class="relative flex justify-center">
+        <img src="assets/img/illustrations/to-my-n.png" alt="To my N. I hope this gives you a little spark (not that you need it.. you already have it all figured out) Trust yourself. You're smarter than you know" class="max-w-full w-[540px] h-auto object-contain select-none" />
+      </div>
+
+      <div class="relative flex flex-wrap items-center justify-center gap-3 pt-2">
+        <button type="button" onclick="window.closeWelcomeNote()" class="px-7 py-3 rounded-2xl bg-slate-900 hover:bg-teal-800 text-white text-sm font-bold tracking-wide shadow-md hover:shadow-lg transition-all cursor-pointer">
+          Let&rsquo;s go
+        </button>
+        <button type="button" onclick="window.closeWelcomeNote()" class="px-7 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold tracking-wide shadow-md hover:shadow-lg transition-all cursor-pointer">
+          I&rsquo;m ready
+        </button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function(){
+      window.closeWelcomeNote = function() {
+        var m = document.getElementById('welcomeNoteModal');
+        if (m) m.classList.add('hidden');
+        try { sessionStorage.setItem('mayat_welcome_n_seen', '1'); } catch(e) {}
+      };
+      window.openWelcomeNote = function() {
+        var m = document.getElementById('welcomeNoteModal');
+        if (m) m.classList.remove('hidden');
+      };
+      document.addEventListener('DOMContentLoaded', function() {
+        var seen = false;
+        try { seen = sessionStorage.getItem('mayat_welcome_n_seen') === '1'; } catch(e) {}
+        if (!seen) {
+          var m = document.getElementById('welcomeNoteModal');
+          if (m) m.classList.remove('hidden');
+        }
+      });
+    })();
+  </script>
+
 </body>
 </html>

@@ -1441,7 +1441,7 @@
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
               <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-teal-500/25 text-teal-200 border border-teal-400/30">Interactive Clinical Lab • Highveld 1 700 m</span>
-              <h2 class="text-xl font-extrabold mt-1.5">${esc(D.meta ? D.meta.title : 'Interactive Blood Gas Learning Module')}</h2>
+              <div class="flex items-center gap-3 mt-1.5"><img src="assets/img/illustrations/blood-gas-analyser.png" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1 shadow shrink-0" /><h2 class="text-xl font-extrabold">${esc(D.meta ? D.meta.title : 'Interactive Blood Gas Learning Module')}</h2></div>
               <p class="text-xs text-slate-300 mt-0.5">${esc(D.meta ? D.meta.subtitle : 'Boston, Copenhagen (SBE) & Stewart (SID) Frameworks')}</p>
             </div>
             <div class="text-right text-[11px] text-teal-200 font-semibold">

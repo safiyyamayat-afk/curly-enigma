@@ -1355,6 +1355,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       openDangorMcqs() { HUB.practiceSpecialty('social-community'); },
 
       navigate,
+      formatStudyNotes,
       openImageModal,
       openSpecialty(specId) {
         activeSpecId = specId;
@@ -1655,7 +1656,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <span class="px-2 py-0.5 rounded-full bg-white/15">FCPaed (SA) Part II</span>
                   <span>100% Grounded in Your Uploaded Library</span>
                 </div>
-                <h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Study Hub</h2>
+                <div class="flex items-center gap-3.5"><img src="assets/img/illustrations/nicu-incubator-colour.png" alt="" class="w-14 h-14 object-contain bg-white/95 rounded-2xl p-1.5 shadow-md shrink-0 hidden sm:block" /><h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Study Hub</h2></div>
                 <p class="text-sm text-teal-100 mt-1">${st.totalMcqs.toLocaleString()} verified MCQs • 157 clinical visuals &amp; scans • ${DB.study_notes.length} SA compendia • ${ALL_FLASHCARDS.length.toLocaleString()} source-traced flashcards</p>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -1820,6 +1821,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     function renderLibrary() {
+      if (!mcqHighlightTarget && window.MINDMAP_MODULE && window.MINDMAP_MODULE.getViewMode() === 'mindmap') {
+        return `<div class="space-y-4">${renderMcqReturnBanner()}${window.MINDMAP_MODULE.renderView()}</div>`;
+      }
       const spec = DB.specialties.find(s => s.id === activeSpecId) || DB.specialties[0];
       const specQs = DB.questions.filter(q => q.specialty_id === spec.id);
       const sections = [...new Set(specQs.map(q => q.section))];
@@ -1833,7 +1837,10 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           ${renderMcqReturnBanner()}
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-xl font-extrabold text-slate-900">Paediatric Study Library</h2>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-xl font-extrabold text-slate-900">Paediatric Study Library</h2>
+                <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.setViewMode('mindmap')" class="px-3 py-1 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">← Open Interactive Mind Map</button>
+              </div>
               <p class="text-xs text-slate-500">19 specialty hubs linking verbatim SA compendia, topic sections, MCQs, flashcards, and source references</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -2764,7 +2771,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                   <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">CMSA FC PAED(SA) PART II • CCA / OSCE MASTER APPROACH</span>
-                  <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-2">How to Approach &amp; Pass the 8-Station CCA / OSCE</h2>
+                  <div class="flex items-center gap-3 mt-2"><img src="assets/img/illustrations/otoscope.png" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1.5 shadow shrink-0" /><h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">How to Approach &amp; Pass the 8-Station CCA / OSCE</h2></div>
                   <p class="text-xs sm:text-sm text-slate-200 mt-1 max-w-3xl leading-relaxed">${esc(cca.source)}</p>
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
@@ -7414,35 +7421,92 @@ create policy "Users manage own progress only"
       let s = String(rawText)
         .replace(/\s*Page\s+\d+\s+of\s+\d+(?:South African Paediatric Registrar's Clinical Examination & Reasoning Manual|Mayat Study Notes[^\n.]*)?/gi, ' ')
         .replace(/\r\n/g, '\n')
+        .replace(/([a-z])-\n([a-z])/g, '$1$2')
         .trim();
       if (!s) return [];
 
-      // Split on explicit newlines or inline numbered markers (1) ... (2) ...
+      // Normalize inline numbered markers (1) ... (2) ... and inline bullets
       s = s.replace(/\s+\((\d+)\)\s+/g, '\n$1. ');
-      // Split on inline bullets
       s = s.replace(/\s+[•▪►●»]\s+/g, '\n• ');
 
-      const rawParts = s.split('\n').map(x => x.trim()).filter(Boolean);
+      // Step 1: Intelligently unwrap hard PDF line-wraps so sentences & parentheticals stay continuous
+      const rawLines = s.split('\n');
+      const unwrapped = [];
+      let blankPrev = true;
+      const isNewLogicalStart = (ln, prev) => {
+        if (!ln) return true;
+        if (/^[•\-\*▪►●»]\s+/.test(ln)) return true;
+        if (/^\d+\.\s+/.test(ln)) return true;
+        if (ln.length >= 4 && ln.length <= 72 && ln === ln.toUpperCase() && /[A-Z]{3,}/.test(ln)) return true;
+        if (prev && /[.!?:]$/.test(prev.trim()) && /^[A-Z]/.test(ln)) {
+          // Only break if parentheses are balanced in prev
+          const opens = (prev.match(/\(/g) || []).length;
+          const closes = (prev.match(/\)/g) || []).length;
+          if (opens <= closes) return true;
+        }
+        return false;
+      };
+
+      for (let i = 0; i < rawLines.length; i++) {
+        const ln = rawLines[i].trim();
+        if (!ln) { blankPrev = true; continue; }
+        const prev = unwrapped.length ? unwrapped[unwrapped.length - 1] : '';
+        const forceJoin = prev && (/^\d+\.$/.test(prev.trim()) || /^[a-z]/.test(ln) || ((prev.match(/\(/g) || []).length > (prev.match(/\)/g) || []).length));
+        if (!forceJoin && (blankPrev || !unwrapped.length || isNewLogicalStart(ln, prev))) {
+          unwrapped.push(ln);
+        } else {
+          unwrapped[unwrapped.length - 1] = prev.endsWith('-') ? (prev + ln) : (prev + ' ' + ln);
+        }
+        blankPrev = false;
+      }
+
+      // Helper: split sentences ONLY outside parentheses so parenthetical explanations stay intact
+      const splitSentencesSafe = (txt) => {
+        const res = [];
+        let cur = '';
+        let depth = 0;
+        for (let i = 0; i < txt.length; i++) {
+          const ch = txt[i];
+          if (ch === '(') depth++;
+          else if (ch === ')' && depth > 0) depth--;
+          cur += ch;
+          if (depth === 0 && (ch === '.' || ch === '!' || ch === '?') && i + 2 < txt.length && txt[i + 1] === ' ') {
+            const rest = txt.slice(i + 2);
+            // Avoid splitting after common abbreviations (e.g., i.e., vs., Dr., Fig., Ch., Sec., p., approx.)
+            if (!/^\d+\.$/.test(cur.trim()) && !/(?:\be\.g|\bi\.e|\bvs|\bDr|\bProf|\bFig|\bCh|\bSec|\bapprox|\betc|\bp|\bno|\bSt)\.$/i.test(cur.trim()) &&
+                /^(?:[A-Z0-9“"'(]|pH\b|mEq\b|mmol\b)/.test(rest)) {
+              res.push(cur.trim());
+              cur = '';
+              i++; // skip the space
+            }
+          }
+        }
+        if (cur.trim()) res.push(cur.trim());
+        return res;
+      };
+
+      // Step 2: Break only truly dense multi-sentence blocks cleanly on complete thoughts
       const out = [];
-      for (const part of rawParts) {
-        // If a single block is long and has multiple sentences or semicolon-separated items, split vertically
+      for (const part of unwrapped) {
         const cleaned = part.replace(/^[•▪►●»\-]\s+/, '').trim();
-        if (cleaned.length > 140) {
-          // Prefer sentence breaks first
-          const sents = cleaned.split(/(?<=[.!?])\s+(?=[A-Z0-9“"'(]|pH\b|mEq\b|mmol\b)/).map(x => x.trim()).filter(Boolean);
+        if (!cleaned) continue;
+        // Keep numbered step items intact unless very long (>320 chars)
+        const isNumStep = /^\d+\.\s+/.test(cleaned);
+        if (cleaned.length > (isNumStep ? 340 : 200)) {
+          const sents = splitSentencesSafe(cleaned);
           if (sents.length >= 2) {
+            // Group very short adjacent sentences (<70 chars) so bullets feel substantive & continuous
+            let buf = '';
             sents.forEach(st => {
-              if (st.length > 180 && (st.match(/;\s+/g) || []).length >= 2) {
-                st.split(/;\s+/).map(x => x.trim()).filter(Boolean).forEach(sub => out.push(sub));
+              if (!buf) { buf = st; }
+              else if (buf.length < 75 && (buf.length + st.length) < 220 && !/^\d+\.\s+/.test(st)) {
+                buf += ' ' + st;
               } else {
-                out.push(st);
+                out.push(buf);
+                buf = st;
               }
             });
-            continue;
-          }
-          // Otherwise split semicolon enumerations of 3+ items
-          if ((cleaned.match(/;\s+/g) || []).length >= 2) {
-            cleaned.split(/;\s+/).map(x => x.trim()).filter(Boolean).forEach(sub => out.push(sub));
+            if (buf) out.push(buf);
             continue;
           }
         }
@@ -7820,7 +7884,7 @@ create policy "Users manage own progress only"
             <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 class="text-base font-bold text-slate-900">Consultant Cold-Call Drill — Don't Freeze Under Pressure</h2>
+                  <div class="flex items-center gap-2.5"><img src="assets/img/illustrations/stethoscope-ecg.png" alt="" class="w-9 h-9 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Consultant Cold-Call Drill — Don't Freeze Under Pressure</h2></div>
                   <p class="text-xs text-slate-600 mt-0.5">Hit the button below to simulate a consultant putting you on the spot on ward rounds or in the CMSA viva. Say your 7-step opening out loud before revealing the registrar template.</p>
                 </div>
                 <button type="button" onclick="HUB.randomColdCall()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">Put Me on the Spot</button>
@@ -7919,7 +7983,7 @@ create policy "Users manage own progress only"
             <!-- Master Vitals Reference -->
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div>
-                <h2 class="text-base font-bold text-slate-900">Master Age-Specific Paediatric Vitals &amp; Examination Reference</h2>
+                <div class="flex items-center gap-2.5"><img src="assets/img/illustrations/crawling-baby.png" alt="" class="w-10 h-10 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Master Age-Specific Paediatric Vitals &amp; Examination Reference</h2></div>
                 <p class="text-xs text-slate-600 mt-0.5">${esc(age.altitudeNote)}</p>
               </div>
               <div class="overflow-x-auto">
