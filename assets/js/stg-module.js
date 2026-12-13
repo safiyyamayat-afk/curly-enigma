@@ -560,7 +560,7 @@
           <button type="button" onclick="STG_MODULE.setTab('drugs')" class="p-4 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 text-left shadow-sm transition">
             <div class="text-2xl font-black text-indigo-700">${m.totalDrugs || 33}</div>
             <div class="text-xs font-extrabold text-slate-900 mt-0.5">Verified EML Drugs (${m.totalIndications || 44} Ind.)</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">Strict Source-Only Drug Directory</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Strict Source-Only Drug Directory</div><img src="assets/img/illustrations/medicine-bottles.png" alt="" class="w-8 h-8 object-contain mt-1.5 opacity-90" />
           </button>
           <button type="button" onclick="STG_MODULE.setTab('calculator')" class="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-400 text-left shadow-sm transition">
             <div class="text-2xl font-black text-emerald-700">12</div>
@@ -1030,7 +1030,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2"><i data-lucide="calculator" class="w-4 h-4 text-emerald-600"></i> Paediatric Dosing Calculator Inputs</h3>
+            <div class="flex items-center gap-2.5"><img src="assets/img/illustrations/syringe-drawup.png" alt="" class="w-9 h-9 object-contain bg-emerald-50 border border-emerald-200 rounded-xl p-1 shrink-0" /><h3 class="text-sm font-extrabold text-slate-900">Paediatric Dosing Calculator Inputs</h3></div>
 
             <div class="space-y-1">
               <label class="text-xs font-bold text-slate-700">1. Medication (Generic Name)</label>
@@ -1089,16 +1089,17 @@
             </div>
 
             ${res.status === 'ok' ? `
-              <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-[11px] text-amber-950 font-semibold">
-                Educational Calculation Only • Pending Independent Paediatric Clinician &amp; Pharmacist Sign-Off — Do NOT prescribe without independent verification.
-              </div>
+
               ${res.capApplied ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">⚠ STG Maximum Cap Enforced: ${esc(res.capNote)}</div>` : ''}
               ${res.weightWarning ? `<div class="p-3 rounded-xl bg-orange-50 border border-orange-300 text-xs font-semibold text-orange-900">⚠ ${esc(res.weightWarning)}</div>` : ''}
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-300">
                   <div class="text-[10px] font-extrabold uppercase text-emerald-800">Dose Per Administration</div>
-                  <div class="text-lg font-black text-emerald-950 mt-0.5">${esc(res.dosePerAdmin)}</div>
+                  <div class="flex items-center justify-between gap-2 mt-0.5">
+                    <div class="text-lg font-black text-emerald-950">${esc(res.dosePerAdmin)}</div>
+                    <button type="button" onclick="var el=document.getElementById('stgStockConverterPanel'); if(el) el.scrollIntoView({behavior:'smooth'});" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-extrabold shrink-0">Convert → mL ↓</button>
+                  </div>
                 </div>
                 <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200">
                   <div class="text-[10px] font-extrabold uppercase text-indigo-800">Total Daily Dose</div>
@@ -1154,6 +1155,8 @@
             `}
           </div>
         </div>
+
+        ${window.STG_STOCK ? window.STG_STOCK.renderPanel(res, drug.id, ind.id, ui.calcWeight) : ''}
       </div>
     `;
   }
@@ -1169,7 +1172,7 @@
         ${renderGovernanceBanner(true)}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-1.5">
-            <div class="text-[11px] font-extrabold uppercase text-slate-500 px-2 py-1">Verified STG Algorithms (${pws.length})</div>
+            <div class="flex items-center gap-2 px-2 py-1"><img src="assets/img/illustrations/neonatal-resus.png" alt="" class="w-8 h-8 object-contain rounded-lg bg-rose-50 border border-rose-200 p-0.5 shrink-0" /><span class="text-[11px] font-extrabold uppercase text-slate-600">Verified STG Algorithms (${pws.length})</span></div>
             ${pws.map(p => `
               <button type="button" onclick="STG_MODULE.openPathway('${esc(p.id)}')" class="w-full text-left px-3 py-2.5 rounded-xl border transition ${pw && pw.id === p.id ? 'bg-rose-50 border-rose-400 text-rose-950' : 'bg-white border-transparent hover:bg-slate-50 text-slate-800'}">
                 <div class="text-[10px] font-extrabold text-rose-700">STG Sec ${esc(p.stgSection)} • p. ${esc(p.stgPage)}</div>
@@ -1513,6 +1516,7 @@
     searchUnified,
     renderStgLinksForMcq,
     renderStgLinksForSpecialty,
+    refreshCalculator() { rerenderIfActive(); },
     toggleStgCard(secKey, ci) {
       const cKey = String(secKey) + '_' + ci;
       const cur = (stgOpenCards[cKey] !== undefined) ? stgOpenCards[cKey] : (ci < 3);
