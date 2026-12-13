@@ -1,5 +1,5 @@
-/* Mayat Study Hub v22.0 — Hardened Offline Service Worker */
-const CACHE_VERSION = 'mayat-hub-v22.0';
+/* Mayat Study Hub v22.1 — Hardened Offline Service Worker */
+const CACHE_VERSION = 'mayat-hub-v22.1';
 
 self.addEventListener('install', () => {
   self.skipWaiting();

@@ -2,14 +2,14 @@
  * MAYAT STUDY HUB v22.0 — MULTIMODAL CLINICAL IMAGE ANALYSIS SCANNER
  * Snap, Upload & Analyze: Camera / Gallery / Multi-Page PDF / Image Prep & Redaction Studio
  * Grounded in SA Paediatric STG & EML (Priority 1) + Uploaded Reference Library (SCANNER_KB)
- * Live Multimodal Vision: Gemini 2.5 Flash (BYOK in memory only OR optional Cloudflare Worker proxy)
+ * Live Multimodal Vision: Gemini 3.5 Flash-Lite (BYOK in memory only OR optional Cloudflare Worker proxy)
  * Zero hardcoded API keys. Zero fabricated clinical findings when offline.
  */
 (function () {
   'use strict';
 
   const PROXY_URL_KEY = 'mayat_scanner_proxy_url_v1';
-  const MODEL_ID = 'gemini-2.5-flash';
+  const MODEL_ID = 'gemini-3.5-flash-lite';
 
   const CATEGORIES = [
     { id: 'auto',          label: 'Auto-Detect Material',                  short: 'Auto-Detect',     icon: 'sparkles' },
@@ -638,7 +638,7 @@
       return;
     }
 
-    // Live Multimodal Vision API Call (Gemini 2.5 Flash)
+    // Live Multimodal Vision API Call (Gemini 3.5 Flash-Lite)
     state.analyzing = true;
     rerender();
     try {
@@ -1276,7 +1276,7 @@
         </div>
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
           <div class="font-extrabold text-slate-900">Recommended Free-Tier Setup (Zero Hardcoded Keys)</div>
-          <p><strong>Option 1 (Fastest — $0):</strong> Get a free <strong>Google AI Studio Gemini API key</strong> (<code>gemini-2.5-flash</code> free tier, no credit card) and paste it into the connection bar in the Scanner tab. It is stored strictly in browser RAM (cleared on tab close) and never committed to GitHub.</p>
+          <p><strong>Option 1 (Fastest — $0):</strong> Get a free <strong>Google AI Studio Gemini API key</strong> (<code>gemini-3.5-flash-lite</code> free tier, no credit card) and paste it into the connection bar in the Scanner tab. It is stored strictly in browser RAM (cleared on tab close) and never committed to GitHub.</p>
           <p><strong>Option 2 (Best for Mobile — $0):</strong> Deploy the included <code>proxy/cloudflare-worker.js</code> to Cloudflare Workers (100,000 requests/day free), store your Gemini key as a Cloudflare Secret, and paste your Worker URL into the Proxy field once.</p>
         </div>
       </div>
@@ -1320,7 +1320,7 @@
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full ${visionReady ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
                 <span class="text-xs font-extrabold text-slate-900">
-                  ${visionReady ? 'Live Multimodal Vision Connected (Gemini 2.5 Flash)' : 'Offline / Local Mode — Connect Free Gemini Vision for Pixel-Level X-Ray & ECG Reading'}
+                  ${visionReady ? 'Live Multimodal Vision Connected (Gemini 3.5 Flash-Lite)' : 'Offline / Local Mode — Connect Free Gemini Vision for Pixel-Level X-Ray & ECG Reading'}
                 </span>
               </div>
               <button type="button" onclick="SCANNER_MODULE.setTab('architecture')" class="text-[11px] font-bold text-teal-700 hover:underline">How Free Vision Works &rarr;</button>

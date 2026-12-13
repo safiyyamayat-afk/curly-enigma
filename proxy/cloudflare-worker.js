@@ -41,7 +41,7 @@ export default {
 
     try {
       const payload = await request.json();
-      const model = (payload && payload.model) || 'gemini-2.5-flash';
+      const model = (payload && payload.model) || 'gemini-3.5-flash-lite';
       const body = payload && payload.body ? payload.body : payload;
       const upstream = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Mayat Study Hub v22.0 — Zero-Dependency Pre-Deploy Validation Suite
+ * Mayat Study Hub v22.1 — Zero-Dependency Pre-Deploy Validation Suite
  * Verifies JS syntax, WebP/asset/lazy-script paths, formulary clinical safety
  * (maxObj coverage, unit parity, divided-dose integrity, 60 kg adolescent ceilings),
  * single-source deduplication, version consistency, and benchmark clinical math.
@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '22.0'"), 'HUB_CONFIG version 22.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v22.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v22.0');
+assert(indexHtml.includes("version: '22.1'"), 'HUB_CONFIG version 22.1 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v22.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v22.1');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -388,7 +388,7 @@ assert(tb10.valid && /2 tabs RHZ/.test(tb10.rhzTabs) && tb10.tbm.rifampicinMg ==
 assert(tb60.valid && /4 tabs Adult RHZE/.test(tb60.rhzTabs) && tb60.tbm.rifampicinMg === 600 && tb60.tbm.prednisoneMg === 60, 'TB 60kg -> 4 tabs Adult RHZE & TBM caps (Rif 600, Pred 60)');
 
 
-// 3h. v22.0 Multimodal Clinical Image Analysis Scanner — Full Modality Test Suite
+// 3h. v22.1 Multimodal Clinical Image Analysis Scanner — Full Modality Test Suite
 const KB = W.SCANNER_KB;
 const SC = W.SCANNER_MODULE;
 assert(Boolean(KB && SC), 'Scanner Knowledge Engine (SCANNER_KB) and Scanner UI (SCANNER_MODULE) loaded');
@@ -457,7 +457,7 @@ assert(SC.renderView().includes('Upload New Resource to Shared Knowledge Base'),
 SC.setTab('architecture');
 assert(SC.renderView().includes('Why not Tesseract.js?') && SC.renderView().includes('Why not Claude Free?'), 'Vision Setup & Privacy architecture tab renders cleanly');
 
-console.log(`\n=== MAYAT STUDY HUB v22.0 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v22.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
