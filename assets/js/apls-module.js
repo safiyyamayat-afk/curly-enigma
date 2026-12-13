@@ -452,7 +452,7 @@
                            class="mx-auto max-h-[760px] w-auto object-contain rounded-xl cursor-zoom-in shadow-sm" />
                       <div class="flex flex-wrap items-center justify-center gap-2 mt-2">
                         <span class="text-[11px] text-slate-500 font-semibold">Tap image to zoom &amp; pan • ${esc(currentImg.label)}</span>
-                        ${/dka|ketoacidosis/i.test((selected.id || '') + ' ' + (selected.title || '')) ? `
+                        ${/dka|ketoacidosis/i.test((active.id || '') + ' ' + (active.title || '')) ? `
                           <button type="button" onclick="FLUIDS_DKA_MODULE && FLUIDS_DKA_MODULE.openDka()" class="px-3 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">Open in Fluids &amp; DKA Engine →</button>
                         ` : ''}
                       </div>

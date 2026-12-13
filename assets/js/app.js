@@ -6875,12 +6875,12 @@ create policy "Users manage own progress only"
         }
         const matchedWb = WORKBENCH_INDEX.filter(w => fuzzyMatches(w.title + ' ' + w.kw, terms));
         const matchedForm = (window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs ? window.HUB_DOSING_FORMULARY.drugs : [])
-          .filter(d => fuzzyMatches((d.name || '') + ' ' + (d.genericName || '') + ' ' + (d.brands || []).join(' ') + ' ' + (d.category || ''), terms))
+          .filter(d => fuzzyMatches((d.name || '') + ' ' + (d.genericName || '') + ' ' + (Array.isArray(d.brands) ? d.brands.join(' ') : (d.brands || '')) + ' ' + (d.category || ''), terms))
           .slice(0, 4);
         const bgRes = window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.searchUnified(terms[0]) : [];
         const matchedNelson = (window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections ? window.HUB_NELSON_7E.sections : []).flatMap(sec => (sec.chapters || []).filter(ch => fuzzyMatches(ch.title + ' ' + sec.title, terms)).map(ch => ({ secNum: sec.secNum, secTitle: sec.title, chNum: ch.num, chTitle: ch.title }))).slice(0, 4);
         const matchedSpecs = DB.specialties.filter(s => fuzzyMatches(s.name, terms)).slice(0, 4);
-        const matchedMcqs = getAllQuestions().filter(m => fuzzyMatches(m.stem + ' ' + m.section + ' ' + m.explanation_correct, terms)).slice(0, 4);
+        const matchedMcqs = getAllQuestions().filter(m => fuzzyMatches((m.stem || '') + ' ' + (m.section || '') + ' ' + (m.explanation_correct || ''), terms)).slice(0, 4);
         const matchedCases = (CURATED.clinical_cases || []).filter(c => fuzzyMatches(c.title + ' ' + c.source, terms)).slice(0, 3);
         const matchedDdx = (CURATED.v9_extensions?.ddx_frameworks || []).filter(d => fuzzyMatches(d.complaint, terms)).slice(0, 3);
         const matchedGloss = (CURATED.v9_extensions?.paed_glossary || []).filter(g => fuzzyMatches(g.term + ' ' + g.def, terms)).slice(0, 3);
