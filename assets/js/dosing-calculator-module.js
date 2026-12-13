@@ -330,11 +330,16 @@
     }
 
     function convertToTargetUnit(val, fromUnit, toUnit) {
-      const f = String(fromUnit || '').toLowerCase().replace(/[μµ]g/g, 'mcg');
-      const t = String(toUnit || '').toLowerCase().replace(/[μµ]g/g, 'mcg');
+      const norm = (u) => String(u || '').trim().toLowerCase().replace(/[μµ]g/g, 'mcg').replace(/^units?$/g, 'iu');
+      const f = norm(fromUnit);
+      const t = norm(toUnit);
       if (f === t) return val;
       const mass = { g: 1e6, mg: 1e3, mcg: 1 };
       if (mass[f] && mass[t]) return val * (mass[f] / mass[t]);
+      const units = { mu: 1e6, iu: 1 };
+      if (units[f] && units[t]) return val * (units[f] / units[t]);
+      const vol = { l: 1e3, ml: 1 };
+      if (vol[f] && vol[t]) return val * (vol[f] / vol[t]);
       return null;
     }
 
@@ -613,14 +618,22 @@
 
           ${ageWarning ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-extrabold text-rose-900">⛔ ${esc(ageWarning)}</div>` : ''}
           ${activeDrug && activeDrug.safetyWarning ? `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-950 leading-snug">⚠️ ${esc(activeDrug.safetyWarning)}</div>` : ''}
-          ${res.status !== 'ok' ? `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">${esc(res.reason)} ${activeInd && activeInd.notes ? '— ' + esc(activeInd.notes) : ''}</div>` : ''}
+          ${res.status === 'info_only' ? `
+            <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-300 space-y-2.5">
+              <div class="text-xs font-extrabold text-teal-950">Weight-Band / Fixed-Table Regimen — No Single mg/kg Formula</div>
+              <div class="text-xs font-semibold text-teal-900 leading-relaxed">${esc(activeInd && activeInd.doseText ? activeInd.doseText : res.reason)}${activeInd && activeInd.notes ? ' — ' + esc(activeInd.notes) : ''}</div>
+              <button type="button" onclick="HUB.navigate('hiv-tb')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm transition">
+                Open in SA HIV &amp; TB Prescriber →
+              </button>
+            </div>
+          ` : (res.status !== 'ok' ? `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">${esc(res.reason)} ${activeInd && activeInd.notes ? '— ' + esc(activeInd.notes) : ''}</div>` : '')}
         </div>
 
-        <!-- Sections 1 & 2: STG Target Dose + What I Have On Hand -->
-        ${converter.sectionsHtml}
+        <!-- Sections 1 & 2: STG Target Dose + What I Have On Hand (hidden for weight-band null-dose cards) -->
+        ${res.status === 'info_only' ? '' : converter.sectionsHtml}
 
         <!-- Pinned High-Contrast Live Administer Card -->
-        ${converter.pinnedHtml}
+        ${res.status === 'info_only' ? '' : converter.pinnedHtml}
 
         <!-- SA STG vs Bara PICU / APLS 7e / Neurodev Clinic Protocol Variances -->
         ${activeDrug && Array.isArray(activeDrug.sourceVariances) && activeDrug.sourceVariances.length ? `

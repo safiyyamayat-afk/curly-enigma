@@ -8,25 +8,25 @@
   'use strict';
 
   const SPEC_META = {
-    'neonatology':        { short: 'Neonatology',       color: '#0d9488', bg: '#f0fdfa', border: '#5eead4', icon: 'assets/img/illustrations/radiant-warmer.png', links: ['cardiology', 'pulmonology', 'neurology', 'gastroenterology', 'picu'] },
-    'cardiology':         { short: 'Cardiology & ECG',  color: '#e11d48', bg: '#fff1f2', border: '#fda4af', icon: 'assets/img/illustrations/stethoscope-ecg.png',      links: ['neonatology', 'pulmonology', 'picu', 'nephrology', 'rheumatology'] },
-    'pulmonology':        { short: 'Pulmonology',       color: '#0284c7', bg: '#f0f9ff', border: '#7dd3fc', icon: 'assets/img/illustrations/respiratory-droplets.png',      links: ['neonatology', 'cardiology', 'emergency', 'allergy-immunology', 'hiv-tb'] },
-    'picu':               { short: 'PICU',              color: '#dc2626', bg: '#fef2f2', border: '#fca5a5', icon: 'assets/img/illustrations/neonatal-resus.png',      links: ['emergency', 'neonatology', 'cardiology', 'endocrinology', 'neurology'] },
-    'emergency':          { short: 'Emergency',         color: '#ea580c', bg: '#fff7ed', border: '#fdba74', icon: 'assets/img/illustrations/paed-baby-cross.png',      links: ['picu', 'pulmonology', 'neurology', 'endocrinology', 'infectious-diseases'] },
-    'endocrinology':      { short: 'Endocrinology',     color: '#7c3aed', bg: '#f5f3ff', border: '#c4b5fd', icon: 'assets/img/illustrations/blood-gas-analyser.png',   links: ['picu', 'emergency', 'neonatology', 'nephrology', 'gastroenterology'] },
-    'neurology':          { short: 'Neurology',         color: '#4f46e5', bg: '#eef2ff', border: '#a5b4fc', icon: 'assets/img/illustrations/lumbar-puncture.png',      links: ['neonatology', 'infectious-diseases', 'neurodevelopment', 'emergency', 'picu'] },
-    'infectious-diseases':{ short: 'Infectious Dis.',   color: '#059669', bg: '#ecfdf5', border: '#6ee7b7', icon: 'assets/img/illustrations/viral-infection.png',             links: ['hiv-tb', 'neurology', 'emergency', 'pulmonology', 'haematology-oncology'] },
-    'hiv-tb':             { short: 'HIV & TB',          color: '#b45309', bg: '#fffbeb', border: '#fcd34d', icon: 'assets/img/illustrations/chest-xray-monitor.png',   links: ['infectious-diseases', 'pulmonology', 'neurology', 'gastroenterology', 'social-community'] },
-    'gastroenterology':   { short: 'GI & Nutrition',    color: '#d97706', bg: '#fffbeb', border: '#fde68a', icon: 'assets/img/illustrations/nausea-vomiting.png',     links: ['neonatology', 'surgery', 'endocrinology', 'hiv-tb', 'social-community'] },
-    'nephrology':         { short: 'Nephrology',        color: '#0891b2', bg: '#ecfeff', border: '#67e8f9', icon: 'assets/img/illustrations/blood-gas-analyser.png',   links: ['cardiology', 'endocrinology', 'rheumatology', 'picu', 'infectious-diseases'] },
-    'haematology-oncology':{ short: 'Haem & Onc',       color: '#9333ea', bg: '#faf5ff', border: '#d8b4fe', icon: 'assets/img/illustrations/heel-prick.png',       links: ['infectious-diseases', 'emergency', 'neonatology', 'surgery'] },
-    'surgery':            { short: 'Paed Surgery',      color: '#be123c', bg: '#fff1f2', border: '#fda4af', icon: 'assets/img/illustrations/gi-anatomy-child.png',     links: ['neonatology', 'gastroenterology', 'emergency', 'haematology-oncology'] },
-    'allergy-immunology': { short: 'Allergy & Imm.',    color: '#2563eb', bg: '#eff6ff', border: '#93c5fd', icon: 'assets/img/illustrations/nasal-spray.png',      links: ['pulmonology', 'infectious-diseases', 'rheumatology'] },
-    'neurodevelopment':   { short: 'Neurodev.',         color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4', icon: 'assets/img/illustrations/crawling-baby.png',        links: ['neurology', 'neonatology', 'psychiatry', 'social-community'] },
-    'rheumatology':       { short: 'Rheumatology',      color: '#c026d3', bg: '#fdf4ff', border: '#f0abfc', icon: 'assets/img/illustrations/systemic-illness.png',     links: ['cardiology', 'nephrology', 'allergy-immunology', 'infectious-diseases'] },
-    'psychiatry':         { short: 'Psychiatry',        color: '#6366f1', bg: '#eef2ff', border: '#c7d2fe', icon: 'assets/img/illustrations/crawling-baby.png',        links: ['neurodevelopment', 'neurology', 'social-community'] },
-    'social-community':   { short: 'Social & Biostats', color: '#15803d', bg: '#f0fdf4', border: '#86efac', icon: 'assets/img/illustrations/injection-site.png',        links: ['hiv-tb', 'gastroenterology', 'neurodevelopment', 'psychiatry'] },
-    'subspecialties':     { short: 'Subspecialties',    color: '#475569', bg: '#f8fafc', border: '#cbd5e1', icon: 'assets/img/illustrations/swaddled-baby.png',        links: ['neurology', 'allergy-immunology', 'gastroenterology', 'cardiology'] }
+    'neonatology':        { short: 'Neonatology',       color: '#0d9488', bg: '#f0fdfa', border: '#5eead4', icon: 'assets/img/illustrations/radiant-warmer.webp', links: ['cardiology', 'pulmonology', 'neurology', 'gastroenterology', 'picu'] },
+    'cardiology':         { short: 'Cardiology & ECG',  color: '#e11d48', bg: '#fff1f2', border: '#fda4af', icon: 'assets/img/illustrations/stethoscope-ecg.webp',      links: ['neonatology', 'pulmonology', 'picu', 'nephrology', 'rheumatology'] },
+    'pulmonology':        { short: 'Pulmonology',       color: '#0284c7', bg: '#f0f9ff', border: '#7dd3fc', icon: 'assets/img/illustrations/respiratory-droplets.webp',      links: ['neonatology', 'cardiology', 'emergency', 'allergy-immunology', 'hiv-tb'] },
+    'picu':               { short: 'PICU',              color: '#dc2626', bg: '#fef2f2', border: '#fca5a5', icon: 'assets/img/illustrations/neonatal-resus.webp',      links: ['emergency', 'neonatology', 'cardiology', 'endocrinology', 'neurology'] },
+    'emergency':          { short: 'Emergency',         color: '#ea580c', bg: '#fff7ed', border: '#fdba74', icon: 'assets/img/illustrations/paed-baby-cross.webp',      links: ['picu', 'pulmonology', 'neurology', 'endocrinology', 'infectious-diseases'] },
+    'endocrinology':      { short: 'Endocrinology',     color: '#7c3aed', bg: '#f5f3ff', border: '#c4b5fd', icon: 'assets/img/illustrations/blood-gas-analyser.webp',   links: ['picu', 'emergency', 'neonatology', 'nephrology', 'gastroenterology'] },
+    'neurology':          { short: 'Neurology',         color: '#4f46e5', bg: '#eef2ff', border: '#a5b4fc', icon: 'assets/img/illustrations/lumbar-puncture.webp',      links: ['neonatology', 'infectious-diseases', 'neurodevelopment', 'emergency', 'picu'] },
+    'infectious-diseases':{ short: 'Infectious Dis.',   color: '#059669', bg: '#ecfdf5', border: '#6ee7b7', icon: 'assets/img/illustrations/viral-infection.webp',             links: ['hiv-tb', 'neurology', 'emergency', 'pulmonology', 'haematology-oncology'] },
+    'hiv-tb':             { short: 'HIV & TB',          color: '#b45309', bg: '#fffbeb', border: '#fcd34d', icon: 'assets/img/illustrations/chest-xray-monitor.webp',   links: ['infectious-diseases', 'pulmonology', 'neurology', 'gastroenterology', 'social-community'] },
+    'gastroenterology':   { short: 'GI & Nutrition',    color: '#d97706', bg: '#fffbeb', border: '#fde68a', icon: 'assets/img/illustrations/nausea-vomiting.webp',     links: ['neonatology', 'surgery', 'endocrinology', 'hiv-tb', 'social-community'] },
+    'nephrology':         { short: 'Nephrology',        color: '#0891b2', bg: '#ecfeff', border: '#67e8f9', icon: 'assets/img/illustrations/blood-gas-analyser.webp',   links: ['cardiology', 'endocrinology', 'rheumatology', 'picu', 'infectious-diseases'] },
+    'haematology-oncology':{ short: 'Haem & Onc',       color: '#9333ea', bg: '#faf5ff', border: '#d8b4fe', icon: 'assets/img/illustrations/heel-prick.webp',       links: ['infectious-diseases', 'emergency', 'neonatology', 'surgery'] },
+    'surgery':            { short: 'Paed Surgery',      color: '#be123c', bg: '#fff1f2', border: '#fda4af', icon: 'assets/img/illustrations/gi-anatomy-child.webp',     links: ['neonatology', 'gastroenterology', 'emergency', 'haematology-oncology'] },
+    'allergy-immunology': { short: 'Allergy & Imm.',    color: '#2563eb', bg: '#eff6ff', border: '#93c5fd', icon: 'assets/img/illustrations/nasal-spray.webp',      links: ['pulmonology', 'infectious-diseases', 'rheumatology'] },
+    'neurodevelopment':   { short: 'Neurodev.',         color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4', icon: 'assets/img/illustrations/crawling-baby.webp',        links: ['neurology', 'neonatology', 'psychiatry', 'social-community'] },
+    'rheumatology':       { short: 'Rheumatology',      color: '#c026d3', bg: '#fdf4ff', border: '#f0abfc', icon: 'assets/img/illustrations/systemic-illness.webp',     links: ['cardiology', 'nephrology', 'allergy-immunology', 'infectious-diseases'] },
+    'psychiatry':         { short: 'Psychiatry',        color: '#6366f1', bg: '#eef2ff', border: '#c7d2fe', icon: 'assets/img/illustrations/crawling-baby.webp',        links: ['neurodevelopment', 'neurology', 'social-community'] },
+    'social-community':   { short: 'Social & Biostats', color: '#15803d', bg: '#f0fdf4', border: '#86efac', icon: 'assets/img/illustrations/injection-site.webp',        links: ['hiv-tb', 'gastroenterology', 'neurodevelopment', 'psychiatry'] },
+    'subspecialties':     { short: 'Subspecialties',    color: '#475569', bg: '#f8fafc', border: '#cbd5e1', icon: 'assets/img/illustrations/swaddled-baby.webp',        links: ['neurology', 'allergy-immunology', 'gastroenterology', 'cardiology'] }
   };
 
   const ui = {
@@ -52,7 +52,7 @@
   function getDB() { return window.HUB_DB || { specialties: [], study_notes: [], questions: [] }; }
 
   function getSpecMeta(id) {
-    return SPEC_META[id] || { short: id, color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4', icon: 'assets/img/illustrations/paed-anatomy-boy.png', links: [] };
+    return SPEC_META[id] || { short: id, color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4', icon: 'assets/img/illustrations/paed-anatomy-boy.webp', links: [] };
   }
 
   function getNotesForSpec(specId) {
@@ -208,7 +208,7 @@
           onclick="MINDMAP_MODULE.focusSpecialty('${esc(s.id)}')"
           style="left:${p.x}px; top:${p.y}px; transform:translate(-50%,-50%); border-color:${isMatch ? '#0d9488' : meta.border}; background:${meta.bg};"
           class="absolute group px-3 py-2 rounded-2xl border-2 shadow-sm hover:shadow-lg hover:scale-105 transition-all text-left flex items-center gap-2 max-w-[168px] ${isMatch ? 'ring-4 ring-teal-400/50 z-20' : 'z-10'} ${dimmed ? 'opacity-35' : ''}">
-          <img src="${meta.icon}" alt="" class="w-7 h-7 object-contain shrink-0" />
+          <img loading="lazy" src="${meta.icon}" alt="" class="w-7 h-7 object-contain shrink-0" />
           <div class="min-w-0">
             <div class="text-[11px] font-extrabold leading-tight truncate" style="color:${meta.color}">${esc(meta.short)}</div>
             <div class="text-[9px] font-bold text-slate-600 mt-0.5">${notes.all.length} notes • ${qsCount} Q</div>
@@ -226,7 +226,7 @@
           </svg>
           <!-- Center Hub Node -->
           <div style="left:${cx}px; top:${cy}px; transform:translate(-50%,-50%);" class="absolute z-20 w-44 h-44 rounded-full bg-gradient-to-br from-slate-900 via-teal-900 to-slate-900 text-white shadow-xl border-4 border-teal-400/60 flex flex-col items-center justify-center text-center p-3">
-            <img src="assets/img/illustrations/paed-anatomy-boy.png" alt="" class="w-12 h-12 object-contain mb-1 bg-white/95 rounded-full p-1 shadow" />
+            <img loading="lazy" src="assets/img/illustrations/paed-anatomy-boy.webp" alt="" class="w-12 h-12 object-contain mb-1 bg-white/95 rounded-full p-1 shadow" />
             <div class="text-xs font-black tracking-tight leading-tight">Paediatrics<br/>Mind Map</div>
             <div class="text-[10px] text-teal-200 font-semibold mt-0.5">${specs.length} Specialties • Click any node</div>
           </div>
@@ -267,7 +267,7 @@
           <!-- Central Focused Specialty Hub Card -->
           <div class="rounded-2xl p-4 border-2 shadow-sm flex flex-wrap items-center justify-between gap-3" style="background:${meta.bg}; border-color:${meta.border};">
             <div class="flex items-center gap-3">
-              <img src="${meta.icon}" alt="" class="w-14 h-14 object-contain bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 shrink-0" />
+              <img loading="lazy" src="${meta.icon}" alt="" class="w-14 h-14 object-contain bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 shrink-0" />
               <div>
                 <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color:${meta.color}">Focused Specialty Node</div>
                 <h3 class="text-lg font-black text-slate-900">${esc(spec.name)}</h3>
@@ -472,7 +472,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-              <img src="assets/img/illustrations/paed-anatomy-boy.png" alt="" class="w-10 h-10 object-contain bg-teal-50 rounded-xl p-1 border border-teal-200 shrink-0" />
+              <img loading="lazy" src="assets/img/illustrations/paed-anatomy-boy.webp" alt="" class="w-10 h-10 object-contain bg-teal-50 rounded-xl p-1 border border-teal-200 shrink-0" />
               <div>
                 <h2 class="text-lg sm:text-xl font-black text-slate-900">Interactive Paediatric Study Mind Map</h2>
                 <p class="text-xs text-slate-500">Explore all 19 specialties visually — click any node to expand subtopics, open full study notes &amp; jump across connected topics</p>

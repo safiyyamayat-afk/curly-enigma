@@ -5,12 +5,91 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
     const STORAGE_KEY = 'mayat_fcpaed_hub_state_v1';
     const DB = window.HUB_DB;
-    const CURATED = window.HUB_CURATED;
-    const IMAGES = window.HUB_IMAGES;
+    let CURATED = window.HUB_CURATED || {};
+    const IMAGES = window.HUB_IMAGES || {};
 
-    // Build unified Flashcards array dynamically (1,108 MCQ-derived + Compendium cards)
+    // Cached on-demand data script loader (v21.1 mobile performance)
+    const _loadedDataScripts = new Map();
+    window.loadDataScript = function loadDataScript(src) {
+      if (_loadedDataScripts.has(src)) return _loadedDataScripts.get(src);
+      const p = new Promise((resolve, reject) => {
+        const existing = document.querySelector(`script[src="${src}"]`);
+        if (existing && existing.dataset.loaded === '1') { resolve(); return; }
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+        s.onerror = (err) => { _loadedDataScripts.delete(src); reject(err); };
+        document.head.appendChild(s);
+      });
+      _loadedDataScripts.set(src, p);
+      return p;
+    };
+
+    const _hubVer = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '21.1';
+    const LAZY_SCRIPTS = {
+      curated: `./assets/data/hub-curated.js?v=${_hubVer}`,
+      nelson: `./assets/data/hub-nelson-7e.js?v=${_hubVer}`,
+      stg: `./assets/data/hub-stg-eml.js?v=${_hubVer}`
+    };
+
+    const VIEW_LAZY_DEPS = {
+      'nelson-7e': ['nelson'],
+      'stg-eml': ['stg'],
+      'flashcards': ['curated'],
+      'high-yield': ['curated'],
+      'cases': ['curated'],
+      'osce': ['curated'],
+      'clinical-skills': ['curated'],
+      'neonatal': ['curated'],
+      'ecg': ['curated'],
+      'procedures': ['curated'],
+      'reference': ['curated'],
+      'ddx-framework': ['curated'],
+      'toolkit': ['curated'],
+      'exam-lab': ['curated'],
+      'ai-tutor': ['curated'],
+      'specialists': ['curated'],
+      'lets-study': ['curated'],
+      'neonatal-imaging': ['curated']
+    };
+
+    function isDatasetReady(key) {
+      if (key === 'curated') return !!(window.HUB_CURATED && window.HUB_CURATED.clinical_cases);
+      if (key === 'nelson') return !!(window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections);
+      if (key === 'stg') return !!(window.HUB_STG_EML && window.HUB_STG_EML.sections);
+      return true;
+    }
+
+    function ensureDatasets(keys) {
+      const missing = (keys || []).filter(k => !isDatasetReady(k));
+      if (!missing.length) {
+        if (window.HUB_CURATED && CURATED !== window.HUB_CURATED) syncCuratedData();
+        return null;
+      }
+      return Promise.all(missing.map(k => window.loadDataScript(LAZY_SCRIPTS[k]))).then(() => {
+        if (window.HUB_CURATED && CURATED !== window.HUB_CURATED) syncCuratedData();
+      });
+    }
+
+    let _curatedFlashcardsMerged = false;
+    function syncCuratedData() {
+      CURATED = window.HUB_CURATED || CURATED;
+      if (!_curatedFlashcardsMerged && Array.isArray(CURATED.compendium_flashcards) && CURATED.compendium_flashcards.length) {
+        ALL_FLASHCARDS.unshift(...CURATED.compendium_flashcards);
+        _curatedFlashcardsMerged = true;
+      }
+      if (typeof activeCase !== 'undefined' && !activeCase.caseId && Array.isArray(CURATED.clinical_cases) && CURATED.clinical_cases[0]) {
+        activeCase.caseId = CURATED.clinical_cases[0].id;
+      }
+      if (typeof activeOsce !== 'undefined' && !activeOsce.stationId && Array.isArray(CURATED.osce_stations) && CURATED.osce_stations[0]) {
+        activeOsce.stationId = CURATED.osce_stations[0].id;
+      }
+    }
+
+    // Build unified Flashcards array dynamically (MCQ-derived immediately + Compendium cards once hub-curated.js loads)
     const ALL_FLASHCARDS = [
-      ...CURATED.compendium_flashcards,
+      ...(Array.isArray(CURATED.compendium_flashcards) ? CURATED.compendium_flashcards : []),
       ...DB.questions.map(q => {
         const correctOpt = q.options.find(o => o.is_correct);
         const front = q.stem;
@@ -360,13 +439,13 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let activeQuiz = null;    // { title, mode, questions, idx, answers, shuffleMap }
     let activeExam = null;    // { id, scope, questions, idx, answers, flagged, remainingSec, submitted, timerHandle }
     let activeFc = { deckSpec: 'all', filter: 'due', idx: 0, flipped: false, queue: [], ernChapter: null };
-    let activeCase = { caseId: CURATED.clinical_cases[0].id, stageIdx: 0, chosen: {} };
+    let activeCase = { caseId: (CURATED.clinical_cases && CURATED.clinical_cases[0] ? CURATED.clinical_cases[0].id : ''), stageIdx: 0, chosen: {} };
     let activeEcgStage = 'stage1';
     let activeEcgAtlasIdx = 0;
     let activeOsceMode = 'approach';
     let activeOscePlaybook = 'pb-history';
     let activeWitsSys = 'wits-cardio';
-    let activeOsce = { stationId: CURATED.osce_stations[0].id, checked: {}, timerSec: 480, timerRunning: false, timerHandle: null };
+    let activeOsce = { stationId: (CURATED.osce_stations && CURATED.osce_stations[0] ? CURATED.osce_stations[0].id : ''), checked: {}, timerSec: 480, timerRunning: false, timerHandle: null };
     let activeRefFilter = { cat: 'all', query: '' };
     let activeCharts = [];
 
@@ -1656,7 +1735,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <span class="px-2 py-0.5 rounded-full bg-white/15">FCPaed (SA) Part II</span>
                   <span>100% Grounded in Your Uploaded Library</span>
                 </div>
-                <div class="flex items-center gap-3.5"><img src="assets/img/illustrations/nicu-incubator-colour.png" alt="" class="w-14 h-14 object-contain bg-white/95 rounded-2xl p-1.5 shadow-md shrink-0 hidden sm:block" /><h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Study Hub</h2></div>
+                <div class="flex items-center gap-3.5"><img loading="lazy" src="assets/img/illustrations/nicu-incubator-colour.webp" alt="" class="w-14 h-14 object-contain bg-white/95 rounded-2xl p-1.5 shadow-md shrink-0 hidden sm:block" /><h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Study Hub</h2></div>
                 <p class="text-sm text-teal-100 mt-1">${st.totalMcqs.toLocaleString()} verified MCQs • 157 clinical visuals &amp; scans • ${DB.study_notes.length} SA compendia • ${ALL_FLASHCARDS.length.toLocaleString()} source-traced flashcards</p>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -1682,7 +1761,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
           </div>
 
-          <!-- Clinical Workbenches Quick-Launch Strip (v21.0) -->
+          <!-- Clinical Workbenches Quick-Launch Strip (v21.1) -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="text-left p-3.5 rounded-xl bg-white border border-cyan-200 hover:border-cyan-400 shadow-sm transition space-y-0.5">
               <div class="text-xs font-extrabold text-cyan-800">Neonatology Workbench</div>
@@ -2007,7 +2086,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         <div class="my-3 flex flex-wrap gap-3">
           ${q.images.map(imgKey => IMAGES[imgKey] ? `
             <div class="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm max-w-full">
-              <img src="${IMAGES[imgKey]}" alt="Clinical visual for Q${q.source_question_number}" class="max-h-72 max-w-full h-auto cursor-zoom-in object-contain mx-auto" onclick="HUB.openImageModal('${imgKey}', '${esc(formatCitationLabel(q.source_document))} — Q${q.source_question_number} (p.${q.source_page})')" />
+              <img loading="lazy" src="${IMAGES[imgKey]}" alt="Clinical visual for Q${q.source_question_number}" class="max-h-72 max-w-full h-auto cursor-zoom-in object-contain mx-auto" onclick="HUB.openImageModal('${imgKey}', '${esc(formatCitationLabel(q.source_document))} — Q${q.source_question_number} (p.${q.source_page})')" />
               <div class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between">
                 <span>Click image to zoom full-size</span>
                 <span>p.${q.source_page}</span>
@@ -2813,7 +2892,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div>
                   <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">CMSA FC PAED(SA) PART II • CCA / OSCE MASTER APPROACH</span>
-                  <div class="flex items-center gap-3 mt-2"><img src="assets/img/illustrations/otoscope.png" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1.5 shadow shrink-0" /><h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">How to Approach &amp; Pass the 8-Station CCA / OSCE</h2></div>
+                  <div class="flex items-center gap-3 mt-2"><img loading="lazy" src="assets/img/illustrations/otoscope.webp" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1.5 shadow shrink-0" /><h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">How to Approach &amp; Pass the 8-Station CCA / OSCE</h2></div>
                   <p class="text-xs sm:text-sm text-slate-200 mt-1 max-w-3xl leading-relaxed">${esc(cca.source)}</p>
                 </div>
                 <div class="flex flex-wrap gap-2 shrink-0">
@@ -2955,7 +3034,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 ${(wits.visuals || []).map(v => IMAGES[v.fig] ? `
                   <figure class="bg-slate-50 rounded-xl border border-slate-200 overflow-hidden flex flex-col">
-                    <img src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full h-64 object-contain bg-white p-2 cursor-zoom-in" />
+                    <img loading="lazy" src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full h-64 object-contain bg-white p-2 cursor-zoom-in" />
                     <figcaption class="p-3 text-xs text-slate-700 leading-relaxed border-t border-slate-200 flex-1">${esc(v.caption)}</figcaption>
                   </figure>
                 ` : '').join('')}
@@ -3880,7 +3959,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             if (!src) return '';
             return `
               <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
-                <img src="${src}" data-zoom-img="${src}" alt="${esc(fg.caption)}" class="w-full max-h-[420px] object-contain rounded-xl cursor-zoom-in bg-slate-50 border border-slate-100" />
+                <img loading="lazy" src="${src}" data-zoom-img="${src}" alt="${esc(fg.caption)}" class="w-full max-h-[420px] object-contain rounded-xl cursor-zoom-in bg-slate-50 border border-slate-100" />
                 <p class="text-[11px] text-slate-600 mt-2 font-medium text-center">${esc(fg.caption)}</p>
               </div>
             `;
@@ -4061,8 +4140,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
             <h3 class="text-base font-bold text-slate-900 mb-3">Paediatric 12-Lead (+ V3R/V4R) Lead Placement &amp; Axis Quadrant</h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              ${mod.how_to_obtain?.leads_fig && IMAGES[mod.how_to_obtain.leads_fig] ? `<figure class="bg-slate-50 rounded-xl border border-slate-200 p-3"><img src="${IMAGES[mod.how_to_obtain.leads_fig]}" data-zoom-img="${esc(mod.how_to_obtain.leads_fig)}" data-zoom-cap="Paediatric 12-Lead (+V3R/V4R) Lead Placement" class="w-full max-h-60 object-contain rounded cursor-zoom-in" /><figcaption class="text-xs text-slate-600 mt-2">Paediatric chest lead placement (always add right-sided V4R/V3R in infants &amp; CHD!).</figcaption></figure>` : ''}
-              ${mod.how_to_obtain?.axis_fig && IMAGES[mod.how_to_obtain.axis_fig] ? `<figure class="bg-slate-50 rounded-xl border border-slate-200 p-3"><img src="${IMAGES[mod.how_to_obtain.axis_fig]}" data-zoom-img="${esc(mod.how_to_obtain.axis_fig)}" data-zoom-cap="Frontal Plane QRS Axis Quadrant" class="w-full max-h-60 object-contain rounded cursor-zoom-in" /><figcaption class="text-xs text-slate-600 mt-2">QRS Axis using Leads I &amp; aVF: Both (+) = Normal (0° to +90°); I (−), aVF (+) = RAD (normal in neonates!); I (+), aVF (−) = LAD / Superior axis (think AVSD, tricuspid atresia!).</figcaption></figure>` : ''}
+              ${mod.how_to_obtain?.leads_fig && IMAGES[mod.how_to_obtain.leads_fig] ? `<figure class="bg-slate-50 rounded-xl border border-slate-200 p-3"><img loading="lazy" src="${IMAGES[mod.how_to_obtain.leads_fig]}" data-zoom-img="${esc(mod.how_to_obtain.leads_fig)}" data-zoom-cap="Paediatric 12-Lead (+V3R/V4R) Lead Placement" class="w-full max-h-60 object-contain rounded cursor-zoom-in" /><figcaption class="text-xs text-slate-600 mt-2">Paediatric chest lead placement (always add right-sided V4R/V3R in infants &amp; CHD!).</figcaption></figure>` : ''}
+              ${mod.how_to_obtain?.axis_fig && IMAGES[mod.how_to_obtain.axis_fig] ? `<figure class="bg-slate-50 rounded-xl border border-slate-200 p-3"><img loading="lazy" src="${IMAGES[mod.how_to_obtain.axis_fig]}" data-zoom-img="${esc(mod.how_to_obtain.axis_fig)}" data-zoom-cap="Frontal Plane QRS Axis Quadrant" class="w-full max-h-60 object-contain rounded cursor-zoom-in" /><figcaption class="text-xs text-slate-600 mt-2">QRS Axis using Leads I &amp; aVF: Both (+) = Normal (0° to +90°); I (−), aVF (+) = RAD (normal in neonates!); I (+), aVF (−) = LAD / Superior axis (think AVSD, tricuspid atresia!).</figcaption></figure>` : ''}
             </div>
           </div>
         `;
@@ -4095,7 +4174,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <span class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[11px] font-bold">LGI + BJA 2020</span>
               </div>
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                ${lfSrc ? `<div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><img src="${lfSrc}" data-zoom-img="${lfSrc}" alt="LGI Paediatric ECG Flowchart" class="w-full max-h-[380px] object-contain rounded-lg cursor-zoom-in" /><p class="text-[11px] text-slate-500 text-center mt-1.5">Click to zoom LGI 1-Page Paediatric ECG Quick Flowchart</p></div>` : ''}
+                ${lfSrc ? `<div class="bg-slate-50 rounded-xl p-2 border border-slate-200"><img loading="lazy" src="${lfSrc}" data-zoom-img="${lfSrc}" alt="LGI Paediatric ECG Flowchart" class="w-full max-h-[380px] object-contain rounded-lg cursor-zoom-in" /><p class="text-[11px] text-slate-500 text-center mt-1.5">Click to zoom LGI 1-Page Paediatric ECG Quick Flowchart</p></div>` : ''}
                 <div class="space-y-2.5 text-xs leading-relaxed">
                   <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-950"><strong>Evans' Rule — RVH:</strong> ${esc(lf.evans_rvh)}</div>
                   <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950"><strong>Evans' Rule — LVH:</strong> ${esc(lf.evans_lvh)}</div>
@@ -4140,7 +4219,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
             ${selAtlas ? `
               <div class="space-y-3">
-                ${IMAGES[selAtlas.fig] ? `<div class="bg-white rounded-xl border border-slate-200 p-2 overflow-hidden"><img src="${IMAGES[selAtlas.fig]}" alt="${esc(selAtlas.age)}" data-zoom-img="${esc(selAtlas.fig)}" data-zoom-cap="Normal ECG: ${esc(selAtlas.age)}" class="w-full max-h-[420px] object-contain mx-auto cursor-zoom-in" /></div>` : ''}
+                ${IMAGES[selAtlas.fig] ? `<div class="bg-white rounded-xl border border-slate-200 p-2 overflow-hidden"><img loading="lazy" src="${IMAGES[selAtlas.fig]}" alt="${esc(selAtlas.age)}" data-zoom-img="${esc(selAtlas.fig)}" data-zoom-cap="Normal ECG: ${esc(selAtlas.age)}" class="w-full max-h-[420px] object-contain mx-auto cursor-zoom-in" /></div>` : ''}
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                   <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200"><div class="font-bold text-teal-950 mb-1">This Tracing's Key Features:</div><p class="text-slate-700 leading-relaxed">${esc(selAtlas.tracing_notes)}</p></div>
                   <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200"><div class="font-bold text-amber-950 mb-1">Expected Normal Range (${esc(selAtlas.age)}):</div><p class="text-slate-700 leading-relaxed">${esc(selAtlas.norms)}</p></div>
@@ -4243,7 +4322,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   const src = (typeof IMAGES !== 'undefined' && IMAGES[item.img]) ? IMAGES[item.img] : '';
                   return `
                     <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-                      ${src ? `<div class="bg-slate-50 p-2 border-b border-slate-100"><img src="${src}" data-zoom-img="${src}" alt="${esc(item.title)}" class="w-full h-40 object-contain cursor-zoom-in" /></div>` : ''}
+                      ${src ? `<div class="bg-slate-50 p-2 border-b border-slate-100"><img loading="lazy" src="${src}" data-zoom-img="${src}" alt="${esc(item.title)}" class="w-full h-40 object-contain cursor-zoom-in" /></div>` : ''}
                       <div class="p-3.5 space-y-1.5 flex-1 flex flex-col">
                         <span class="self-start px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold uppercase">${esc(item.tag)}</span>
                         <h4 class="font-bold text-xs text-slate-900">${esc(item.title)}</h4>
@@ -4268,7 +4347,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </div>
                 <div class="p-5 space-y-4">
                   <p class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200"><span class="font-bold text-slate-900">Clinical Scenario:</span> ${esc(wc.vignette)}</p>
-                  ${wc.fig && IMAGES[wc.fig] ? `<div class="bg-white rounded-xl border border-slate-200 p-2"><img src="${IMAGES[wc.fig]}" alt="${esc(wc.title)}" data-zoom-img="${esc(wc.fig)}" data-zoom-cap="${esc(wc.title)}" class="w-full max-h-80 object-contain mx-auto cursor-zoom-in" /></div>` : ''}
+                  ${wc.fig && IMAGES[wc.fig] ? `<div class="bg-white rounded-xl border border-slate-200 p-2"><img loading="lazy" src="${IMAGES[wc.fig]}" alt="${esc(wc.title)}" data-zoom-img="${esc(wc.fig)}" data-zoom-cap="${esc(wc.title)}" class="w-full max-h-80 object-contain mx-auto cursor-zoom-in" /></div>` : ''}
                   <details class="group rounded-xl border border-teal-200 bg-teal-50/40">
                     <summary class="cursor-pointer px-4 py-3 font-bold text-xs sm:text-sm text-teal-900 flex items-center justify-between">
                       <span>Reveal Step-by-Step Cardiologist Interpretation &amp; Diagnosis</span>
@@ -4311,7 +4390,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     ${isAnswered ? (userAns === q.correct ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Correct</span>' : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Review Explanation</span>') : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">Unanswered</span>'}
                   </div>
                   <div class="p-4 space-y-3">
-                    ${imgSrc ? `<div class="bg-white rounded-xl border border-slate-200 p-2"><img src="${imgSrc}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="ECG Question ${qi + 1}" class="w-full max-h-72 object-contain mx-auto cursor-zoom-in" /></div>` : ''}
+                    ${imgSrc ? `<div class="bg-white rounded-xl border border-slate-200 p-2"><img loading="lazy" src="${imgSrc}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="ECG Question ${qi + 1}" class="w-full max-h-72 object-contain mx-auto cursor-zoom-in" /></div>` : ''}
                     <p class="text-sm font-medium text-slate-800 leading-relaxed">${esc(q.prompt || '')}</p>
                     <div class="space-y-2">
                       ${(q.options || []).map((opt, oi) => {
@@ -4425,7 +4504,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         if (!src) return '';
         return `
           <figure class="space-y-1.5">
-            <img src="${src}" alt="${esc(caption)}" data-zoom-img="${esc(fname)}" data-zoom-cap="${esc(caption)}" class="${cls}" />
+            <img loading="lazy" src="${src}" alt="${esc(caption)}" data-zoom-img="${esc(fname)}" data-zoom-cap="${esc(caption)}" class="${cls}" />
             <figcaption class="text-[11px] text-slate-500 leading-snug">${esc(caption)} <span class="text-teal-700 font-medium">(Click to zoom)</span></figcaption>
           </figure>
         `;
@@ -4651,7 +4730,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">ECG Case ${qi + 1} of ${qs.length}</span>
                       ${isAnswered ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isRight ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${isRight ? 'Correct' : 'Review'}</span>` : ''}
                     </div>
-                    ${src ? `<img src="${src}" alt="ECG Case ${qi + 1}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(isAnswered ? q.source : 'ECG Case ' + (qi + 1))}" class="w-full rounded-xl border border-slate-200 bg-white object-contain max-h-72 cursor-zoom-in" />` : ''}
+                    ${src ? `<img loading="lazy" src="${src}" alt="ECG Case ${qi + 1}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(isAnswered ? q.source : 'ECG Case ' + (qi + 1))}" class="w-full rounded-xl border border-slate-200 bg-white object-contain max-h-72 cursor-zoom-in" />` : ''}
                     <p class="text-sm font-semibold text-slate-900 leading-snug">${esc(q.prompt)}</p>
                     <div class="space-y-2">
                       ${q.options.map((opt, oi) => {
@@ -4942,7 +5021,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   ${(radBrody.visuals || []).map(v => IMAGES[v.fig] ? `
                     <figure class="bg-slate-900 rounded-xl overflow-hidden border border-slate-700">
-                      <img src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full max-h-64 object-contain bg-black p-2 cursor-zoom-in" />
+                      <img loading="lazy" src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full max-h-64 object-contain bg-black p-2 cursor-zoom-in" />
                       <figcaption class="p-3 text-xs text-slate-200 leading-relaxed">${esc(v.caption)}</figcaption>
                     </figure>
                   ` : '').join('')}
@@ -5008,7 +5087,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                   ${(esrLines.visuals || []).map(v => IMAGES[v.fig] ? `
                     <figure class="bg-slate-900 rounded-xl overflow-hidden border border-slate-700">
-                      <img src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full h-48 object-contain bg-black p-2 cursor-zoom-in" />
+                      <img loading="lazy" src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full h-48 object-contain bg-black p-2 cursor-zoom-in" />
                       <figcaption class="p-3 text-xs text-slate-200 leading-relaxed">${esc(v.caption)}</figcaption>
                     </figure>
                   ` : '').join('')}
@@ -5034,7 +5113,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               ${(mod.sa_patterns || []).map(pat => `
                 <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
-                  ${pat.fig && IMAGES[pat.fig] ? `<div class="bg-black p-2 flex justify-center"><img src="${IMAGES[pat.fig]}" alt="${esc(pat.name || pat.title || '')}" data-zoom-img="${esc(pat.fig)}" data-zoom-cap="${esc(pat.name || pat.title || '')}" class="max-h-56 object-contain rounded cursor-zoom-in" /></div>` : ''}
+                  ${pat.fig && IMAGES[pat.fig] ? `<div class="bg-black p-2 flex justify-center"><img loading="lazy" src="${IMAGES[pat.fig]}" alt="${esc(pat.name || pat.title || '')}" data-zoom-img="${esc(pat.fig)}" data-zoom-cap="${esc(pat.name || pat.title || '')}" class="max-h-56 object-contain rounded cursor-zoom-in" /></div>` : ''}
                   <div class="p-4 flex-1 space-y-2">
                     <div class="flex items-center justify-between gap-2">
                       <h4 class="font-bold text-sm text-slate-900">${esc(pat.name || pat.title || '')}</h4>
@@ -5095,7 +5174,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 ${(ma.visuals || []).map(v => IMAGES[v.fig] ? `
                   <figure class="bg-slate-900 rounded-xl overflow-hidden border border-slate-700 flex flex-col">
-                    <img src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full h-52 object-contain bg-black p-2 cursor-zoom-in" />
+                    <img loading="lazy" src="${IMAGES[v.fig]}" alt="${esc(v.caption)}" data-zoom-img="${esc(v.fig)}" data-zoom-cap="${esc(v.caption)}" class="w-full h-52 object-contain bg-black p-2 cursor-zoom-in" />
                     <figcaption class="p-3 text-xs text-slate-200 leading-relaxed flex-1">${esc(v.caption)}</figcaption>
                   </figure>
                 ` : '').join('')}
@@ -5131,7 +5210,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       ${isAnswered ? (userAns === q.correct ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Correct</span>' : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">Review Explanation</span>') : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">Unanswered</span>'}
                     </div>
                     <div class="p-4 grid grid-cols-1 ${imgSrc ? 'lg:grid-cols-12' : ''} gap-4 items-start">
-                      ${imgSrc ? `<div class="lg:col-span-5 bg-black rounded-xl p-2 flex items-center justify-center"><img src="${imgSrc}" alt="${esc(qTitle)}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(qTitle)}" class="max-h-72 w-full object-contain rounded cursor-zoom-in" /></div>` : ''}
+                      ${imgSrc ? `<div class="lg:col-span-5 bg-black rounded-xl p-2 flex items-center justify-center"><img loading="lazy" src="${imgSrc}" alt="${esc(qTitle)}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(qTitle)}" class="max-h-72 w-full object-contain rounded cursor-zoom-in" /></div>` : ''}
                       <div class="${imgSrc ? 'lg:col-span-7' : ''} space-y-3">
                         <p class="text-sm font-medium text-slate-800 leading-relaxed">${esc(qText)}</p>
                         <div class="space-y-2">
@@ -5354,7 +5433,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       ${isAnswered ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full ${isRight ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${isRight ? 'Correct' : 'Review'}</span>` : ''}
                     </div>
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-                      <div>${src ? `<img src="${src}" alt="Echo Case ${qi + 1}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(isAnswered ? q.source : 'Echo Reference Figure ' + (qi + 1))}" class="w-full rounded-xl border border-slate-200 bg-black object-contain max-h-64 cursor-zoom-in" />` : ''}</div>
+                      <div>${src ? `<img loading="lazy" src="${src}" alt="Echo Case ${qi + 1}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(isAnswered ? q.source : 'Echo Reference Figure ' + (qi + 1))}" class="w-full rounded-xl border border-slate-200 bg-black object-contain max-h-64 cursor-zoom-in" />` : ''}</div>
                       <div class="space-y-3">
                         <p class="text-sm font-semibold text-slate-900 leading-snug">${esc(q.prompt)}</p>
                         <div class="space-y-2">
@@ -5806,7 +5885,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     </div>
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
                       <div>
-                        ${src ? `<img src="${src}" alt="Ultrasound Case ${qi + 1}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(isAnswered ? q.source : 'Case ' + (qi + 1) + ' — Click outside to close')}" class="w-full rounded-xl border border-slate-200 bg-black object-contain max-h-72 cursor-zoom-in" />` : ''}
+                        ${src ? `<img loading="lazy" src="${src}" alt="Ultrasound Case ${qi + 1}" data-zoom-img="${esc(q.fig)}" data-zoom-cap="${esc(isAnswered ? q.source : 'Case ' + (qi + 1) + ' — Click outside to close')}" class="w-full rounded-xl border border-slate-200 bg-black object-contain max-h-72 cursor-zoom-in" />` : ''}
                         <div class="text-[11px] text-slate-500 mt-1">Click image to zoom full-screen</div>
                       </div>
                       <div class="space-y-3">
@@ -6705,7 +6784,7 @@ create policy "Users manage own progress only"
         showToast('SQL schema copied to clipboard!');
       },
       exportBackupJson() {
-        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '21.0';
+        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '21.1';
         const payload = {
           app: 'MayatStudyHub',
           schemaVersion: 2,
@@ -6859,9 +6938,15 @@ create policy "Users manage own progress only"
         { view: 'hiv-tb', title: 'SA Paediatric HIV/ART (2026 ALD/TLD) & TB/TBM/TPT Prescriber', kw: 'hiv art ald tld pdtg dolutegravir rifampicin tb tuberculosis ds-tb tbm meningitis tpt 3hp 3rh pmtct cotrimoxazole' }
       ];
 
-      inp.addEventListener('input', () => {
+      const runGlobalSearch = () => {
         const q = inp.value.trim().toLowerCase();
         if (q.length < 2) { box.classList.add('hidden'); return; }
+        const pendingSearch = ensureDatasets(['nelson', 'stg', 'curated']);
+        if (pendingSearch) {
+          pendingSearch.then(() => {
+            if (inp.value.trim().toLowerCase() === q) runGlobalSearch();
+          }).catch(() => {});
+        }
         const terms = expandSearchTerms(q);
         const stgRes = window.STG_MODULE ? window.STG_MODULE.searchUnified(terms[0]) : { sections: [], drugs: [], pathways: [] };
         if (window.STG_MODULE && !stgRes.sections.length && !stgRes.drugs.length && terms.length > 1) {
@@ -6899,7 +6984,8 @@ create policy "Users manage own progress only"
         if (matchedGloss.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-violet-700 mb-1">Glossary</div>${matchedGloss.map(g => `<button type="button" onclick="HUB.setToolkitTab('glossary');HUB.jumpFromGlobalSearch('toolkit')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-xs"><b>${esc(g.term)}:</b> ${esc(g.def.slice(0, 80))}...</button>`).join('')}</div>`;
         box.innerHTML = htmlRes || '<div class="text-xs text-slate-500 py-2 text-center">No matching topics, MCQs, cases, or guidelines found.</div>';
         box.classList.remove('hidden');
-      });
+      };
+      inp.addEventListener('input', runGlobalSearch);
       document.addEventListener('click', e => { if (!box.contains(e.target) && e.target !== inp) box.classList.add('hidden'); });
     })();
 
@@ -7917,7 +8003,7 @@ create policy "Users manage own progress only"
             <div class="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div class="flex items-center gap-2.5"><img src="assets/img/illustrations/stethoscope-ecg.png" alt="" class="w-9 h-9 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Consultant Cold-Call Drill — Don't Freeze Under Pressure</h2></div>
+                  <div class="flex items-center gap-2.5"><img loading="lazy" src="assets/img/illustrations/stethoscope-ecg.webp" alt="" class="w-9 h-9 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Consultant Cold-Call Drill — Don't Freeze Under Pressure</h2></div>
                   <p class="text-xs text-slate-600 mt-0.5">Hit the button below to simulate a consultant putting you on the spot on ward rounds or in the CMSA viva. Say your 7-step opening out loud before revealing the registrar template.</p>
                 </div>
                 <button type="button" onclick="HUB.randomColdCall()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">Put Me on the Spot</button>
@@ -8016,7 +8102,7 @@ create policy "Users manage own progress only"
             <!-- Master Vitals Reference -->
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
               <div>
-                <div class="flex items-center gap-2.5"><img src="assets/img/illustrations/crawling-baby.png" alt="" class="w-10 h-10 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Master Age-Specific Paediatric Vitals &amp; Examination Reference</h2></div>
+                <div class="flex items-center gap-2.5"><img loading="lazy" src="assets/img/illustrations/crawling-baby.webp" alt="" class="w-10 h-10 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Master Age-Specific Paediatric Vitals &amp; Examination Reference</h2></div>
                 <p class="text-xs text-slate-600 mt-0.5">${esc(age.altitudeNote)}</p>
               </div>
               <div class="overflow-x-auto">
@@ -9117,7 +9203,7 @@ create policy "Users manage own progress only"
               </div>
               ${imgSrc ? `
                 <div class="rounded-xl overflow-hidden border border-slate-200 bg-slate-950 flex items-center justify-center p-2">
-                  <img src="${imgSrc}" alt="${esc(cur.title)}" class="max-h-80 w-auto object-contain rounded" />
+                  <img loading="lazy" src="${imgSrc}" alt="${esc(cur.title)}" class="max-h-80 w-auto object-contain rounded" />
                 </div>
               ` : `
                 <div class="rounded-xl border-2 border-slate-800 bg-slate-900 text-slate-100 p-5 space-y-2 min-h-[220px] flex flex-col justify-center">
@@ -9960,7 +10046,7 @@ create policy "Users manage own progress only"
                 </div>
                 <div class="grid ${v12Ui.imgCompare && cmpSrc ? 'grid-cols-2 gap-2' : 'grid-cols-1'}">
                   <div class="relative rounded-xl overflow-hidden border border-slate-800 bg-slate-950 flex items-center justify-center">
-                    <img src="${imgSrc}" alt="${esc(cur.title)}" class="w-full h-auto max-h-96 object-contain" />
+                    <img loading="lazy" src="${imgSrc}" alt="${esc(cur.title)}" class="w-full h-auto max-h-96 object-contain" />
                     ${showPins ? cur.hotspots.map((h, hi) => `
                       <button type="button" onclick="HUB.v12PickSpot(${hi})" style="left:${h.x}%;top:${h.y}%;" class="absolute -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full font-extrabold text-xs shadow-lg border-2 border-white transition ${v12Ui.imgActiveSpot === hi ? 'bg-amber-400 text-slate-950 scale-110' : 'bg-sky-600/90 text-white hover:bg-sky-500'}" title="${esc(h.label)}">${hi+1}</button>
                     `).join('') : ''}
@@ -9968,7 +10054,7 @@ create policy "Users manage own progress only"
                   ${v12Ui.imgCompare && cmpSrc ? `
                     <div class="rounded-xl overflow-hidden border border-teal-300 bg-slate-950 flex flex-col">
                       <div class="bg-teal-900 text-teal-100 text-[10px] font-bold px-2.5 py-1">${esc(cur.compare_label || 'Reference Comparison')}</div>
-                      <img src="${cmpSrc}" alt="Comparison" class="w-full h-auto max-h-80 object-contain my-auto" />
+                      <img loading="lazy" src="${cmpSrc}" alt="Comparison" class="w-full h-auto max-h-80 object-contain my-auto" />
                     </div>
                   ` : ''}
                 </div>
@@ -10046,7 +10132,7 @@ create policy "Users manage own progress only"
                   <button type="button" onclick="HUB.v12NavNeoMcq(1, ${neoMcqs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold">→</button>
                 </div>
               </div>
-              ${q.images && q.images[0] && IMAGES[q.images[0]] ? `<img src="${IMAGES[q.images[0]]}" alt="Clinical image" class="max-h-48 w-auto mx-auto rounded-lg border border-slate-200" />` : ''}
+              ${q.images && q.images[0] && IMAGES[q.images[0]] ? `<img loading="lazy" src="${IMAGES[q.images[0]]}" alt="Clinical image" class="max-h-48 w-auto mx-auto rounded-lg border border-slate-200" />` : ''}
               <p class="text-sm font-semibold text-slate-800 leading-relaxed">${esc(q.stem)}</p>
               <div class="space-y-2">
                 ${q.options.map(o => {
@@ -10288,6 +10374,24 @@ create policy "Users manage own progress only"
 
     function render() {
       const root = document.getElementById('viewRoot');
+      const deps = VIEW_LAZY_DEPS[currentView];
+      if (deps) {
+        const pending = ensureDatasets(deps);
+        if (pending) {
+          const requestedView = currentView;
+          root.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 shadow-sm"><div class="inline-block w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin"></div><div class="text-sm font-bold text-slate-800">Loading module dataset…</div><div class="text-xs text-slate-500">Loaded on demand for faster mobile performance</div></div>';
+          pending.then(() => { if (currentView === requestedView) render(); }).catch(() => {
+            if (currentView === requestedView) root.innerHTML = '<div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-sm text-rose-800">Failed to load dataset. Please check your connection and try again.</div>';
+          });
+          return;
+        }
+      }
+      if (currentView === 'dosing-calculator' && !isDatasetReady('stg')) {
+        ensureDatasets(['stg'])?.then(() => { if (currentView === 'dosing-calculator') render(); }).catch(() => {});
+      }
+      if (currentView === 'blood-gas' && (!isDatasetReady('curated') || !isDatasetReady('stg'))) {
+        ensureDatasets(['curated', 'stg'])?.then(() => { if (currentView === 'blood-gas') render(); }).catch(() => {});
+      }
       if (currentView === 'dashboard') root.innerHTML = renderDashboard();
       else if (currentView === 'library') root.innerHTML = renderLibrary();
       else if (currentView === 'mcq-bank') root.innerHTML = renderMcqBank();

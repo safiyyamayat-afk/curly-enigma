@@ -447,7 +447,7 @@
                   </div>
                   ${currentImg ? `
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-2 text-center">
-                      <img src="${esc(currentImg.src)}" alt="${esc(currentImg.label)}"
+                      <img loading="lazy" src="${esc(currentImg.src)}" alt="${esc(currentImg.label)}"
                            onclick="APLS_MODULE.openLightbox('${esc(currentImg.src)}')"
                            class="mx-auto max-h-[760px] w-auto object-contain rounded-xl cursor-zoom-in shadow-sm" />
                       <div class="flex flex-wrap items-center justify-center gap-2 mt-2">
@@ -480,7 +480,7 @@
                  ontouchstart="APLS_MODULE.handleTouchStart(event)"
                  ontouchmove="APLS_MODULE.handleTouchMove(event)"
                  ontouchend="APLS_MODULE.handleTouchEnd(event)">
-              <img id="aplsZoomImg" src="${esc(ui.lightboxSrc)}" alt="APLS 7e Algorithm Full View"
+              <img loading="lazy" id="aplsZoomImg" src="${esc(ui.lightboxSrc)}" alt="APLS 7e Algorithm Full View"
                    style="transform: translate(${ui.panX}px, ${ui.panY}px) scale(${ui.zoom}); transition: transform 0.08s ease-out;"
                    draggable="false"
                    class="max-h-[84vh] max-w-full object-contain rounded-xl shadow-2xl bg-white pointer-events-none" />

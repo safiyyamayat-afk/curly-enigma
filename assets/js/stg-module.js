@@ -560,7 +560,7 @@
           <button type="button" onclick="STG_MODULE.setTab('drugs')" class="p-4 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 text-left shadow-sm transition">
             <div class="text-2xl font-black text-indigo-700">${m.totalDrugs || 33}</div>
             <div class="text-xs font-extrabold text-slate-900 mt-0.5">Verified EML Drugs (${m.totalIndications || 44} Ind.)</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">Strict Source-Only Drug Directory</div><img src="assets/img/illustrations/medicine-bottles.png" alt="" class="w-8 h-8 object-contain mt-1.5 opacity-90" />
+            <div class="text-[11px] text-slate-500 mt-0.5">Strict Source-Only Drug Directory</div><img loading="lazy" src="assets/img/illustrations/medicine-bottles.webp" alt="" class="w-8 h-8 object-contain mt-1.5 opacity-90" />
           </button>
           <button type="button" onclick="STG_MODULE.setTab('calculator')" class="p-4 rounded-2xl bg-white border border-slate-200 hover:border-emerald-400 text-left shadow-sm transition">
             <div class="text-2xl font-black text-emerald-700">12</div>
@@ -1030,7 +1030,7 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex items-center gap-2.5"><img src="assets/img/illustrations/syringe-drawup.png" alt="" class="w-9 h-9 object-contain bg-emerald-50 border border-emerald-200 rounded-xl p-1 shrink-0" /><h3 class="text-sm font-extrabold text-slate-900">Paediatric Dosing Calculator Inputs</h3></div>
+            <div class="flex items-center gap-2.5"><img loading="lazy" src="assets/img/illustrations/syringe-drawup.webp" alt="" class="w-9 h-9 object-contain bg-emerald-50 border border-emerald-200 rounded-xl p-1 shrink-0" /><h3 class="text-sm font-extrabold text-slate-900">Paediatric Dosing Calculator Inputs</h3></div>
 
             <div class="space-y-1">
               <label class="text-xs font-bold text-slate-700">1. Medication (Generic Name)</label>
@@ -1172,7 +1172,7 @@
         ${renderGovernanceBanner(true)}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-1.5">
-            <div class="flex items-center gap-2 px-2 py-1"><img src="assets/img/illustrations/neonatal-resus.png" alt="" class="w-8 h-8 object-contain rounded-lg bg-rose-50 border border-rose-200 p-0.5 shrink-0" /><span class="text-[11px] font-extrabold uppercase text-slate-600">Verified STG Algorithms (${pws.length})</span></div>
+            <div class="flex items-center gap-2 px-2 py-1"><img loading="lazy" src="assets/img/illustrations/neonatal-resus.webp" alt="" class="w-8 h-8 object-contain rounded-lg bg-rose-50 border border-rose-200 p-0.5 shrink-0" /><span class="text-[11px] font-extrabold uppercase text-slate-600">Verified STG Algorithms (${pws.length})</span></div>
             ${pws.map(p => `
               <button type="button" onclick="STG_MODULE.openPathway('${esc(p.id)}')" class="w-full text-left px-3 py-2.5 rounded-xl border transition ${pw && pw.id === p.id ? 'bg-rose-50 border-rose-400 text-rose-950' : 'bg-white border-transparent hover:bg-slate-50 text-slate-800'}">
                 <div class="text-[10px] font-extrabold text-rose-700">STG Sec ${esc(p.stgSection)} • p. ${esc(p.stgPage)}</div>
@@ -1326,7 +1326,7 @@
                 <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold">${esc(m.lastUpdated || 'March 2026')}</span>
               </div>
               <div class="flex items-center gap-3 mt-1.5">
-                <img src="assets/img/illustrations/paed-baby-cross.png" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1 shadow-sm shrink-0" />
+                <img loading="lazy" src="assets/img/illustrations/paed-baby-cross.webp" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1 shadow-sm shrink-0" />
                 <h2 class="text-xl sm:text-2xl font-black tracking-tight">Paediatric STG &amp; EML</h2>
               </div>
               <p class="text-xs text-slate-300 mt-0.5">${esc(m.edition || 'NEMLC Review Cycle 2025–2029')} • ${m.totalChapters || 25} Chapters • ${m.totalSections || 435} Sections • ${m.totalDrugs || 33} Verified Drugs • ${m.totalPathways || 10} Pathways</p>

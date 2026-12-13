@@ -29,7 +29,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/aide-memoire.jpg",
+          "src": "assets/img/apls/aide-memoire.webp",
           "label": "APLS 7e Aide Memoire (Sept 2025)"
         }
       ]
@@ -45,7 +45,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/structured-approach.jpg",
+          "src": "assets/img/apls/structured-approach.webp",
           "label": "APLS 7e: Structured Approach"
         }
       ],
@@ -75,7 +75,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/vf-pvt.jpg",
+          "src": "assets/img/apls/vf-pvt.webp",
           "label": "APLS 7e: VF / Pulseless VT"
         }
       ],
@@ -107,7 +107,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/vt-management.jpg",
+          "src": "assets/img/apls/vt-management.webp",
           "label": "APLS 7e: Management of VT"
         }
       ],
@@ -138,7 +138,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/svt-management.jpg",
+          "src": "assets/img/apls/svt-management.webp",
           "label": "APLS 7e (Jul 2024): Management of SVT"
         }
       ],
@@ -169,7 +169,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/traumatic-cardiac-arrest.jpg",
+          "src": "assets/img/apls/traumatic-cardiac-arrest.webp",
           "label": "APLS 7e: Paediatric Traumatic Cardiac Arrest"
         }
       ],
@@ -200,11 +200,11 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/status-epilepticus-p1.jpg",
+          "src": "assets/img/apls/status-epilepticus-p1.webp",
           "label": "Page 1: Steps 1–3 (0–15 min)"
         },
         {
-          "src": "assets/img/apls/status-epilepticus-p2.jpg",
+          "src": "assets/img/apls/status-epilepticus-p2.webp",
           "label": "Page 2: Step 4, RSI & Drug Dosing Table"
         }
       ],
@@ -238,7 +238,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/spinal-clearance.jpg",
+          "src": "assets/img/apls/spinal-clearance.webp",
           "label": "APLS 7e: Spinal Imaging & Clearance"
         }
       ],
@@ -271,11 +271,11 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/spinal-dermatomes-p1.jpg",
+          "src": "assets/img/apls/spinal-dermatomes-p1.webp",
           "label": "Page 1: ASIA Dermatome & Myotome Chart"
         },
         {
-          "src": "assets/img/apls/spinal-dermatomes-p2.jpg",
+          "src": "assets/img/apls/spinal-dermatomes-p2.webp",
           "label": "Page 2: AIS A–E Grading & Classification Steps"
         }
       ],
@@ -307,27 +307,27 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/sepsis-six-p1.jpg",
+          "src": "assets/img/apls/sepsis-six-p1.webp",
           "label": "Under 5: Red/Amber Screening"
         },
         {
-          "src": "assets/img/apls/sepsis-six-p2.jpg",
+          "src": "assets/img/apls/sepsis-six-p2.webp",
           "label": "Under 5: Sepsis Six 1-Hr Bundle"
         },
         {
-          "src": "assets/img/apls/sepsis-six-p3.jpg",
+          "src": "assets/img/apls/sepsis-six-p3.webp",
           "label": "Age 5–11: Red/Amber Screening"
         },
         {
-          "src": "assets/img/apls/sepsis-six-p4.jpg",
+          "src": "assets/img/apls/sepsis-six-p4.webp",
           "label": "Age 5–11: Sepsis Six 1-Hr Bundle"
         },
         {
-          "src": "assets/img/apls/sepsis-six-p5.jpg",
+          "src": "assets/img/apls/sepsis-six-p5.webp",
           "label": "Age 12–15: Red/Amber Screening"
         },
         {
-          "src": "assets/img/apls/sepsis-six-p6.jpg",
+          "src": "assets/img/apls/sepsis-six-p6.webp",
           "label": "Age 12–15: Sepsis Six 1-Hr Bundle"
         }
       ],
@@ -359,7 +359,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/newborn-resuscitation.jpg",
+          "src": "assets/img/apls/newborn-resuscitation.webp",
           "label": "APLS 7e: Newborn Life Support (RCUK 2021)"
         }
       ],
@@ -393,7 +393,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/seizure-red-flags.jpg",
+          "src": "assets/img/apls/seizure-red-flags.webp",
           "label": "APLS 7e: Red Flags in the Child with Seizures"
         }
       ],
@@ -425,7 +425,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/tracheostomy-emergency.jpg",
+          "src": "assets/img/apls/tracheostomy-emergency.webp",
           "label": "APLS 7e: NTSP Paediatric Tracheostomy Emergency"
         }
       ],
@@ -458,7 +458,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/p-traumatic.jpg",
+          "src": "assets/img/apls/p-traumatic.webp",
           "label": "APLS 7e (Feb 2024): P-TRAUMATIC"
         }
       ],
@@ -494,7 +494,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/massive-haemorrhage.jpg",
+          "src": "assets/img/apls/massive-haemorrhage.webp",
           "label": "APLS 7e: Massive Haemorrhage in Trauma"
         }
       ],
@@ -525,7 +525,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/major-trauma-calculations.jpg",
+          "src": "assets/img/apls/major-trauma-calculations.webp",
           "label": "APLS 7e (Oct 2024): Major Trauma & Analgesia Chart"
         }
       ],
@@ -558,7 +558,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/pocus-algorithm.jpg",
+          "src": "assets/img/apls/pocus-algorithm.webp",
           "label": "APLS 7e: Paediatric POCUS Algorithm"
         }
       ],
@@ -587,7 +587,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/organophosphate-poisoning.jpg",
+          "src": "assets/img/apls/organophosphate-poisoning.webp",
           "label": "APLS 7e: Organophosphate Poisoning"
         }
       ],
@@ -616,7 +616,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/hypothermic-cardiac-arrest.jpg",
+          "src": "assets/img/apls/hypothermic-cardiac-arrest.webp",
           "label": "APLS 7e (Oct 2023): Hypothermic Cardiac Arrest"
         }
       ],
@@ -647,7 +647,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/hyperkalaemia.jpg",
+          "src": "assets/img/apls/hyperkalaemia.webp",
           "label": "APLS 7e: Hyperkalaemia"
         }
       ],
@@ -679,7 +679,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/fbao.jpg",
+          "src": "assets/img/apls/fbao.webp",
           "label": "APLS 7e: Foreign Body Airway Obstruction"
         }
       ],
@@ -712,7 +712,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/failed-intubation.jpg",
+          "src": "assets/img/apls/failed-intubation.webp",
           "label": "APLS 7e: Failed Intubation"
         }
       ],
@@ -744,7 +744,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/emergency-induction.jpg",
+          "src": "assets/img/apls/emergency-induction.webp",
           "label": "APLS 7e: Emergency Induction Checklist"
         }
       ],
@@ -773,7 +773,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/dopes.jpg",
+          "src": "assets/img/apls/dopes.webp",
           "label": "APLS 7e: DOPES Troubleshooting Table"
         }
       ],
@@ -803,7 +803,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/coma-management.jpg",
+          "src": "assets/img/apls/coma-management.webp",
           "label": "APLS 7e: Initial Management of Coma"
         }
       ],
@@ -835,11 +835,11 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/cardiac-arrest-basic.jpg",
+          "src": "assets/img/apls/cardiac-arrest-basic.webp",
           "label": "APLS 7e: Cardiac Arrest (Core)"
         },
         {
-          "src": "assets/img/apls/cardiac-arrest-expanded.jpg",
+          "src": "assets/img/apls/cardiac-arrest-expanded.webp",
           "label": "APLS 7e: Cardiac Arrest (Expanded)"
         }
       ],
@@ -870,11 +870,11 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/burns-bsa.jpg",
+          "src": "assets/img/apls/burns-bsa.webp",
           "label": "Lund & Browder BSA Chart"
         },
         {
-          "src": "assets/img/apls/burns-mersey-fluids.jpg",
+          "src": "assets/img/apls/burns-mersey-fluids.webp",
           "label": "Mersey Burns Fluid Example"
         }
       ],
@@ -906,7 +906,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/bradycardia.jpg",
+          "src": "assets/img/apls/bradycardia.webp",
           "label": "APLS 7e: Management of Bradycardia"
         }
       ],
@@ -949,7 +949,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/basic-life-support.jpg",
+          "src": "assets/img/apls/basic-life-support.webp",
           "label": "Paediatric Basic Life Support"
         }
       ]
@@ -977,7 +977,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/asystole-pea.jpg",
+          "src": "assets/img/apls/asystole-pea.webp",
           "label": "Asystole & PEA Algorithm"
         }
       ]
@@ -1005,7 +1005,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/arrhythmia-recognition.jpg",
+          "src": "assets/img/apls/arrhythmia-recognition.webp",
           "label": "Basic Recognition of Arrhythmia"
         }
       ]
@@ -1033,7 +1033,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/anaphylaxis.jpg",
+          "src": "assets/img/apls/anaphylaxis.webp",
           "label": "Anaphylaxis Management (Oct 2024)"
         }
       ]
@@ -1060,7 +1060,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/asthma.jpg",
+          "src": "assets/img/apls/asthma.webp",
           "label": "Acute Paediatric Asthma Algorithm"
         }
       ]
@@ -1090,7 +1090,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/dka.jpg",
+          "src": "assets/img/apls/dka.webp",
           "label": "DKA Management (BSPED/APLS Oct 2024)"
         }
       ]
@@ -1117,7 +1117,7 @@ window.HUB_APLS = {
       ],
       "images": [
         {
-          "src": "assets/img/apls/trauma-fluid-resuscitation.jpg",
+          "src": "assets/img/apls/trauma-fluid-resuscitation.webp",
           "label": "Trauma Fluid & Blood Resuscitation"
         }
       ]

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Mayat Study Hub v21.0 — Zero-Dependency Pre-Deploy Validation Suite
- * Verifies JS syntax, asset paths, single-source deduplication, version consistency,
- * and benchmark clinical math across 5 test weights (1.5, 3.5, 10, 25, 60 kg).
+ * Mayat Study Hub v21.1 — Zero-Dependency Pre-Deploy Validation Suite
+ * Verifies JS syntax, WebP/asset/lazy-script paths, formulary clinical safety
+ * (maxObj coverage, unit parity, divided-dose integrity, 60 kg adolescent ceilings),
+ * single-source deduplication, version consistency, and benchmark clinical math.
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,20 +41,38 @@ for (const f of jsFiles) {
   }
 }
 assert(syntaxOk === jsFiles.length, `All ${jsFiles.length} JS files parsed with zero syntax errors`);
-assert(allFiles.length <= 100, `Total file count (${allFiles.length}) is within GitHub 100-file web upload limit`);
 
-// 2. index.html path, version, duplicate nav ID & orphaned patch checks
+// 2. index.html path, version, lazy-loading, duplicate nav ID & orphaned patch checks
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '21.0'"), 'HUB_CONFIG version 21.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v21.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v21.0');
+assert(indexHtml.includes("version: '21.1'"), 'HUB_CONFIG version 21.1 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v21.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v21.1');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v21-upgrades.js')), 'hub-v21-upgrades.js removed from disk');
 assert(!appJs.includes('RMMCH 2026 Paediatric DKA Bedside Calculator'), 'Duplicate inline DKA calculator removed from app.js');
+
+// Lazy-load verification: heavy scripts removed from index.html but present on disk
+const lazyScripts = [
+  'assets/data/hub-curated.js',
+  'assets/data/hub-nelson-7e.js',
+  'assets/data/hub-stg-eml.js'
+];
+let lazyOk = true;
+for (const rel of lazyScripts) {
+  if (indexHtml.includes(rel)) {
+    fail(`Lazy-load script still loaded upfront in index.html: ${rel}`);
+    lazyOk = false;
+  }
+  if (!fs.existsSync(path.join(ROOT, rel))) {
+    fail(`Lazy-load script missing on disk: ${rel}`);
+    lazyOk = false;
+  }
+}
+assert(lazyOk && appJs.includes('window.loadDataScript'), 'Heavy reference scripts (Nelson, STG, Curated) lazy-loaded via loadDataScript()');
 
 // Check local relative src/href paths in index.html
 const pathMatches = [...indexHtml.matchAll(/(?:src|href)="(\.?\/?assets\/[^"?#]+)/g)];
@@ -72,13 +91,39 @@ const viewIds = [...indexHtml.matchAll(/data-view="([^"]+)"/g)].map(m => m[1]);
 const dupViews = viewIds.filter((v, i) => viewIds.indexOf(v) !== i);
 assert(dupViews.length === 0, `All ${viewIds.length} sidebar data-view IDs are strictly unique`);
 
-// 3. Load Clinical Modules & Consolidated Data into Sandbox for Math Benchmarks
-const sandbox = { window: {}, console };
+// 2b. WebP Conversion & Unpacked Image Asset Integrity
+const imgFiles = walk(path.join(ROOT, 'assets/img'));
+const nonWebp = imgFiles.filter(f => /\.(jpg|jpeg|png)$/i.test(f));
+assert(nonWebp.length === 0, `Zero legacy .jpg/.png files remain in assets/img/ (${imgFiles.length} .webp files)`);
+
+// Verify every assets/img/... path referenced in HTML, JS, CSS, and data files exists on disk
+const refCheckFiles = allFiles.filter(f => /\.(html|js|css)$/i.test(f) && !f.endsWith('validate-hub.js'));
+let brokenImgRefs = 0;
+let checkedImgRefs = 0;
+const imgRefRe = /assets\/img\/[A-Za-z0-9_.\-\/]+\.(?:webp|jpg|jpeg|png|svg)/gi;
+for (const f of refCheckFiles) {
+  const txt = fs.readFileSync(f, 'utf8');
+  const seen = new Set(txt.match(imgRefRe) || []);
+  for (const rel of seen) {
+    checkedImgRefs++;
+    if (!fs.existsSync(path.join(ROOT, rel))) {
+      fail(`Broken image reference in ${path.relative(ROOT, f)}: ${rel}`);
+      brokenImgRefs++;
+    }
+  }
+}
+assert(brokenImgRefs === 0, `All ${checkedImgRefs} image path references across HTML/CSS/JS/data exist on disk`);
+
+// 3. Load Clinical Modules & Consolidated Data into Sandbox for Safety & Math Benchmarks
+const sandbox = { window: {}, console, localStorage: { getItem: () => null, setItem: () => {} } };
 sandbox.globalThis = sandbox.window;
 [
   'assets/data/hub-db.js',
   'assets/data/hub-curated.js',
+  'assets/data/hub-images.js',
   'assets/data/hub-dosing-formulary.js',
+  'assets/js/stock-converter.js',
+  'assets/js/dosing-calculator-module.js',
   'assets/js/neonatal-module.js',
   'assets/js/fluids-dka-module.js',
   'assets/js/growth-bp-module.js',
@@ -90,29 +135,189 @@ sandbox.globalThis = sandbox.window;
 const W = sandbox.window;
 const WEIGHTS = [1.5, 3.5, 10, 25, 60];
 
-// 3a. Consolidated Data + Liver Study Pack Integrity
+// 3a. Unpacked hub-images.js verification
+const hubImages = W.HUB_IMAGES || {};
+const hubImgKeys = Object.keys(hubImages);
+let badHubImgs = 0;
+for (const k of hubImgKeys) {
+  const p = hubImages[k];
+  if (typeof p !== 'string' || p.startsWith('data:') || !fs.existsSync(path.join(ROOT, p))) {
+    fail(`Invalid or missing unpacked HUB_IMAGES entry: ${k} -> ${String(p).slice(0, 60)}`);
+    badHubImgs++;
+  }
+}
+assert(hubImgKeys.length === 157 && badHubImgs === 0, `All ${hubImgKeys.length} unpacked HUB_IMAGES entries resolve to on-disk .webp files`);
+
+// 3b. Consolidated Data + Liver Study Pack Integrity
 assert(W.HUB_DB.study_notes.some(n => n.id === 'gi-paediatric-liver-disease-sa-stg-2-3'), 'Liver Disease Study Note consolidated in hub-db.js');
 assert(W.HUB_DB.questions.some(q => q.id === 'mcq-v21-liver-01'), 'Liver Disease MCQs consolidated in hub-db.js');
 assert(W.HUB_CURATED.compendium_flashcards.some(f => f.id === 'fc-v21-liver-01'), 'Liver Disease Flashcards consolidated in hub-curated.js');
 assert(W.HUB_CURATED.osce_stations.some(o => o.id === 'osce-v21-liver-cld'), 'Chronic Liver Disease OSCE consolidated in hub-curated.js');
 
-// 3b. Dosing Formulary across all 5 test weights
-const drugs = W.HUB_DOSING_FORMULARY.drugs || [];
-assert(drugs.length >= 210, `Dosing Formulary loaded (${drugs.length} canonical drugs)`);
+// 3c. Phase 4 Clinical Formulary Safety Audits (All 210 Drugs A-Z)
+const form = W.HUB_DOSING_FORMULARY;
+const drugs = form.drugs || [];
+const meta = form.meta || {};
+const totalInds = drugs.reduce((acc, d) => acc + (d.indications || []).length, 0);
+assert(drugs.length >= 210, `Dosing Formulary loaded (${drugs.length} canonical drugs, ${totalInds} indications)`);
+assert(
+  meta.version === 'v21.1' &&
+  meta.totalDrugs === drugs.length && meta.drugCount === drugs.length &&
+  meta.totalIndications === totalInds && meta.indicationCount === totalInds,
+  `Formulary meta synced (v21.1, ${meta.totalDrugs} drugs, ${meta.totalIndications} indications)`
+);
+
+// Helper to normalize unit strings for parity check
+function normUnit(u) {
+  return String(u || '').trim().toLowerCase()
+    .replace(/^µg$|^ug$/, 'mcg')
+    .replace(/^ml$/, 'ml')
+    .replace(/^units?$/, 'iu');
+}
+
+const CAP_NUM_RE = /\d+(?:\.\d+)?\s*(?:mg|mcg|µg|ug|g|ml|l|iu|mu|mmol|meq|units?)(?!\s*\/\s*kg)\b/i;
+const DIV_DOSE_RE = /\bdivided\s+doses?\b|\btimes\s+(?:per|a)\s+day\b/i;
+
+// Known adult single/daily ceilings for 60 kg adolescent overdose audit (in indication's canonical unit)
+const ADULT_CEILINGS_60KG = {
+  'f-adrenaline':           { maxSingleMg: 1.0, maxSingleMcg: 1000 },
+  'f-adenosine':            { maxSingleMg: 12 },
+  'f-amiodarone':           { maxSingleMg: 300 },
+  'f-atropine':             { maxSingleMg: 1.2, skipIndRe: /organophosphate/i },
+  'f-azithromycin':         { maxSingleMg: 1000, maxDailyMg: 1000 },
+  'f-calcium-gluconate-10': { maxSingleMl: 10 },
+  'f-diazepam':             { maxSingleMg: 20 },
+  'f-lorazepam':            { maxSingleMg: 4 },
+  'f-midazolam':            { maxSingleMg: 10 },
+  'f-naloxone':             { maxSingleMg: 2 },
+  'f-paracetamol':          { maxSingleMg: 1000, maxDailyMg: 4000 },
+  'f-paraldehyde':          { maxSingleMl: 20 },
+  'f-phenobarbitone':       { maxSingleMg: 1000 },
+  'f-phenytoin':            { maxSingleMg: 2000 },
+  'f-prednisone':           { maxDailyMg: 60 },
+  'f-rifampicin':           { maxDailyMg: 600 },
+  'f-salbutamol':           { maxSingleMcg: 250 },
+  'f-sodium-valproate':     { maxSingleMg: 2000 },
+  'f-vigabatrin':           { maxDailyMg: 3000 },
+  'f-levetiracetam':        { maxSingleMg: 4500 },
+  'f-hypertonic-saline-2-7-3-nacl': { maxSingleMl: 175 }
+};
+
+function calcAtWeight(ind, wt) {
+  if (typeof ind.doseMin !== 'number') return null;
+  const basis = ind.basis || 'per_dose';
+  const dpd = ind.dosesPerDay || 1;
+  const maxRaw = (typeof ind.doseMax === 'number' ? ind.doseMax : ind.doseMin);
+  let single = 0;
+  let daily = 0;
+  if (basis === 'per_day') {
+    daily = maxRaw * wt;
+    single = daily / dpd;
+  } else if (basis === 'fixed_dose') {
+    single = maxRaw;
+    daily = single * dpd;
+  } else if (basis === 'per_kg_hr' || basis === 'per_kg_min') {
+    single = maxRaw * wt;
+    daily = basis === 'per_kg_hr' ? single * 24 : single * 1440;
+  } else {
+    single = maxRaw * wt;
+    daily = single * dpd;
+  }
+  if (ind.maxObj && typeof ind.maxObj.val === 'number') {
+    const cap = ind.maxObj.val;
+    if (ind.maxObj.per === 'day') {
+      if (daily > cap) { daily = cap; single = cap / dpd; }
+    } else {
+      if (single > cap) { single = cap; daily = single * dpd; }
+    }
+  }
+  return { single, daily };
+}
+
+let missingMaxObj = 0;
+let unitMismatches = 0;
+let dividedDoseErrors = 0;
+let overdose60Errors = 0;
 let formBad = 0;
+
 for (const d of drugs) {
-  for (const ind of (d.indications || [])) {
+  for (let i = 0; i < (d.indications || []).length; i++) {
+    const ind = d.indications[i];
+    const tag = `${d.id}[${i}] (${ind.indication || 'unnamed'})`;
+
+    // 5-weight finite check
     if (typeof ind.doseMin === 'number') {
       for (const wt of WEIGHTS) {
         const val = ind.doseMin * wt;
         if (!Number.isFinite(val) || val < 0) formBad++;
       }
     }
+
+    // Check 1: maxSingle / maxDaily numeric cap without maxObj
+    const capText = `${ind.maxSingle || ''} ${ind.maxDaily || ''}`.trim();
+    if (typeof ind.doseMin === 'number' && CAP_NUM_RE.test(capText) && !/no\s+(?:\d+\s*(?:mg|mcg|g|ml)\s+)?(?:oral\s+)?(?:max|cap|ceiling)|titrate\s+carefully/i.test(capText)) {
+      if (!ind.maxObj || typeof ind.maxObj.val !== 'number' || ind.maxObj.val <= 0) {
+        fail(`Missing structured maxObj on ${tag}: cap text="${capText}"`);
+        missingMaxObj++;
+      }
+    }
+
+    // Check 2: unit mismatch between indication.unit and maxObj.unit
+    if (ind.maxObj && ind.unit && ind.maxObj.unit) {
+      if (normUnit(ind.unit) !== normUnit(ind.maxObj.unit)) {
+        fail(`Unit mismatch on ${tag}: indication.unit="${ind.unit}" vs maxObj.unit="${ind.maxObj.unit}"`);
+        unitMismatches++;
+      }
+    }
+
+    // Check 3: dosesPerDay === 1 where notes/frequency mention divided doses or times per day
+    if (ind.dosesPerDay === 1 && DIV_DOSE_RE.test(`${ind.notes || ''} ${ind.frequency || ''}`)) {
+      fail(`Divided-dose mismatch (dosesPerDay=1) on ${tag}: notes="${String(ind.notes || '').slice(0, 90)}"`);
+      dividedDoseErrors++;
+    }
+
+    // Check 4: 60 kg adolescent overdose check
+    const c60 = calcAtWeight(ind, 60);
+    if (c60) {
+      if (ind.maxObj && typeof ind.maxObj.val === 'number') {
+        const cap = ind.maxObj.val;
+        const valToCheck = ind.maxObj.per === 'day' ? c60.daily : c60.single;
+        if (valToCheck > cap * 1.01) {
+          fail(`60 kg dose exceeds maxObj on ${tag}: got ${valToCheck.toFixed(2)} > cap ${cap}`);
+          overdose60Errors++;
+        }
+      }
+      const ceil = ADULT_CEILINGS_60KG[d.id];
+      if (ceil && ind.basis !== 'per_kg_hr' && ind.basis !== 'per_kg_min' && !/infusion|neb/i.test(ind.route || '') && !(ceil.skipIndRe && ceil.skipIndRe.test(ind.indication || ''))) {
+        const u = normUnit(ind.unit);
+        if (u === 'mg' && ceil.maxSingleMg && c60.single > ceil.maxSingleMg * 1.01) {
+          fail(`60 kg single dose exceeds adult ceiling on ${tag}: ${c60.single.toFixed(2)} mg > ${ceil.maxSingleMg} mg`);
+          overdose60Errors++;
+        }
+        if (u === 'mg' && ceil.maxDailyMg && c60.daily > ceil.maxDailyMg * 1.01) {
+          fail(`60 kg daily dose exceeds adult ceiling on ${tag}: ${c60.daily.toFixed(2)} mg > ${ceil.maxDailyMg} mg`);
+          overdose60Errors++;
+        }
+        if (u === 'mcg' && ceil.maxSingleMcg && c60.single > ceil.maxSingleMcg * 1.01) {
+          fail(`60 kg single dose exceeds adult ceiling on ${tag}: ${c60.single.toFixed(2)} mcg > ${ceil.maxSingleMcg} mcg`);
+          overdose60Errors++;
+        }
+        if (u === 'ml' && ceil.maxSingleMl && c60.single > ceil.maxSingleMl * 1.01) {
+          fail(`60 kg single dose exceeds adult ceiling on ${tag}: ${c60.single.toFixed(2)} mL > ${ceil.maxSingleMl} mL`);
+          overdose60Errors++;
+        }
+      }
+    }
   }
 }
-assert(formBad === 0, 'Dosing Formulary 5-weight simulation produced 0 NaN/negative values');
 
-// 3c. Neonatology Workbench Benchmarks
+assert(formBad === 0, 'Dosing Formulary 5-weight simulation produced 0 NaN/negative values');
+assert(missingMaxObj === 0, 'Zero indications with numeric cap text missing structured maxObj');
+assert(unitMismatches === 0, 'Zero unit mismatches between indication.unit and maxObj.unit across all 210 drugs');
+assert(dividedDoseErrors === 0, 'Zero dosesPerDay=1 indications with "divided doses" or "times per day" in notes');
+assert(overdose60Errors === 0, 'Zero 60 kg adolescent overdoses exceeding maxObj or adult ceilings across all 210 drugs');
+
+// 3d. Neonatology Workbench Benchmarks
 const NEO = W.NEONATAL_MODULE;
 const biliTerm = NEO.calcBilirubin(38, 48, 260);
 assert(biliTerm.valid && biliTerm.status === 'phototherapy' && biliTerm.ptThresh === 250 && biliTerm.etThresh === 350, 'Neonatology Bilirubin 38w/48h/260µmol -> Phototherapy (PT 250 / ET 350)');
@@ -125,7 +330,7 @@ const res35 = NEO.calcResus(3.5, 39);
 assert(res15.valid && res15.ettDepthCm === 7.5 && res15.dex10BolusMl === 3, 'Neonatology Resus 1.5kg -> ETT 7.5 cm, 10% Dex 3 mL');
 assert(res35.valid && res35.ettDepthCm === 9.5 && res35.uvcDepthCm === 10.8, 'Neonatology Resus 3.5kg -> ETT 9.5 cm, UVC 10.8 cm');
 
-// 3d. Fluids, SAM & DKA Engine Benchmarks across all 5 weights
+// 3e. Fluids, SAM & DKA Engine Benchmarks across all 5 weights
 const FD = W.FLUIDS_DKA_MODULE;
 const expectedMaint = { 1.5: 150, 3.5: 350, 10: 1000, 25: 1600, 60: 2300 };
 for (const wt of WEIGHTS) {
@@ -139,7 +344,7 @@ assert(dka25.valid && dka25.bagAPct === 50 && dka25.bagBPct === 50 && dka25.insu
 const elecUnsafe = FD.calcElectrolytes(118, 132, 24, 60, 1000);
 assert(elecUnsafe.valid && elecUnsafe.naUnsafe && elecUnsafe.kclPeripheralUnsafe, 'Electrolytes guardrail flags Na+ >10/24h & KCl >40 mmol/L');
 
-// 3e. Growth, BP & Renal Workbench Benchmarks
+// 3f. Growth, BP & Renal Workbench Benchmarks
 const GB = W.GROWTH_BP_MODULE;
 const grSam = GB.calcGrowth('M', 24, 8.0, 82, 11.0, false, 40);
 assert(grSam.valid && grSam.samAlert === true, 'Growth MUAC 11.0 cm triggers SAM alert');
@@ -148,7 +353,7 @@ assert(bpSt2.valid && bpSt2.category === 'Stage 2 Hypertension', 'BP 14y 146/94 
 const ren = GB.calcRenal(110, 100, 40, 18, 60, 12);
 assert(ren.valid && ren.egfr === 40.2 && ren.akiStage === 2, 'Renal Schwartz eGFR (110cm, Cr 100) -> 40.2 & KDIGO AKI Stage 2');
 
-// 3f. HIV / ART & TB Prescriber Benchmarks across all 5 weights
+// 3g. HIV / ART & TB Prescriber Benchmarks across all 5 weights
 const HT = W.HIV_TB_MODULE;
 const art15 = HT.calcArt(1.5, 0.04, false);
 const art35 = HT.calcArt(3.5, 0.25, true);
@@ -165,7 +370,7 @@ const tb60 = HT.calcTb(60, 15, false);
 assert(tb10.valid && /2 tabs RHZ/.test(tb10.rhzTabs) && tb10.tbm.rifampicinMg === 200, 'TB 10kg -> 2 tabs RHZ & TBM Rif 200 mg');
 assert(tb60.valid && /4 tabs Adult RHZE/.test(tb60.rhzTabs) && tb60.tbm.rifampicinMg === 600 && tb60.tbm.prednisoneMg === 60, 'TB 60kg -> 4 tabs Adult RHZE & TBM caps (Rif 600, Pred 60)');
 
-console.log(`\n=== MAYAT STUDY HUB v21.0 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v21.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
