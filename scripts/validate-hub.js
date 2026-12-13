@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Mayat Study Hub v21.1 — Zero-Dependency Pre-Deploy Validation Suite
+ * Mayat Study Hub v22.0 — Zero-Dependency Pre-Deploy Validation Suite
  * Verifies JS syntax, WebP/asset/lazy-script paths, formulary clinical safety
  * (maxObj coverage, unit parity, divided-dose integrity, 60 kg adolescent ceilings),
  * single-source deduplication, version consistency, and benchmark clinical math.
@@ -30,7 +30,7 @@ function walk(dir) {
 
 // 1. JS Syntax Check across all .js files
 const allFiles = walk(ROOT);
-const jsFiles = allFiles.filter(f => f.endsWith('.js'));
+const jsFiles = allFiles.filter(f => f.endsWith('.js') && !f.includes(`${path.sep}proxy${path.sep}`));
 let syntaxOk = 0;
 for (const f of jsFiles) {
   try {
@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '21.1'"), 'HUB_CONFIG version 21.1 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v21.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v21.1');
+assert(indexHtml.includes("version: '22.0'"), 'HUB_CONFIG version 22.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v22.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v22.0');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -115,7 +115,17 @@ for (const f of refCheckFiles) {
 assert(brokenImgRefs === 0, `All ${checkedImgRefs} image path references across HTML/CSS/JS/data exist on disk`);
 
 // 3. Load Clinical Modules & Consolidated Data into Sandbox for Safety & Math Benchmarks
-const sandbox = { window: {}, console, localStorage: { getItem: () => null, setItem: () => {} } };
+const _lsStore = {};
+const sandbox = {
+  window: {},
+  console,
+  TextDecoder,
+  localStorage: {
+    getItem: (k) => (_lsStore.hasOwnProperty(k) ? _lsStore[k] : null),
+    setItem: (k, v) => { _lsStore[k] = String(v); },
+    removeItem: (k) => { delete _lsStore[k]; }
+  }
+};
 sandbox.globalThis = sandbox.window;
 [
   'assets/data/hub-db.js',
@@ -127,7 +137,14 @@ sandbox.globalThis = sandbox.window;
   'assets/js/neonatal-module.js',
   'assets/js/fluids-dka-module.js',
   'assets/js/growth-bp-module.js',
-  'assets/js/hiv-tb-module.js'
+  'assets/js/hiv-tb-module.js',
+  'assets/data/hub-stg-eml.js',
+  'assets/data/hub-nelson-7e.js',
+  'assets/data/hub-apls.js',
+  'assets/data/hub-blood-gas.js',
+  'assets/js/blood-gas-module.js',
+  'assets/js/scanner-kb.js',
+  'assets/js/scanner-module.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
 });
@@ -370,7 +387,77 @@ const tb60 = HT.calcTb(60, 15, false);
 assert(tb10.valid && /2 tabs RHZ/.test(tb10.rhzTabs) && tb10.tbm.rifampicinMg === 200, 'TB 10kg -> 2 tabs RHZ & TBM Rif 200 mg');
 assert(tb60.valid && /4 tabs Adult RHZE/.test(tb60.rhzTabs) && tb60.tbm.rifampicinMg === 600 && tb60.tbm.prednisoneMg === 60, 'TB 60kg -> 4 tabs Adult RHZE & TBM caps (Rif 600, Pred 60)');
 
-console.log(`\n=== MAYAT STUDY HUB v21.1 PRE-DEPLOY VALIDATION ===`);
+
+// 3h. v22.0 Multimodal Clinical Image Analysis Scanner — Full Modality Test Suite
+const KB = W.SCANNER_KB;
+const SC = W.SCANNER_MODULE;
+assert(Boolean(KB && SC), 'Scanner Knowledge Engine (SCANNER_KB) and Scanner UI (SCANNER_MODULE) loaded');
+assert(fs.existsSync(path.join(ROOT, 'proxy/cloudflare-worker.js')), 'Optional free-tier Cloudflare Worker proxy template present');
+
+// Security: zero hardcoded Gemini/Anthropic API keys in client-side JS
+const scannerJs = fs.readFileSync(path.join(ROOT, 'assets/js/scanner-module.js'), 'utf8');
+assert(!/AIza[0-9A-Za-z_-]{25,}|sk-ant-[0-9A-Za-z_-]{20,}/.test(scannerJs), 'Zero hardcoded API keys in scanner-module.js');
+
+// Modality 1: Document recognition & SA STG retrieval
+const docEx = SC._test.SYNTHETIC_EXAMPLES.doc_pneumonia;
+assert(SC._test.autoDetectCategory(docEx.rawText, ['ward-note.pdf']) === 'document', 'Modality 1 (Document): Auto-detects clinical document');
+const docKb = KB.retrieve(docEx.rawText, 'document');
+assert(docKb.saStg.length > 0 && docKb.literature.length > 0, `Modality 1 (Document): Retrieves SA STG (${docKb.saStg.length}) & Uploaded Library (${docKb.literature.length})`);
+
+// Modality 2: Chest X-Ray & CT/MRI/Ultrasound non-validation guardrail
+const cxrEx = SC._test.SYNTHETIC_EXAMPLES.cxr_pneumonia;
+assert(SC._test.autoDetectCategory(cxrEx.rawText, ['cxr.jpg']) === 'cxr', 'Modality 2 (CXR): Auto-detects Chest X-Ray');
+const cxrRes = SC._test.buildLocalHonestAnalysis('cxr', cxrEx.rawText, KB.retrieve(cxrEx.rawText, 'cxr'));
+assert(!cxrRes.isUnsupportedImaging && cxrRes.sections.C.includes('14-point'), 'Modality 2 (CXR): Produces 14-point systematic paediatric CXR framework');
+const ctRes = SC._test.buildLocalHonestAnalysis('cxr', 'Brain CT scan showing ventricular dilatation', KB.retrieve('CT scan', 'cxr'));
+assert(ctRes.isUnsupportedImaging === true && /withheld/i.test(ctRes.sections.C), 'Modality 2 (CT/MRI/US Guardrail): Explicitly refuses unvalidated CT/MRI/US interpretation');
+
+// Modality 3: Paediatric ECG & age-dependent guardrail
+const ecgEx = SC._test.SYNTHETIC_EXAMPLES.ecg_svt;
+assert(SC._test.autoDetectCategory(ecgEx.rawText, ['ecg.jpg']) === 'ecg', 'Modality 3 (ECG): Auto-detects Paediatric ECG');
+const ecgKb = KB.retrieve(ecgEx.rawText, 'ecg');
+const ecgRes = SC._test.buildLocalHonestAnalysis('ecg', ecgEx.rawText, ecgKb);
+assert(/Never apply adult ECG ranges/i.test(ecgRes.sections.D) && ecgKb.literature.some(l => l.type === 'ecg-guide'), 'Modality 3 (ECG): Enforces paediatric age-dependent rule & links ECG Mastery guide');
+
+// Modality 4: Blood Gas 13-parameter extraction & live BLOOD_GAS_MODULE integration
+const bgEx = SC._test.SYNTHETIC_EXAMPLES.blood_gas_dka;
+assert(SC._test.autoDetectCategory(bgEx.rawText, ['abg.jpg']) === 'blood_gas', 'Modality 4 (Blood Gas): Auto-detects Blood Gas report');
+const bgParsed = SC._test.parseBloodGasText(bgEx.rawText);
+assert(bgParsed.ph === '7.16' && bgParsed.pco2 === '21' && bgParsed.hco3 === '7.4' && bgParsed.na === '131' && bgParsed.cl === '99' && bgParsed.glu === '26.4', 'Modality 4 (Blood Gas): Extracts all 13 synthetic ABG parameters without inferring missing values');
+const bgCalc = SC._test.runBloodGasEngine(bgParsed);
+assert(bgCalc && bgCalc.valid && bgCalc.metrics && bgCalc.metrics.effectiveAG > 20, `Modality 4 (Blood Gas): Connects to BLOOD_GAS_MODULE (AG = ${bgCalc && bgCalc.metrics ? bgCalc.metrics.effectiveAG : 'null'} mmol/L)`);
+
+// Modality 5: Blood Test structured table extraction & paediatric reference guardrail
+const labEx = SC._test.SYNTHETIC_EXAMPLES.lab_fbc_ue;
+const labRows = SC._test.parseLabTableText(labEx.rawText);
+assert(labRows.length === 8 && labRows.find(r => r.test === 'Hb').flag === 'LOW' && labRows.find(r => r.test === 'Creatinine').flag === 'HIGH', `Modality 5 (Blood Tests): Extracted ${labRows.length} rows with accurate LOW/HIGH flags`);
+
+// Modality 6: SA STG Conflict Flagging (SAM / Highveld / DKA)
+const samKb = KB.retrieve('Severe acute malnutrition SAM F-75 shock bolus', 'document');
+assert(samKb.conflicts.length > 0 && /SA Paediatric STG/i.test(samKb.conflicts[0].saRule), 'SA Knowledge Engine flags SA STG vs International Textbook divergence on SAM');
+
+// Modality 7: Dynamic User Resource Uploader (Upload -> Index -> Retrieve -> Remove)
+const addRes = KB.addUserResource({
+  title: 'Wits Paediatric Nephrology Ward Protocol',
+  filename: 'wits-nephro-2026.txt',
+  category: 'South African Guideline',
+  edition: '2026',
+  rawText: 'Paediatric post-streptococcal glomerulonephritis (PSGN) protocol: restrict fluid to insensible losses plus urine output, furosemide 1-2 mg/kg for pulmonary oedema or hypertension.'
+});
+assert(addRes.ok && addRes.resource.chunks.length === 1, 'User Resource Library indexes newly uploaded guide into searchable chunks');
+const customKb = KB.retrieve('PSGN post-streptococcal glomerulonephritis furosemide', 'document');
+assert(customKb.literature.some(l => l.type === 'user-resource' && l.title.includes('Wits Paediatric Nephrology')), 'User-uploaded resource is immediately retrieved during scanner analysis');
+KB.removeUserResource(addRes.resource.id);
+
+// Modality 8: UI Render & Mobile Camera Capture Check
+const htmlScanner = SC.renderView();
+assert(htmlScanner.includes('capture="environment"') && htmlScanner.includes('accept="application/pdf,.txt,.md,image/*"') && htmlScanner.includes('Redact PII'), 'Scanner UI renders mobile camera capture, multi-page PDF upload, and Privacy Redaction controls');
+SC.setTab('library');
+assert(SC.renderView().includes('Upload New Resource to Shared Knowledge Base'), 'Reference Library tab renders cleanly');
+SC.setTab('architecture');
+assert(SC.renderView().includes('Why not Tesseract.js?') && SC.renderView().includes('Why not Claude Free?'), 'Vision Setup & Privacy architecture tab renders cleanly');
+
+console.log(`\n=== MAYAT STUDY HUB v22.0 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

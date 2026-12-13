@@ -26,7 +26,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       return p;
     };
 
-    const _hubVer = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '21.1';
+    const _hubVer = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '22.0';
     const LAZY_SCRIPTS = {
       curated: `./assets/data/hub-curated.js?v=${_hubVer}`,
       nelson: `./assets/data/hub-nelson-7e.js?v=${_hubVer}`,
@@ -1745,7 +1745,10 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <button type="button" onclick="HUB.startMockExam('all', 60)" class="px-4 py-2.5 bg-teal-600/80 hover:bg-teal-500 text-white font-semibold text-sm rounded-xl border border-teal-400/40 transition">
                   50-Q Mock Exam
                 </button>
-                <button type="button" onclick="HUB.navigate('stg-eml')" class="px-4 py-2.5 bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
+                <button type="button" onclick="HUB.navigate('scanner')" class="px-4 py-2.5 bg-gradient-to-r from-cyan-400 to-teal-300 hover:from-cyan-300 hover:to-teal-200 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
+                  Snap &amp; Analyze Scanner
+                </button>
+                                <button type="button" onclick="HUB.navigate('stg-eml')" class="px-4 py-2.5 bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
                   SA Paediatric STG &amp; EML
                 </button>
                 <button type="button" onclick="HUB.navigate('dosing-calculator')" class="px-4 py-2.5 bg-teal-400 hover:bg-teal-300 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
@@ -1761,7 +1764,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
           </div>
 
-          <!-- Clinical Workbenches Quick-Launch Strip (v21.1) -->
+          <!-- Clinical Workbenches Quick-Launch Strip (v22.0) -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="text-left p-3.5 rounded-xl bg-white border border-cyan-200 hover:border-cyan-400 shadow-sm transition space-y-0.5">
               <div class="text-xs font-extrabold text-cyan-800">Neonatology Workbench</div>
@@ -6784,7 +6787,7 @@ create policy "Users manage own progress only"
         showToast('SQL schema copied to clipboard!');
       },
       exportBackupJson() {
-        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '21.1';
+        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '22.0';
         const payload = {
           app: 'MayatStudyHub',
           schemaVersion: 2,
@@ -6932,6 +6935,7 @@ create policy "Users manage own progress only"
       } catch (e) {}
 
       const WORKBENCH_INDEX = [
+        { view: 'scanner', title: 'Multimodal Clinical Image Analysis Scanner (Snap, Upload & Analyze)', kw: 'scanner snap camera photo upload analyze cxr chest x-ray ecg blood gas lab fbc ue lft crp pdf document vision' },
         { view: 'neonatal-workbench', title: 'Neonatology Workbench (Bilirubin PT/ET, TPN/GIR, ETT/UVC/UAC, Sarnat HIE)', kw: 'neonatal bilirubin phototherapy exchange gir tpn dextrose sarnat hie uvc uac ett' },
         { view: 'fluids-dka', title: 'Fluids, SAM Safety & DKA Two-Bag Engine (SA STG Sec 2.4.1 & 7.5.2.2)', kw: 'fluids maintenance holliday segar deficit sam malnutrition resomal f75 f100 dka diabetic ketoacidosis two bag insulin potassium kcl sodium' },
         { view: 'growth-bp', title: 'Growth Z-Scores (WHO LMS), Paediatric BP Centiles & Schwartz eGFR / KDIGO AKI', kw: 'growth z score waz haz baz muac stunting bp blood pressure hypertension egfr schwartz aki kdigo renal creatinine urine' },
@@ -10392,6 +10396,9 @@ create policy "Users manage own progress only"
       if (currentView === 'blood-gas' && (!isDatasetReady('curated') || !isDatasetReady('stg'))) {
         ensureDatasets(['curated', 'stg'])?.then(() => { if (currentView === 'blood-gas') render(); }).catch(() => {});
       }
+      if (currentView === 'scanner' && (!isDatasetReady('stg') || !isDatasetReady('curated') || !isDatasetReady('nelson'))) {
+        ensureDatasets(['stg', 'curated', 'nelson'])?.then(() => { if (currentView === 'scanner') render(); }).catch(() => {});
+      }
       if (currentView === 'dashboard') root.innerHTML = renderDashboard();
       else if (currentView === 'library') root.innerHTML = renderLibrary();
       else if (currentView === 'mcq-bank') root.innerHTML = renderMcqBank();
@@ -10427,6 +10434,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'fluids-dka') root.innerHTML = (window.FLUIDS_DKA_MODULE ? window.FLUIDS_DKA_MODULE.renderView() : '');
       else if (currentView === 'growth-bp') root.innerHTML = (window.GROWTH_BP_MODULE ? window.GROWTH_BP_MODULE.renderView() : '');
       else if (currentView === 'hiv-tb') root.innerHTML = (window.HIV_TB_MODULE ? window.HIV_TB_MODULE.renderView() : '');
+      else if (currentView === 'scanner') root.innerHTML = (window.SCANNER_MODULE ? window.SCANNER_MODULE.renderView() : '');
 
       if (window.lucide) window.lucide.createIcons();
       bindDynamicEvents();
