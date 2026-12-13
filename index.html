@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mayat Study Hub v18.2 — FCPaed (SA) Part II + Nelson 7e (26 Sections)</title>
+  <title>Mayat Study Hub v20.4 — FCPaed (SA) Part II + Nelson 7e (26 Sections)</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -16,7 +16,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   
-  <link rel="stylesheet" href="./assets/css/styles.css?v=18.2" />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=20.2" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -74,6 +74,14 @@
                 <button type="button" data-view="stg-eml" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
           <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="file-check-2" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">Paediatric STG &amp; EML</span></span>
           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 shrink-0">Mar 2026</span>
+        </button>
+        <button type="button" data-view="dosing-calculator" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+          <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="calculator" class="w-4 h-4 shrink-0 text-emerald-400"></i><span class="truncate font-semibold">Dosing Calculator</span></span>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 shrink-0">231 Drugs</span>
+        </button>
+        <button type="button" data-view="apls" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+          <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="heart-pulse" class="w-4 h-4 shrink-0 text-rose-400"></i><span class="truncate font-semibold">APLS (7th Ed)</span></span>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500 text-white shrink-0">35 Alg • COMPLETE</span>
         </button>
         <button type="button" data-view="library" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
           <i data-lucide="book-open" class="w-4 h-4 shrink-0 text-teal-400"></i><span>Study Library (19)</span>
@@ -198,7 +206,7 @@
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
-              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v18.2)</span>
+              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v20.4)</span>
               <span class="mx-1.5">•</span>
               <span>Postgraduate Paediatrics Revision Project • Original, SA STG-annotated &amp; AI-assisted content clearly labelled</span>
             </div>
@@ -244,28 +252,29 @@
 
   <!-- Embedded Verified Grounded Datasets -->
     <script defer src="./assets/data/hub-db.js"></script>
-  <script defer src="./assets/data/hub-curated.js"></script>
+  <script defer src="./assets/data/hub-v20-additions.js?v=20.2"></script>
   <script defer src="./assets/data/hub-images.js"></script>
-  <script defer src="./assets/data/hub-registrar-manual.js?v=18.2"></script>
-  <script defer src="./assets/data/hub-clinical-guides.js?v=18.2"></script>
-  <script defer src="./assets/data/hub-nelson-7e.js?v=18.2"></script>
-
-    <script defer src="./assets/data/hub-stg-eml.js?v=18.2"></script>
-  <script defer src="./assets/js/stock-converter.js?v=18.2"></script>
-  <script defer src="./assets/js/stg-module.js?v=18.2"></script>
-  <script defer src="./assets/data/hub-blood-gas.js?v=18.2"></script>
-  <script defer src="./assets/js/blood-gas-module.js?v=18.2"></script>
-  <script defer src="./assets/js/mindmap-module.js?v=18.2"></script>
-  <script defer src="./assets/js/app.js?v=18.2"></script>
+  <script defer src="./assets/data/hub-registrar-manual.js?v=20.2"></script>
+  <script defer src="./assets/data/hub-clinical-guides.js?v=20.2"></script>
+  <script defer src="./assets/data/hub-dosing-formulary.js?v=20.2"></script>
+  <script defer src="./assets/js/stock-converter.js?v=20.2"></script>
+  <script defer src="./assets/js/dosing-calculator-module.js?v=20.2"></script>
+  <script defer src="./assets/data/hub-apls.js?v=20.2"></script>
+  <script defer src="./assets/js/apls-module.js?v=20.2"></script>
+  <script defer src="./assets/js/stg-module.js?v=20.2"></script>
+  <script defer src="./assets/data/hub-blood-gas.js?v=20.2"></script>
+  <script defer src="./assets/js/blood-gas-module.js?v=20.2"></script>
+  <script defer src="./assets/js/mindmap-module.js?v=20.2"></script>
+  <script defer src="./assets/js/app.js?v=20.2"></script>
 
   <!-- Personalised Launch Welcome Popup ("To my N.") -->
   <div id="welcomeNoteModal" class="fixed inset-0 z-[70] hidden bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300">
-    <div class="relative max-w-2xl w-full bg-gradient-to-b from-white via-white to-teal-50/40 rounded-3xl shadow-2xl border border-teal-100/90 px-6 sm:px-10 py-9 sm:py-12 text-center space-y-7 overflow-hidden">
+    <div class="relative max-w-lg w-full bg-white rounded-3xl shadow-2xl border border-teal-100/90 px-5 sm:px-8 py-6 sm:py-8 text-center space-y-5 overflow-hidden">
       <div class="pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full bg-teal-200/25 blur-2xl"></div>
       <div class="pointer-events-none absolute -bottom-16 -left-16 w-44 h-44 rounded-full bg-amber-200/25 blur-2xl"></div>
 
       <div class="relative flex justify-center">
-        <img src="assets/img/illustrations/to-my-n.png" alt="To my N. I hope this gives you a little spark (not that you need it.. you already have it all figured out) Trust yourself. You're smarter than you know" class="max-w-full w-[540px] h-auto object-contain select-none" />
+        <img src="assets/img/illustrations/to-my-n.webp?v=20.3" alt="To my N — Always and forever, you're my brightest spark, you CAN do it!" class="max-h-[66vh] w-auto max-w-full object-contain rounded-2xl select-none" />
       </div>
 
       <div class="relative flex flex-wrap items-center justify-center gap-3 pt-2">
@@ -283,7 +292,7 @@
       window.closeWelcomeNote = function() {
         var m = document.getElementById('welcomeNoteModal');
         if (m) m.classList.add('hidden');
-        try { sessionStorage.setItem('mayat_welcome_n_seen', '1'); } catch(e) {}
+        try { sessionStorage.setItem('mayat_welcome_n_seen_v20_4', '1'); } catch(e) {}
       };
       window.openWelcomeNote = function() {
         var m = document.getElementById('welcomeNoteModal');
@@ -291,7 +300,7 @@
       };
       document.addEventListener('DOMContentLoaded', function() {
         var seen = false;
-        try { seen = sessionStorage.getItem('mayat_welcome_n_seen') === '1'; } catch(e) {}
+        try { seen = sessionStorage.getItem('mayat_welcome_n_seen_v20_4') === '1'; } catch(e) {}
         if (!seen) {
           var m = document.getElementById('welcomeNoteModal');
           if (m) m.classList.remove('hidden');
