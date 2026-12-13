@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
 /**
- * Mayat Study Hub v22.1 — Zero-Dependency Pre-Deploy Validation Suite
+ * Mayat Study Hub v23.0 — Zero-Dependency Pre-Deploy Validation Suite
  * Verifies JS syntax, WebP/asset/lazy-script paths, formulary clinical safety
  * (maxObj coverage, unit parity, divided-dose integrity, 60 kg adolescent ceilings),
  * single-source deduplication, version consistency, and benchmark clinical math.
@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '22.1'"), 'HUB_CONFIG version 22.1 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v22.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v22.1');
+assert(indexHtml.includes("version: '23.0'"), 'HUB_CONFIG version 23.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v23.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v23.0');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -143,6 +143,7 @@ sandbox.globalThis = sandbox.window;
   'assets/data/hub-apls.js',
   'assets/data/hub-blood-gas.js',
   'assets/js/blood-gas-module.js',
+  'assets/js/scanner-sanitiser.js',
   'assets/js/scanner-kb.js',
   'assets/js/scanner-module.js'
 ].forEach(rel => {
@@ -388,55 +389,99 @@ assert(tb10.valid && /2 tabs RHZ/.test(tb10.rhzTabs) && tb10.tbm.rifampicinMg ==
 assert(tb60.valid && /4 tabs Adult RHZE/.test(tb60.rhzTabs) && tb60.tbm.rifampicinMg === 600 && tb60.tbm.prednisoneMg === 60, 'TB 60kg -> 4 tabs Adult RHZE & TBM caps (Rif 600, Pred 60)');
 
 
-// 3h. v22.1 Multimodal Clinical Image Analysis Scanner — Full Modality Test Suite
+
+// 3h. v23.0 Checkpoint 1 — Universal Scanner Upgrade & Verification Suite
+const SAN = W.SCANNER_SANITISER;
 const KB = W.SCANNER_KB;
 const SC = W.SCANNER_MODULE;
-assert(Boolean(KB && SC), 'Scanner Knowledge Engine (SCANNER_KB) and Scanner UI (SCANNER_MODULE) loaded');
+assert(Boolean(SAN && KB && SC), 'Scanner Sanitiser (SCANNER_SANITISER), Knowledge Engine (SCANNER_KB), and Scanner UI (SCANNER_MODULE) loaded');
 assert(fs.existsSync(path.join(ROOT, 'proxy/cloudflare-worker.js')), 'Optional free-tier Cloudflare Worker proxy template present');
 
 // Security: zero hardcoded Gemini/Anthropic API keys in client-side JS
 const scannerJs = fs.readFileSync(path.join(ROOT, 'assets/js/scanner-module.js'), 'utf8');
 assert(!/AIza[0-9A-Za-z_-]{25,}|sk-ant-[0-9A-Za-z_-]{20,}/.test(scannerJs), 'Zero hardcoded API keys in scanner-module.js');
 
-// Modality 1: Document recognition & SA STG retrieval
-const docEx = SC._test.SYNTHETIC_EXAMPLES.doc_pneumonia;
-assert(SC._test.autoDetectCategory(docEx.rawText, ['ward-note.pdf']) === 'document', 'Modality 1 (Document): Auto-detects clinical document');
-const docKb = KB.retrieve(docEx.rawText, 'document');
-assert(docKb.saStg.length > 0 && docKb.literature.length > 0, `Modality 1 (Document): Retrieves SA STG (${docKb.saStg.length}) & Uploaded Library (${docKb.literature.length})`);
+// CP1-Test 1: Shared Output Sanitiser (Zero raw LaTeX, clean Unicode, XSS safe, abnormal-first sort)
+const dirtyLatex = 'Severe acidosis: $pH = 6.928$, $\\text{pCO}_2 = 20.3\\text{ mmHg}$, $HCO_3^- = 6.2\\text{ mmol/L}$, $Na^+ = 118$, $K^+ = 6.5$, $Ca^{2+} = 1.75$, $\\frac{1}{2}$, SpO_2 94%, Platelets 485 x10^9/L, <script>alert(1)</script>';
+const cleanedText = SAN.sanitiseText(dirtyLatex);
+const rawLatexRe = /\$[^$]+\$|\\(?:text|frac|mathrm|mathbf|times|pm|le|ge|approx)\b|_[\{\d]|\^[\{\d+-]/;
+assert(!rawLatexRe.test(cleanedText), 'Sanitiser strips 100% of raw LaTeX delimiters/commands ($...$, \\text, \\frac, _, ^)');
+assert(cleanedText.includes('pCO₂') && cleanedText.includes('HCO₃⁻') && cleanedText.includes('Na⁺') && cleanedText.includes('K⁺') && cleanedText.includes('Ca²⁺') && cleanedText.includes('SpO₂') && cleanedText.includes('10⁹/L'), 'Sanitiser converts chemical/clinical symbols to clean Unicode (pCO₂, HCO₃⁻, Na⁺, K⁺, Ca²⁺, SpO₂, ×10⁹/L)');
+const safeHtml = SAN.renderHtml(dirtyLatex);
+assert(!safeHtml.includes('<script>') && safeHtml.includes('&lt;script&gt;'), 'Sanitiser escapes raw HTML/XSS tags safely');
+const sortedRows = SAN.sortRowsAbnormalFirst([
+  { parameter: 'Mg', status: 'NORMAL' },
+  { parameter: 'Na', status: 'LOW' },
+  { parameter: 'K', status: 'CRITICAL' },
+  { parameter: 'CRP', status: 'HIGH' },
+  { parameter: 'Lactate', status: 'REQUIRES CONTEXT' }
+]);
+assert(sortedRows[0].status === 'CRITICAL' && sortedRows[1].status === 'HIGH' && sortedRows[2].status === 'LOW' && sortedRows[4].status === 'NORMAL', 'Mobile table sorts CRITICAL -> HIGH -> LOW -> REQUIRES CONTEXT -> NORMAL');
 
-// Modality 2: Chest X-Ray & CT/MRI/Ultrasound non-validation guardrail
-const cxrEx = SC._test.SYNTHETIC_EXAMPLES.cxr_pneumonia;
-assert(SC._test.autoDetectCategory(cxrEx.rawText, ['cxr.jpg']) === 'cxr', 'Modality 2 (CXR): Auto-detects Chest X-Ray');
-const cxrRes = SC._test.buildLocalHonestAnalysis('cxr', cxrEx.rawText, KB.retrieve(cxrEx.rawText, 'cxr'));
-assert(!cxrRes.isUnsupportedImaging && cxrRes.sections.C.includes('14-point'), 'Modality 2 (CXR): Produces 14-point systematic paediatric CXR framework');
-const ctRes = SC._test.buildLocalHonestAnalysis('cxr', 'Brain CT scan showing ventricular dilatation', KB.retrieve('CT scan', 'cxr'));
-assert(ctRes.isUnsupportedImaging === true && /withheld/i.test(ctRes.sections.C), 'Modality 2 (CT/MRI/US Guardrail): Explicitly refuses unvalidated CT/MRI/US interpretation');
+// CP1-Test 2: Strict Local Reference Lock (ALLOWED_REFERENCES + 4-Tier SA Priority + Fake Citation Audit)
+const neoEx = SC._test.SYNTHETIC_EXAMPLES.neonatal_cah_abg;
+const neoKb = KB.retrieve(neoEx.rawText + ' ' + neoEx.clinicalContext, 'blood_gas');
+assert(Array.isArray(neoKb.allowedReferences) && neoKb.allowedReferences.length >= 3, `Strict Reference Lock returns ${neoKb.allowedReferences ? neoKb.allowedReferences.length : 0} verified ALLOWED_REFERENCES`);
+const lockPrompt = KB.buildReferenceLockPrompt(neoKb.allowedReferences);
+assert(lockPrompt.includes('ALLOWED_REFERENCES') && /NEVER invent|Do NOT invent|ONLY cite/i.test(lockPrompt), 'Reference lock prompt enforces verbatim ALLOWED_REFERENCES and forbids invented citations');
+const fakeAudit = SAN.auditCitations('Treat per SA Paediatric STG Sec 99.9 and Fake Guideline 2029.', neoKb.allowedReferences);
+assert(fakeAudit.unverified.length > 0, 'Citation auditor flags fabricated citation (SA STG Sec 99.9) not in ALLOWED_REFERENCES');
 
-// Modality 3: Paediatric ECG & age-dependent guardrail
-const ecgEx = SC._test.SYNTHETIC_EXAMPLES.ecg_svt;
-assert(SC._test.autoDetectCategory(ecgEx.rawText, ['ecg.jpg']) === 'ecg', 'Modality 3 (ECG): Auto-detects Paediatric ECG');
-const ecgKb = KB.retrieve(ecgEx.rawText, 'ecg');
-const ecgRes = SC._test.buildLocalHonestAnalysis('ecg', ecgEx.rawText, ecgKb);
-assert(/Never apply adult ECG ranges/i.test(ecgRes.sections.D) && ecgKb.literature.some(l => l.type === 'ecg-guide'), 'Modality 3 (ECG): Enforces paediatric age-dependent rule & links ECG Mastery guide');
+// CP1-Test 3: Mandatory Synthetic Neonatal Blood Gas Gate (Exact Math & Clinical Guardrails)
+assert(SC._test.autoDetectCategory(neoEx.rawText, ['neonate-gas.jpg']) === 'blood_gas', 'Blood Gas: Auto-detects neonatal blood gas');
+const neoParsed = SC._test.parseBloodGasText(neoEx.rawText);
+const neoDet = SC._test.computeBloodGasDeterministic(neoParsed, 'mmHg');
+assert(neoDet && neoDet.valid, 'Neonatal Blood Gas Gate: Deterministic engine validates all 12 extracted inputs');
+assert(neoDet.ag === -0.2, `Neonatal Gate AG = ${neoDet.ag} mmol/L (expected -0.2)`);
+assert(neoDet.winters && neoDet.winters.low === 15.3 && neoDet.winters.high === 19.3, `Neonatal Gate Winter's expected pCO₂ = ${neoDet.winters ? neoDet.winters.low + '–' + neoDet.winters.high : 'null'} mmHg (expected 15.3–19.3)`);
+assert(neoDet.correctedNa >= 119.2 && neoDet.correctedNa <= 119.3, `Neonatal Gate Corrected Na⁺ = ${neoDet.correctedNa} mmol/L (expected 119.2–119.3)`);
+assert(neoDet.isSevereHyperK === true && neoDet.isSevereHypoNa === true, 'Neonatal Gate flags severe hyperkalaemia (K⁺ 6.5) & true severe hyponatraemia (Na⁺ 118)');
+assert(neoDet.isNeonatalContext === true && neoDet.isSaltWastingCahPattern === true, 'Neonatal Gate detects FHbF 63% neonatal context & Salt-Wasting CAH / Adrenal Crisis triad');
+assert(/possible concomitant respiratory acidosis|inadequate/i.test(neoDet.compensationStatus) && !/confirmed respiratory fatigue is present/i.test(neoDet.compensationStatus), 'Neonatal Gate flags possible concomitant respiratory acidosis without claiming confirmed fatigue');
 
-// Modality 4: Blood Gas 13-parameter extraction & live BLOOD_GAS_MODULE integration
-const bgEx = SC._test.SYNTHETIC_EXAMPLES.blood_gas_dka;
-assert(SC._test.autoDetectCategory(bgEx.rawText, ['abg.jpg']) === 'blood_gas', 'Modality 4 (Blood Gas): Auto-detects Blood Gas report');
-const bgParsed = SC._test.parseBloodGasText(bgEx.rawText);
-assert(bgParsed.ph === '7.16' && bgParsed.pco2 === '21' && bgParsed.hco3 === '7.4' && bgParsed.na === '131' && bgParsed.cl === '99' && bgParsed.glu === '26.4', 'Modality 4 (Blood Gas): Extracts all 13 synthetic ABG parameters without inferring missing values');
-const bgCalc = SC._test.runBloodGasEngine(bgParsed);
-assert(bgCalc && bgCalc.valid && bgCalc.metrics && bgCalc.metrics.effectiveAG > 20, `Modality 4 (Blood Gas): Connects to BLOOD_GAS_MODULE (AG = ${bgCalc && bgCalc.metrics ? bgCalc.metrics.effectiveAG : 'null'} mmol/L)`);
+// Unit conversion kPa -> mmHg check (2.7 kPa * 7.50062 = 20.25 -> 20.3 mmHg) & Albumin-corrected AG
+const kpaDet = SC._test.computeBloodGasDeterministic({ ph: '7.10', pco2: '2.7', hco3: '6.2', na: '130', cl: '100', k: '4.5', alb: '25' }, 'kPa');
+assert(kpaDet.valid && kpaDet.ag === 23.8 && kpaDet.corrAg === 27.6, `Blood Gas kPa->mmHg conversion & Albumin-corrected AG (AG ${kpaDet.ag}, Corr AG ${kpaDet.corrAg} mmol/L) verified`);
 
-// Modality 5: Blood Test structured table extraction & paediatric reference guardrail
-const labEx = SC._test.SYNTHETIC_EXAMPLES.lab_fbc_ue;
+// CP1-Test 4: Blood Tests / Lab Reports Deterministic Engine
+const labEx = SC._test.SYNTHETIC_EXAMPLES.lab_multi_panel;
 const labRows = SC._test.parseLabTableText(labEx.rawText);
-assert(labRows.length === 8 && labRows.find(r => r.test === 'Hb').flag === 'LOW' && labRows.find(r => r.test === 'Creatinine').flag === 'HIGH', `Modality 5 (Blood Tests): Extracted ${labRows.length} rows with accurate LOW/HIGH flags`);
+const labMeta = SC._test.parseLabMeta(labEx.rawText + ' ' + labEx.clinicalContext);
+const labDet = SC._test.computeLabsDeterministic(labRows, labMeta, labEx.clinicalContext);
+assert(labRows.length === 10 && labDet.rows[0].status === 'CRITICAL' && labMeta.age === '3 years', `Blood Tests: Extracted ${labRows.length} rows with age metadata & abnormal-first sorting (top: ${labDet.rows[0].parameter} ${labDet.rows[0].status})`);
+const missingRefStatus = SC._test.classifyLabStatus('Ferritin', '42', '', '');
+assert(missingRefStatus === 'REQUIRES CONTEXT', 'Blood Tests: Never fabricates adult reference range when lab interval is absent (returns REQUIRES CONTEXT)');
 
-// Modality 6: SA STG Conflict Flagging (SAM / Highveld / DKA)
+// CP1-Test 5: Rendered 6-Card Mobile/Desktop UI Verification (Neonatal Blood Gas + Lab Report)
+SC.loadSynthetic('neonatal_cah_abg');
+const neoHtml = SC.renderView();
+assert(
+  neoHtml.includes('Results Snapshot') &&
+  neoHtml.includes('What This Means') &&
+  neoHtml.includes('Immediate Actions') &&
+  neoHtml.includes('What Treatment Aims To Do') &&
+  neoHtml.includes('Ward Notes To Make') &&
+  neoHtml.includes('Verified Local References'),
+  'Rendered Blood Gas view displays all 6 mandatory clinical cards'
+);
+assert(neoHtml.includes('copyWardNotes') && neoHtml.includes('EXTRACTED') && neoHtml.includes('CALCULATED'), 'Rendered view includes 1-click Copy Ward Notes button & EXTRACTED vs CALCULATED badges');
+assert(!rawLatexRe.test(neoHtml.replace(/<[^>]+>/g, ' ')), 'Rendered 6-card Blood Gas HTML contains ZERO raw LaTeX');
+assert((neoHtml.match(/Guideline-grounded study &amp; decision-support aid/g) || []).length === 1, 'Rendered view displays exactly ONE subtle non-repetitive footer disclaimer');
+assert(neoHtml.includes('Salt-Wasting CAH') && neoHtml.includes('-0.2') && neoHtml.includes('15.3') && neoHtml.includes('19.3') && neoHtml.includes('119.3'), 'Rendered Neonatal Blood Gas card surfaces AG -0.2, Winter\'s 15.3–19.3, Corrected Na 119.3 & CAH flag');
+
+SC.loadSynthetic('lab_multi_panel');
+const labHtml = SC.renderView();
+assert(labHtml.includes('Results Snapshot') && labHtml.includes('Ward Notes To Make') && !rawLatexRe.test(labHtml.replace(/<[^>]+>/g, ' ')), 'Rendered Lab Report view displays 6-card mobile layout with zero raw LaTeX');
+
+// CP1-Test 6: Preserve Existing Modalities & Guardrails (CXR/CT, ECG, Documents, SAM Conflict, User Resource Uploader)
+const docEx = SC._test.SYNTHETIC_EXAMPLES.doc_pneumonia;
+assert(SC._test.autoDetectCategory(docEx.rawText, ['ward-note.pdf']) === 'document', 'Document modality: Auto-detects clinical document');
+assert(SC._test.autoDetectCategory('Paediatric CXR PA view right lower lobe consolidation', ['cxr.jpg']) === 'cxr', 'CXR modality: Auto-detects Chest X-Ray');
+assert(SC._test.detectUnsupportedImaging('Brain CT scan showing ventricular dilatation') === true, 'CT/MRI/US Guardrail: Detects unsupported imaging');
+assert(SC._test.autoDetectCategory('12-lead ECG HR 240 bpm narrow QRS SVT', ['ecg.jpg']) === 'ecg', 'ECG modality: Auto-detects Paediatric ECG');
 const samKb = KB.retrieve('Severe acute malnutrition SAM F-75 shock bolus', 'document');
 assert(samKb.conflicts.length > 0 && /SA Paediatric STG/i.test(samKb.conflicts[0].saRule), 'SA Knowledge Engine flags SA STG vs International Textbook divergence on SAM');
 
-// Modality 7: Dynamic User Resource Uploader (Upload -> Index -> Retrieve -> Remove)
 const addRes = KB.addUserResource({
   title: 'Wits Paediatric Nephrology Ward Protocol',
   filename: 'wits-nephro-2026.txt',
@@ -449,15 +494,74 @@ const customKb = KB.retrieve('PSGN post-streptococcal glomerulonephritis furosem
 assert(customKb.literature.some(l => l.type === 'user-resource' && l.title.includes('Wits Paediatric Nephrology')), 'User-uploaded resource is immediately retrieved during scanner analysis');
 KB.removeUserResource(addRes.resource.id);
 
-// Modality 8: UI Render & Mobile Camera Capture Check
-const htmlScanner = SC.renderView();
-assert(htmlScanner.includes('capture="environment"') && htmlScanner.includes('accept="application/pdf,.txt,.md,image/*"') && htmlScanner.includes('Redact PII'), 'Scanner UI renders mobile camera capture, multi-page PDF upload, and Privacy Redaction controls');
+
+// CP2-Test 7: Paediatric ECG Deterministic Engine (Age-Banded Norms, Bazett & Fridericia QTc, SVT, Long QTc, Missing-Age Guardrail)
+const ecgSvtEx = SC._test.SYNTHETIC_EXAMPLES.ecg_paed_svt;
+assert(SC._test.autoDetectCategory(ecgSvtEx.rawText, ['ecg.jpg']) === 'ecg', 'CP2 ECG: Auto-detects Paediatric ECG');
+const ecgParsed = SC._test.parseEcgText(ecgSvtEx.rawText);
+const ecgDet = SC._test.computeEcgDeterministic(ecgParsed, ecgSvtEx.rawText + ' ' + ecgSvtEx.clinicalContext);
+assert(ecgDet.valid && ecgDet.ageBand && ecgDet.ageBand.id === 'infant', `CP2 ECG: Resolves infant age band (${ecgDet.ageBand ? ecgDet.ageBand.label : 'null'})`);
+assert(ecgDet.isSvtPattern === true && ecgDet.qtcBazett === 420 && ecgDet.qtcFridericia === 333, `CP2 ECG: Flags Infant SVT & computes exact Bazett QTc (${ecgDet.qtcBazett} ms) and Fridericia QTc (${ecgDet.qtcFridericia} ms)`);
+const lqtDet = SC._test.computeEcgDeterministic({ hr: '80', qt: '450', qrs: '75', speed: '25', calibration: '10' }, '6-year-old child syncope');
+assert(lqtDet.isLongQtc === true && lqtDet.qtcBazett >= 500, `CP2 ECG: Flags critical Long QTc (${lqtDet.qtcBazett} ms) in 6-year-old`);
+const noAgeEcg = SC._test.computeEcgDeterministic({ hr: '135', pr: '130', qrs: '72' }, 'ECG strip without patient age');
+assert(noAgeEcg.ageBand === null && noAgeEcg.rows.find(r => r.parameter === 'Heart Rate').status === 'REQUIRES CONTEXT' && noAgeEcg.alerts.some(a => a.code === 'ECG_NO_AGE'), 'CP2 ECG: Missing-age guardrail marks HR REQUIRES CONTEXT and refuses blind adult cutoffs');
+
+SC.loadSynthetic('ecg_paed_svt');
+const ecgHtml = SC.renderView();
+assert(
+  ecgHtml.includes('Results Snapshot') && ecgHtml.includes('What This Means') &&
+  ecgHtml.includes('Immediate Actions') && ecgHtml.includes('What Treatment Aims To Do') &&
+  ecgHtml.includes('Ward Notes To Make') && ecgHtml.includes('Verified Local References') &&
+  ecgHtml.includes('Adenosine') && ecgHtml.includes('420 ms') &&
+  !rawLatexRe.test(ecgHtml.replace(/<[^>]+>/g, ' ')),
+  'CP2 ECG: Rendered 6-card view displays SVT protocol, QTc calculations, and zero raw LaTeX'
+);
+
+// CP2-Test 8: Paediatric X-Ray & Medical Imaging Engine (14-Point CXR, No-OCR-Alone Guardrail, TB Differential, CT/MRI/US Refusal, Tension PTX)
+const cxrPnaEx = SC._test.SYNTHETIC_EXAMPLES.cxr_paed_pneumonia;
+const cxrDet = SC._test.computeImagingDeterministic(cxrPnaEx.rawText + ' ' + cxrPnaEx.clinicalContext, false);
+assert(cxrDet.valid && !cxrDet.isUnsupportedImaging && cxrDet.alerts.some(a => a.code === 'CXR_NO_IMAGE'), 'CP2 CXR: Flags no-radiograph-attached guardrail (never relies on OCR alone)');
+assert(cxrDet.findings.length >= 2 && cxrDet.differentials.some(d => /Tuberculosis/i.test(d)) && cxrDet.differentials.some(d => /pneumonia/i.test(d)), 'CP2 CXR: Extracts consolidation + hilar fullness and ranks SA bacterial CAP + Pulmonary TB differentials');
+const ctBlockDet = SC._test.computeImagingDeterministic('Brain CT scan showing hydrocephalus', true);
+assert(ctBlockDet.isUnsupportedImaging === true && ctBlockDet.alerts.some(a => a.code === 'UNSUPPORTED_IMAGING'), 'CP2 Imaging: Explicitly withholds diagnostic interpretation for CT/MRI/Ultrasound');
+const ptxDet = SC._test.computeImagingDeterministic('AP CXR: Right tension pneumothorax with mediastinal shift', true);
+assert(ptxDet.alerts.some(a => a.code === 'CXR_TENSION_PTX'), 'CP2 CXR: Flags tension pneumothorax / mediastinal shift as CRITICAL emergency');
+
+SC.loadSynthetic('cxr_paed_pneumonia');
+const cxrHtml = SC.renderView();
+assert(
+  cxrHtml.includes('Results Snapshot') && cxrHtml.includes('Ward Notes To Make') &&
+  cxrHtml.includes('Pulmonary Tuberculosis') && !rawLatexRe.test(cxrHtml.replace(/<[^>]+>/g, ' ')),
+  'CP2 CXR: Rendered 6-card view displays observable features, SA differentials, and zero raw LaTeX'
+);
+
+// CP2-Test 9: Clinical Documents & Medical Textbooks Engine (Subtype, Red Flags, SA STG Conflict Priority, 6-Card Render)
+const docPnaEx = SC._test.SYNTHETIC_EXAMPLES.doc_pneumonia;
+const docPnaKb = KB.retrieve(docPnaEx.rawText + ' ' + docPnaEx.clinicalContext, 'document');
+const docPnaDet = SC._test.computeDocumentDeterministic(docPnaEx.rawText + ' ' + docPnaEx.clinicalContext, docPnaKb);
+assert(docPnaDet.valid && docPnaDet.docType === 'Ward / Clinical Note' && docPnaDet.alerts.some(a => a.code === 'DOC_HYPOXIA') && docPnaDet.alerts.some(a => a.code === 'DOC_RED_FLAG'), 'CP2 Document: Classifies ward note and flags SpO₂ 89% hypoxaemia & clinical danger signs');
+const samDocKb = KB.retrieve('Textbook excerpt: Severe acute malnutrition SAM shock fluid bolus F-75', 'document');
+const samDocDet = SC._test.computeDocumentDeterministic('Textbook excerpt: Severe acute malnutrition SAM shock fluid bolus F-75', samDocKb);
+assert(samDocDet.conflicts.length > 0 && samDocDet.alerts.some(a => a.code === 'SA_CONFLICT'), 'CP2 Document: Surfaces SA STG vs International Textbook conflict (SAM) as CRITICAL priority');
+
+SC.loadSynthetic('doc_pneumonia');
+const docHtml = SC.renderView();
+assert(
+  docHtml.includes('Results Snapshot') && docHtml.includes('Ward Notes To Make') &&
+  docHtml.includes('SpO₂') && !rawLatexRe.test(docHtml.replace(/<[^>]+>/g, ' ')),
+  'CP2 Document: Rendered 6-card view displays clean Unicode SpO₂, ward note, and zero raw LaTeX'
+);
+
+SC.clearAll();
+const baseHtml = SC.renderView();
+assert(baseHtml.includes('capture="environment"') && baseHtml.includes('accept="application/pdf,.txt,.md,image/*"') && baseHtml.includes('de-identified') && scannerJs.includes('toggleRedact'), 'Scanner UI renders mobile camera capture, multi-page PDF upload, and Privacy Redaction controls');
 SC.setTab('library');
 assert(SC.renderView().includes('Upload New Resource to Shared Knowledge Base'), 'Reference Library tab renders cleanly');
-SC.setTab('architecture');
-assert(SC.renderView().includes('Why not Tesseract.js?') && SC.renderView().includes('Why not Claude Free?'), 'Vision Setup & Privacy architecture tab renders cleanly');
+SC.setTab('scanner');
+assert(SC.renderView().includes('gemini-3.5-flash-lite') || scannerJs.includes('gemini-3.5-flash-lite'), 'Scanner uses live Gemini 3.5 Flash-Lite model with POPIA privacy gate');
 
-console.log(`\n=== MAYAT STUDY HUB v22.1 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v23.0 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

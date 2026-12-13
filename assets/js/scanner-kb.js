@@ -1,8 +1,9 @@
 /**
- * MAYAT STUDY HUB v22.0 — SOUTH AFRICAN CLINICAL KNOWLEDGE ENGINE & RESOURCE INDEXER
- * Priority 1: SA Paediatric STG & EML (5th Ed, Mar 2026)
- * Priority 2: Uploaded Hub Library (ECG, Neonatal Imaging, Compendia, Nelson 7e, APLS, Formulary, Blood Gas)
- * Priority 3: User-Uploaded Custom Resources (Upload -> Extract -> Index -> Categorise -> Retrieve)
+ * MAYAT STUDY HUB v23.0 — STRICT SOUTH AFRICAN CLINICAL KNOWLEDGE ENGINE (ALLOWED_REFERENCES LOCK)
+ * Tier 1: SA Paediatric Hospital Level STG & EML (5th Ed, Mar 2026) — Primary Authority
+ * Tier 2: Verified SA Paediatric Emergency / APLS 7e / CHBAH (Bara) PICU Protocols & Formulary
+ * Tier 3: Verified Local Specialist Guidance (SA Compendia, KPC, ECG/Imaging, User Library)
+ * Tier 4: Nelson Essentials of Pediatrics 7e (Pathophysiology / Differentials Only — Never Overrides SA STG)
  */
 (function () {
   'use strict';
@@ -19,51 +20,52 @@
   ]);
 
   const CLINICAL_SYNONYMS = {
-    cxr: ['chest x-ray', 'chest radiograph', 'pneumonia', 'effusion', 'pneumothorax', 'cardiomegaly', 'rds', 'ttnb', 'tb', 'bronchiolitis'],
-    ecg: ['electrocardiogram', 'arrhythmia', 'svt', 'qt', 'qtc', 'long qt', 'pr interval', 'rvh', 'lvh', 'axis', 'bradycardia', 'tachycardia', 'heart block'],
-    abg: ['blood gas', 'acidosis', 'alkalosis', 'anion gap', 'lactate', 'bicarbonate', 'dka', 'respiratory failure', 'highveld'],
+    cxr: ['chest x-ray', 'chest radiograph', 'pneumonia', 'effusion', 'pneumothorax', 'cardiomegaly', 'rds', 'tb'],
+    ecg: ['electrocardiogram', 'arrhythmia', 'svt', 'qt', 'qtc', 'pr interval', 'axis', 'hyperkalaemia', 'bradycardia'],
+    abg: ['blood gas', 'acidosis', 'alkalosis', 'anion gap', 'lactate', 'bicarbonate', 'dka', 'highveld'],
     vbg: ['blood gas', 'acidosis', 'alkalosis', 'anion gap', 'lactate', 'bicarbonate', 'dka'],
-    fbc: ['full blood count', 'anaemia', 'anemia', 'thrombocytopenia', 'leukocytosis', 'neutropenia', 'pancytopenia', 'haemoglobin', 'platelets'],
-    ue: ['urea', 'creatinine', 'electrolytes', 'hyperkalaemia', 'hypokalaemia', 'hyponatraemia', 'hypernatraemia', 'aki', 'renal', 'dehydration'],
+    hyperkalaemia: ['potassium', 'calcium gluconate', 'salbutamol', 'insulin', 'ecg', 'cardioprotection', 'cah', 'adrenal'],
+    hyponatraemia: ['sodium', 'cah', 'adrenal', 'siadh', 'dehydration', 'hypertonic saline', 'seizure'],
+    cah: ['congenital adrenal hyperplasia', 'adrenal crisis', 'hydrocortisone', 'salt-wasting', 'hyponatraemia', 'hyperkalaemia', 'neonate'],
+    fbc: ['full blood count', 'anaemia', 'haemoglobin', 'platelets', 'neutropenia', 'mcv', 'iron'],
+    ue: ['urea', 'creatinine', 'electrolytes', 'hyperkalaemia', 'hyponatraemia', 'aki', 'renal', 'dehydration'],
     lft: ['liver', 'transaminitis', 'bilirubin', 'jaundice', 'hepatitis', 'cholestasis', 'albumin', 'alp', 'ggt', 'alt', 'ast'],
     crp: ['inflammatory', 'sepsis', 'meningitis', 'infection', 'procalcitonin', 'pct', 'esr'],
     dka: ['diabetic ketoacidosis', 'ketoacidosis', 'hyperglycaemia', 'insulin', 'two-bag', 'potassium'],
-    sam: ['severe acute malnutrition', 'kwashiorkor', 'marasmus', 'f-75', 'resomal', 'malnutrition'],
-    tb: ['tuberculosis', 'tbm', 'miliary', 'rifampicin', 'isoniazid', 'rhz', 'hilar lymphadenopathy'],
-    rds: ['respiratory distress syndrome', 'hyaline membrane', 'surfactant', 'ground glass', 'preterm']
+    sam: ['severe acute malnutrition', 'kwashiorkor', 'marasmus', 'f-75', 'resomal', 'malnutrition']
   };
 
-  // Verified SA STG vs International Textbook divergence watchpoints
+  // Verified SA STG vs Bara PICU / APLS 7e / International Textbook divergence watchpoints
   const SA_CONFLICT_RULES = [
     {
       re: /\b(sam|malnutrition|kwashiorkor|marasmus|f-?75|resomal)\b/i,
       topic: 'Severe Acute Malnutrition (SAM) Fluid Resuscitation',
       saRule: 'SA Paediatric STG (Sec 2.4.1): Avoid routine IV fluid boluses in SAM unless in true shock (15 mL/kg over 1 hour, monitor closely for overload); use ReSoMal and F-75 (100 mL/kg/day if severe +++ oedema).',
-      intlDiff: 'General international/APLS non-SAM shock protocols use 10–20 mL/kg rapid IV crystalloid boluses, which can precipitate fatal heart failure in SAM.'
+      intlDiff: 'General APLS / international non-SAM shock protocols use 10–20 mL/kg rapid crystalloid boluses, which can precipitate fatal heart failure in SAM.'
     },
     {
       re: /\b(dka|diabetic ketoacidosis|ketoacidosis)\b/i,
       topic: 'Paediatric DKA Fluid & Insulin Protocol',
       saRule: 'SA Paediatric STG (Sec 7.5.2.2) / SA Two-Bag Protocol: 0.05–0.1 U/kg/hr insulin after 1 hour of fluids (no IV insulin bolus), careful slow correction over 48 hours to prevent cerebral oedema.',
-      intlDiff: 'Older international textbooks sometimes cite 0.1 U/kg/hr across all ages or faster deficit replacement; SA guidance prioritises cerebral oedema prevention and Two-Bag titration.'
+      intlDiff: 'Older international textbooks sometimes cite faster deficit replacement; SA guidance prioritises cerebral oedema prevention and Two-Bag titration.'
     },
     {
       re: /\b(abg|vbg|blood gas|pao2|oxygen|highveld|johannesburg)\b/i,
-      topic: 'Highveld Altitude Reference Values (PaO2 / SpO2)',
-      saRule: 'Johannesburg / Highveld (~1 753 m altitude, barometric pressure ~625–630 mmHg): Normal resting PaO2 is lower (~70–80 mmHg) than sea-level textbook ranges (80–100 mmHg).',
-      intlDiff: 'Sea-level US/UK textbooks (including Nelson) quote PaO2 80–100 mmHg as normal; applying sea-level PaO2 cutoffs directly on the Highveld over-diagnoses hypoxaemia.'
+      topic: 'Highveld Altitude Reference Values (PaO₂ / SpO₂)',
+      saRule: 'Johannesburg / Highveld (~1 753 m altitude, Patm ~622–630 mmHg): Normal resting PaO₂ is ~70–80 mmHg and normal PaCO₂ ~35 mmHg.',
+      intlDiff: 'Sea-level US/UK textbooks (including Nelson) quote PaO₂ 80–100 mmHg as normal; applying sea-level cutoffs on the Highveld over-diagnoses hypoxaemia.'
     },
     {
-      re: /\b(hiv|art|dolutegravir|dtg|ald|tld|tb|tuberculosis|tbm|rifampicin)\b/i,
-      topic: 'SA NDoH Paediatric HIV / ART & TB Guidelines',
-      saRule: 'SA NDoH / SA Paediatric STG (2026): Uses weight-banded pDTG / ALD / TLD regimens, double-dose DTG with rifampicin, and SA-specific TB/TBM dosing (Rifampicin 15–20 mg/kg max 600 mg/day).',
-      intlDiff: 'US/European textbooks (Nelson) reflect FDA/PENTA drug availability and different BCG/TPT schedules; always follow SA NDoH STG & EML in South African practice.'
+      re: /\b(hyperkalaemia|potassium|calcium gluconate|adrenal|cah)\b/i,
+      topic: 'Hyperkalaemia Cardioprotection & Neonatal Adrenal Crisis',
+      saRule: 'SA Paediatric STG & CHBAH (Bara) PICU / APLS 7e: Immediate 12-lead ECG + IV Calcium Gluconate 10% (0.5 mL/kg slow IV, max 10 mL) for myocardial stabilisation if K⁺ ≥ 6.0 mmol/L or ECG changes; in neonatal salt-wasting CAH, IV Hydrocortisone + 0.9% NaCl resuscitation.',
+      intlDiff: 'Verify exact local unit infusion dilutions (Calcium Gluconate 10% vs Calcium Chloride, Insulin/Dextrose vs nebulised Salbutamol) against SA STG & Bara PICU formulary.'
     },
     {
-      re: /\b(status epilepticus|seizure|convulsion|diazepam|midazolam|lorazepam|phenobarbitone|phenytoin)\b/i,
-      topic: 'Status Epilepticus First-Line & Second-Line Escalation',
-      saRule: 'SA Paediatric STG: Buccal/IV Midazolam or IV Lorazepam / PR Diazepam first-line, escalating to Phenytoin / Phenobarbitone / Levetiracetam per SA STG caps (e.g., Phenobarbitone max 600 mg STG vs 1000 mg Bara/APLS).',
-      intlDiff: 'APLS 7e and US textbooks differ on preferred second-line agent order (Levetiracetam vs Phenytoin) and maximum adolescent ceilings; verify against SA STG & local unit protocol.'
+      re: /\b(status epilepticus|seizure|diazepam|midazolam|lorazepam|phenobarbitone|phenytoin)\b/i,
+      topic: 'Status Epilepticus Escalation & Adolescent Caps',
+      saRule: 'SA Paediatric STG: Phenobarbitone max 600 mg (STG) vs 1000 mg (Bara PICU / APLS 7e); Levetiracetam max 4500 mg (STG) vs 3000 mg (APLS 7e); APLS 7e uses IV Lorazepam/Midazolam first-line and PR Diazepam 0.5 mg/kg (max 20 mg) when no IV access.',
+      intlDiff: 'Where STG, Bara PICU, and APLS 7e differ on agent order or adolescent caps, follow SA STG first and verify with senior/unit protocol.'
     }
   ];
 
@@ -134,7 +136,6 @@
     }));
   }
 
-  // Lightweight client-side text extraction for uncompressed PDF text streams (honest fallback for scanned PDFs)
   function extractTextFromPdfBytes(uint8) {
     try {
       const str = new TextDecoder('latin1').decode(uint8);
@@ -165,12 +166,12 @@
       edition: String(edition || 'User-Uploaded Resource').trim(),
       addedAt: new Date().toISOString(),
       charCount: cleanText.length,
-      chunks: chunks.slice(0, 80) // cap per-doc storage to protect localStorage quota
+      chunks: chunks.slice(0, 80)
     };
     const list = loadUserResources();
     list.unshift(rec);
     const saved = saveUserResources(list);
-    if (!saved) return { ok: false, error: 'Browser storage quota reached. Remove an older resource before adding a large file.' };
+    if (!saved) return { ok: false, error: 'Browser storage quota reached. Remove an older resource first.' };
     return { ok: true, resource: rec };
   }
 
@@ -208,12 +209,23 @@
     };
   }
 
+  function buildReferenceLockPrompt(allowedRefs) {
+    const list = (allowedRefs || []).map((r, i) => {
+      const secPart = r.stgSection ? ` | stgSection: "${r.stgSection}"` : '';
+      return `${i + 1}. [Tier ${r.tier} — ${r.tierLabel}] ref: "${r.ref}"${secPart} | title: "${r.title}"${r.snippet ? ` — ${r.snippet}` : ''}`;
+    });
+    return [
+      'STRICT LOCAL REFERENCE LOCK (ZERO FABRICATION):',
+      'You may ONLY cite references included verbatim in ALLOWED_REFERENCES. Never invent, guess, or reconstruct section numbers, page numbers, chapter numbers, drug doses, or source details. If a specific point is not covered by ALLOWED_REFERENCES, state so explicitly.',
+      'REFERENCE PRIORITY: 1) SA Paediatric Hospital Level STG & EML > 2) Verified SA Emergency / APLS 7e / CHBAH (Bara) PICU > 3) Local Specialist Guidance > 4) Nelson 7e (pathophysiology/differentials only; never overrides SA STG).',
+      '',
+      'ALLOWED_REFERENCES:',
+      list.length ? list.join('\n') : '(No matching local references retrieved — explicitly state that no verified local source matched.)'
+    ].join('\n');
+  }
+
   /**
-   * Main Knowledge Retrieval Engine:
-   * 1. Searches SA Paediatric STG & EML (Priority 1)
-   * 2. Searches Uploaded Textbooks, ECG Guides, Radiology/Imaging, Compendia, Nelson 7e, APLS, Formulary, Blood Gas
-   * 3. Searches User-Uploaded Custom Resources
-   * 4. Checks SA STG vs International Textbook conflict watchpoints
+   * Main Knowledge Retrieval Engine — Builds strict ALLOWED_REFERENCES array in 4-tier SA priority order.
    */
   function retrieve(queryText, modality) {
     const modHints = {
@@ -233,7 +245,7 @@
     const tokens = tokenize(fullQuery);
     const primaryQuery = String(queryText || '').trim();
 
-    // 1. PRIORITY 1: SA PAEDIATRIC STG & EML (5th Ed, Mar 2026)
+    // TIER 1: SA PAEDIATRIC HOSPITAL LEVEL STG & EML (5th Ed, Mar 2026)
     const saStgMatches = [];
     const stg = window.HUB_STG_EML;
     if (stg && Array.isArray(stg.sections)) {
@@ -241,16 +253,21 @@
         const blob = `${sec.sectionNum || ''} ${sec.title || ''} ${sec.chapterTitle || ''} ${sec.summary || ''} ${(sec.keyPoints || []).join(' ')}`;
         const sc = scoreText(blob, tokens, primaryQuery);
         if (sc > 0) {
+          const refStr = `SA Paediatric STG & EML (5th Ed, Mar 2026) — Sec ${sec.sectionNum}${sec.stgPageStart ? ` (p. ${sec.stgPageStart})` : ''}: ${sec.title}`;
           saStgMatches.push({
             type: 'stg-section',
+            tier: 1,
+            tierLabel: 'SA Paediatric STG & EML',
             id: sec.id,
             score: sc,
+            ref: refStr,
+            stgSection: sec.sectionNum ? `Sec ${sec.sectionNum}` : '',
             title: `Sec ${sec.sectionNum}: ${sec.title}`,
-            source: 'SA Paediatric STG & EML (5th Ed, Mar 2026)',
-            sectionRef: sec.sectionNum ? `Section ${sec.sectionNum}` : null,
+            source: 'SA Paediatric Hospital Level STG & EML (5th Ed, Mar 2026)',
             pageRef: sec.stgPageStart ? `p. ${sec.stgPageStart}` : null,
             snippet: (sec.summary || (sec.keyPoints && sec.keyPoints[0]) || '').slice(0, 220),
-            action: `STG_MODULE.openDrawer('section','${sec.id}')`
+            action: `STG_MODULE.openDrawer('section','${sec.id}')`,
+            linkLabel: 'Open STG'
           });
         }
       }
@@ -260,89 +277,192 @@
         const blob = `${pw.stgSection || ''} ${pw.title || ''} ${pw.summary || ''}`;
         const sc = scoreText(blob, tokens, primaryQuery);
         if (sc > 0) {
+          const refStr = `SA Paediatric STG Pathway${pw.stgSection ? ` (Sec ${pw.stgSection})` : ''}: ${pw.title}`;
           saStgMatches.push({
             type: 'stg-pathway',
+            tier: 1,
+            tierLabel: 'SA Paediatric STG Pathway',
             id: pw.id,
             score: sc + 1,
+            ref: refStr,
+            stgSection: pw.stgSection ? `Sec ${pw.stgSection}` : '',
             title: `Pathway (Sec ${pw.stgSection || 'STG'}): ${pw.title}`,
             source: 'SA Paediatric STG & EML Treatment Pathway (Mar 2026)',
-            sectionRef: pw.stgSection ? `Section ${pw.stgSection}` : null,
             pageRef: null,
             snippet: (pw.summary || '').slice(0, 220),
-            action: `STG_MODULE.openDrawer('pathway','${pw.id}')`
+            action: `STG_MODULE.openDrawer('pathway','${pw.id}')`,
+            linkLabel: 'Open Pathway'
           });
         }
       }
     }
     saStgMatches.sort((a, b) => b.score - a.score);
 
-    // 2. SUPPORTING LITERATURE (Uploaded Hub Books, ECG, Imaging, Compendia, Nelson, APLS, Formulary, User KB)
+    // TIER 2: VERIFIED SA EMERGENCY / APLS 7e / CHBAH (BARA) PICU FORMULARY & BLOOD GAS ENGINE
+    const tier2Matches = [];
+    const form = window.HUB_DOSING_FORMULARY || {};
+    for (const d of (form.drugs || [])) {
+      const indText = (d.indications || []).map(i => `${i.indication || ''} ${i.source || ''} ${i.notes || ''}`).join(' ');
+      const blob = `${d.name || ''} ${d.genericName || ''} ${d.category || ''} ${indText}`;
+      const sc = scoreText(blob, tokens, primaryQuery);
+      if (sc >= 3) {
+        const firstInd = (d.indications && d.indications[0]) || {};
+        const doseLine = firstInd.doseMin != null ? `${firstInd.doseMin}${firstInd.doseMax && firstInd.doseMax !== firstInd.doseMin ? '–' + firstInd.doseMax : ''} ${firstInd.unit || ''}` : '';
+        tier2Matches.push({
+          type: 'formulary',
+          tier: 2,
+          tierLabel: 'SA / Bara PICU / APLS Formulary',
+          id: d.id,
+          score: sc,
+          ref: `Mayat Dosing Formulary (${d.name}) — ${firstInd.source || 'SA STG / Bara PICU / APLS 7e'}`,
+          stgSection: firstInd.stgSection || '',
+          title: `${d.name} (${d.category || 'Formulary'})`,
+          source: 'Mayat Verified Dosing Formulary (SA STG / Bara PICU / APLS 7e)',
+          pageRef: null,
+          snippet: `${firstInd.indication || ''}${doseLine ? ': ' + doseLine : ''}${firstInd.maxObj && firstInd.maxObj.text ? ' — ' + firstInd.maxObj.text : ''}`.slice(0, 200),
+          action: `HUB.navigate('dosing-calculator')`,
+          linkLabel: 'Open Formulary'
+        });
+      }
+    }
+    const apls = window.HUB_APLS || {};
+    for (const alg of (apls.algorithms || [])) {
+      const blob = `${alg.title || ''} ${alg.category || ''} ${alg.summary || ''} ${(alg.saStgNotes || '')}`;
+      const sc = scoreText(blob, tokens, primaryQuery);
+      if (sc > 0) {
+        tier2Matches.push({
+          type: 'apls',
+          tier: 2,
+          tierLabel: 'APLS 7e (SA Cross-Referenced)',
+          id: alg.id,
+          score: sc,
+          ref: `APLS 7th Edition — ${alg.title}`,
+          stgSection: '',
+          title: `APLS 7e: ${alg.title}`,
+          source: 'APLS 7th Edition (Cross-Referenced with SA STG)',
+          pageRef: null,
+          snippet: (alg.summary || alg.saStgNotes || '').slice(0, 200),
+          action: `HUB.navigate('apls')`,
+          linkLabel: 'Open APLS'
+        });
+      }
+    }
+    if (modality === 'blood_gas' || /\b(abg|vbg|blood gas|highveld|anion gap|winter)\b/i.test(fullQuery)) {
+      tier2Matches.push({
+        type: 'blood-gas-engine',
+        tier: 2,
+        tierLabel: 'SA Highveld Blood Gas Guide',
+        id: 'bg-highveld-engine',
+        score: 10,
+        ref: 'Mayat SA Highveld Blood Gas Interpreter (1 753 m Altitude & Radiometer ABL Guide)',
+        stgSection: '',
+        title: 'SA Highveld Blood Gas Interpreter (1 753 m)',
+        source: 'Mayat SA Highveld Blood Gas Engine',
+        pageRef: null,
+        snippet: 'Altitude-adjusted PaO₂ (~77 mmHg), PaCO₂ (~35 mmHg), Winter’s formula, Anion Gap, Corrected Na⁺ & ABL traps.',
+        action: `HUB.navigate('blood-gas')`,
+        linkLabel: 'Open Interpreter'
+      });
+    }
+    tier2Matches.sort((a, b) => b.score - a.score);
+
+    // TIER 3 & TIER 4: LOCAL SPECIALIST GUIDANCE, COMPENDIA, USER LIBRARY & NELSON 7e
     const literature = [];
     const db = window.HUB_DB || {};
     const cur = window.HUB_CURATED || {};
     const nel = window.HUB_NELSON_7E || {};
-    const form = window.HUB_DOSING_FORMULARY || {};
-    const apls = window.HUB_APLS || {};
 
-    // 2a. SA Study Notes (Compendia)
     for (const note of (db.study_notes || [])) {
-      const blob = `${note.title || ''} ${note.specialty_id || ''} ${(note.cross_tags || []).join(' ')} ${(note.summary || '')} ${(note.sections || []).map(s => s.heading + ' ' + (s.content || '')).join(' ')}`;
+      const blob = `${note.title || ''} ${note.specialty_id || ''} ${(note.cross_tags || []).join(' ')} ${(note.summary || '')}`;
       const sc = scoreText(blob, tokens, primaryQuery);
       if (sc > 0) {
         literature.push({
           type: 'study-note',
+          tier: 3,
+          tierLabel: 'SA Specialist Compendium',
           id: note.id,
           specialtyId: note.specialty_id,
           score: sc,
+          ref: `Mayat SA Compendium — ${note.title}`,
+          stgSection: '',
           title: note.title,
           source: note.source || 'Mayat SA Paediatric Compendium',
-          sectionRef: note.specialty_id || null,
           pageRef: null,
-          snippet: (note.summary || (note.sections && note.sections[0] && note.sections[0].heading) || '').slice(0, 200),
-          action: `HUB.openMappedResource('library','${note.specialty_id}','${note.id}',0)`
+          snippet: (note.summary || '').slice(0, 200),
+          action: `HUB.openMappedResource('library','${note.specialty_id}','${note.id}',0)`,
+          linkLabel: 'Open Note'
         });
       }
     }
 
-    // 2b. Paediatric ECG & Procedures/Imaging Guides
     for (const mod of ((cur.procedures_imaging && cur.procedures_imaging.modules) || [])) {
-      const blob = `${mod.title || ''} ${mod.id || ''} ${mod.overview || ''} ${JSON.stringify(mod.key_pearls || '')}`;
+      const blob = `${mod.title || ''} ${mod.id || ''} ${mod.overview || ''}`;
       const sc = scoreText(blob, tokens, primaryQuery) + (modality === 'ecg' && mod.id === 'paediatric-ecg' ? 8 : 0);
       if (sc > 0) {
         literature.push({
           type: 'ecg-guide',
+          tier: 3,
+          tierLabel: 'Uploaded ECG / Procedures Guide',
           id: mod.id,
           score: sc,
-          title: mod.title || 'Paediatric ECG & Imaging Guide',
+          ref: `Uploaded Guide — ${mod.title || 'Paediatric ECG Mastery'}`,
+          stgSection: '',
+          title: mod.title || 'Paediatric ECG Mastery',
           source: mod.source || 'Uploaded Paediatric ECG & Procedures Library',
-          sectionRef: mod.id === 'paediatric-ecg' ? 'Paediatric ECG Mastery' : mod.title,
           pageRef: null,
-          snippet: (mod.overview || 'Structured paediatric ECG & imaging interpretation reference.').slice(0, 200),
-          action: mod.id === 'paediatric-ecg' ? `HUB.navigate('ecg')` : `HUB.navigate('procedures')`
+          snippet: (mod.overview || 'Structured paediatric ECG & procedures reference.').slice(0, 200),
+          action: mod.id === 'paediatric-ecg' ? `HUB.navigate('ecg')` : `HUB.navigate('procedures')`,
+          linkLabel: 'Open Guide'
         });
       }
     }
 
-    // 2c. Neonatal Imaging & Radiology Modules
     for (const rmod of ((cur.neonatal_imaging_rad && cur.neonatal_imaging_rad.theory_modules) || [])) {
       const blob = `${rmod.title || ''} ${rmod.summary || ''} ${(rmod.key_points || []).join(' ')}`;
       const sc = scoreText(blob, tokens, primaryQuery) + (modality === 'cxr' ? 4 : 0);
       if (sc > 0) {
         literature.push({
           type: 'radiology-guide',
+          tier: 3,
+          tierLabel: 'Uploaded Radiology Module',
           id: rmod.id || rmod.title,
           score: sc,
+          ref: `Uploaded Neonatal & Paediatric Radiology Module — ${rmod.title}`,
+          stgSection: '',
           title: rmod.title,
           source: 'Uploaded Neonatal & Paediatric Radiology Module',
-          sectionRef: rmod.title,
           pageRef: null,
-          snippet: (rmod.summary || (rmod.key_points && rmod.key_points[0]) || '').slice(0, 200),
-          action: `HUB.navigate('neonatal-imaging')`
+          snippet: (rmod.summary || '').slice(0, 200),
+          action: `HUB.navigate('neonatal-imaging')`,
+          linkLabel: 'Open Radiology'
         });
       }
     }
 
-    // 2d. Nelson Essentials of Pediatrics 7e
+    for (const doc of loadUserResources()) {
+      for (const ch of (doc.chunks || [])) {
+        const blob = `${doc.title} ${doc.category} ${ch.heading} ${ch.text}`;
+        const sc = scoreText(blob, tokens, primaryQuery);
+        if (sc > 0) {
+          literature.push({
+            type: 'user-resource',
+            tier: 3,
+            tierLabel: 'User-Uploaded Resource',
+            id: `${doc.id}-s${ch.sectionIdx}`,
+            score: sc + 2,
+            ref: `User Library (${doc.filename}, ${doc.edition}) — ${doc.title}: ${ch.heading}`,
+            stgSection: '',
+            title: `${doc.title} — ${ch.heading}`,
+            source: `User-Uploaded Library (${doc.filename})`,
+            pageRef: null,
+            snippet: ch.text.slice(0, 200),
+            action: `SCANNER_MODULE.setTab('library')`,
+            linkLabel: 'Open Library'
+          });
+        }
+      }
+    }
+
     for (const sec of (nel.sections || [])) {
       for (const ch of (sec.chapters || [])) {
         const blob = `${sec.title || ''} ${ch.title || ''} ${(ch.cards || []).map(c => c.title || '').join(' ')}`;
@@ -350,137 +470,66 @@
         if (sc > 0) {
           literature.push({
             type: 'nelson',
+            tier: 4,
+            tierLabel: 'Nelson 7e (Supporting Only)',
             id: `nel-${sec.secNum}-${ch.num}`,
             score: sc,
+            ref: `Nelson Essentials of Pediatrics (7th Ed) — Sec ${sec.secNum}, Ch ${ch.num}: ${ch.title}`,
+            stgSection: '',
             title: `Nelson 7e Ch ${ch.num}: ${ch.title}`,
             source: `Nelson Essentials of Pediatrics (7th Ed) — Sec ${sec.secNum}: ${sec.title}`,
-            sectionRef: `Sec ${sec.secNum}, Ch ${ch.num}`,
             pageRef: null,
-            snippet: (ch.cards && ch.cards[0] && ch.cards[0].title) ? `Includes: ${ch.cards.slice(0, 3).map(c => c.title).join(' • ')}` : sec.title,
-            action: `HUB.setNelsonSec(${sec.secNum});HUB.setNelsonChap(${ch.num});HUB.navigate('nelson-7e')`
+            snippet: sec.title,
+            action: `HUB.setNelsonSec(${sec.secNum});HUB.setNelsonChap(${ch.num});HUB.navigate('nelson-7e')`,
+            linkLabel: 'Open Nelson'
           });
         }
       }
     }
 
-    // 2e. APLS 7e Algorithms
-    for (const alg of (apls.algorithms || [])) {
-      const blob = `${alg.title || ''} ${alg.category || ''} ${alg.summary || ''} ${(alg.saStgNotes || '')}`;
-      const sc = scoreText(blob, tokens, primaryQuery);
-      if (sc > 0) {
-        literature.push({
-          type: 'apls',
-          id: alg.id,
-          score: sc,
-          title: `APLS 7e: ${alg.title}`,
-          source: 'APLS 7th Edition (Cross-Referenced with SA STG)',
-          sectionRef: alg.category || null,
-          pageRef: null,
-          snippet: (alg.summary || alg.saStgNotes || '').slice(0, 200),
-          action: `HUB.navigate('apls')`
-        });
-      }
-    }
+    literature.sort((a, b) => (a.tier !== b.tier ? a.tier - b.tier : b.score - a.score));
 
-    // 2f. User-Uploaded Custom Resources (Dynamic Knowledge Base)
-    const userRes = loadUserResources();
-    for (const doc of userRes) {
-      for (const ch of (doc.chunks || [])) {
-        const blob = `${doc.title} ${doc.category} ${ch.heading} ${ch.text}`;
-        const sc = scoreText(blob, tokens, primaryQuery);
-        if (sc > 0) {
-          literature.push({
-            type: 'user-resource',
-            id: `${doc.id}-s${ch.sectionIdx}`,
-            score: sc + 2,
-            title: `${doc.title} — ${ch.heading}`,
-            source: `User-Uploaded Library (${doc.filename}, ${doc.edition})`,
-            sectionRef: `Indexed Chunk ${ch.sectionIdx}`,
-            pageRef: null,
-            snippet: ch.text.slice(0, 220),
-            action: `SCANNER_MODULE.setTab('library')`
-          });
-        }
-      }
-    }
+    // Build strict ALLOWED_REFERENCES ordered strictly by Tier 1 -> Tier 2 -> Tier 3 -> Tier 4
+    const topTier1 = saStgMatches.slice(0, 4);
+    const topTier2 = tier2Matches.slice(0, 4);
+    const topTier34 = literature.slice(0, 4);
+    const allowedReferences = [...topTier1, ...topTier2, ...topTier34];
 
-    literature.sort((a, b) => b.score - a.score);
-
-    // 3. FURTHER LEARNING (MCQs, Clinical Cases, OSCEs, Formulary Drugs)
+    // Further learning matches (MCQs, Cases, OSCEs, Drugs)
     const mcqs = (db.questions || [])
       .map(q => ({ q, sc: scoreText(`${q.stem || ''} ${q.section || ''} ${q.explanation_correct || ''}`, tokens, primaryQuery) }))
-      .filter(x => x.sc > 0)
-      .sort((a, b) => b.sc - a.sc)
-      .slice(0, 4)
-      .map(x => ({
-        id: x.q.id,
-        specialtyId: x.q.specialty_id,
-        section: x.q.section,
-        stem: (x.q.stem || '').slice(0, 120)
-      }));
+      .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 4)
+      .map(x => ({ id: x.q.id, specialtyId: x.q.specialty_id, section: x.q.section, stem: (x.q.stem || '').slice(0, 120) }));
 
     const cases = (cur.clinical_cases || [])
-      .map(c => ({ c, sc: scoreText(`${c.title || ''} ${c.summary || ''} ${c.presentation || ''} ${c.source || ''}`, tokens, primaryQuery) }))
-      .filter(x => x.sc > 0)
-      .sort((a, b) => b.sc - a.sc)
-      .slice(0, 3)
+      .map(c => ({ c, sc: scoreText(`${c.title || ''} ${c.summary || ''} ${c.source || ''}`, tokens, primaryQuery) }))
+      .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 3)
       .map(x => ({ id: x.c.id, title: x.c.title, source: x.c.source }));
 
     const osces = (cur.osce_stations || [])
       .map(o => ({ o, sc: scoreText(`${o.title || ''} ${o.category || ''} ${o.scenario || ''}`, tokens, primaryQuery) }))
-      .filter(x => x.sc > 0)
-      .sort((a, b) => b.sc - a.sc)
-      .slice(0, 2)
+      .filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 2)
       .map(x => ({ id: x.o.id, title: x.o.title, category: x.o.category }));
 
-    const drugs = (form.drugs || [])
-      .map(d => ({ d, sc: scoreText(`${d.name || ''} ${d.genericName || ''} ${d.category || ''} ${(d.indications || []).map(i => i.indication).join(' ')}`, tokens, primaryQuery) }))
-      .filter(x => x.sc > 0)
-      .sort((a, b) => b.sc - a.sc)
-      .slice(0, 3)
-      .map(x => ({ id: x.d.id, name: x.d.name, category: x.d.category }));
-
-    // 4. SA STG vs International Textbook Conflict Check
+    const drugs = topTier2.filter(x => x.type === 'formulary').map(x => ({ id: x.id, name: x.title }));
     const conflicts = SA_CONFLICT_RULES.filter(r => r.re.test(fullQuery));
-
-    // 5. Build grounded prompt context block for Multimodal Vision API
-    const topStg = saStgMatches.slice(0, 4);
-    const topLit = literature.slice(0, 5);
-    const promptContextLines = [];
-    if (topStg.length) {
-      promptContextLines.push('=== PRIORITY 1: SA PAEDIATRIC STG & EML (5th Ed, Mar 2026) ===');
-      topStg.forEach(s => {
-        promptContextLines.push(`- ${s.title}${s.pageRef ? ' (' + s.pageRef + ')' : ''}: ${s.snippet}`);
-      });
-    } else {
-      promptContextLines.push('=== PRIORITY 1: SA PAEDIATRIC STG & EML ===\n- No exact indexed STG section matched automatically; explicitly disclose if a specific SA STG page/section cannot be verified.');
-    }
-    if (topLit.length) {
-      promptContextLines.push('\n=== PRIORITY 2: UPLOADED REFERENCE LIBRARY ===');
-      topLit.forEach(l => {
-        promptContextLines.push(`- [${l.source}] ${l.title}: ${l.snippet}`);
-      });
-    }
-    if (conflicts.length) {
-      promptContextLines.push('\n=== SA GUIDANCE VS INTERNATIONAL TEXTBOOK DIVERGENCES ===');
-      conflicts.forEach(c => {
-        promptContextLines.push(`- ${c.topic}: SA Rule = ${c.saRule} | International Diff = ${c.intlDiff}`);
-      });
-    }
 
     return {
       query: fullQuery,
-      saStg: topStg,
-      literature: topLit,
+      saStg: topTier1,
+      tier2: topTier2,
+      literature: topTier34,
+      allowedReferences,
       conflicts,
       furtherLearning: { mcqs, cases, osces, drugs },
-      promptContext: promptContextLines.join('\n'),
+      promptContext: buildReferenceLockPrompt(allowedReferences),
       stgLoaded: !!(stg && Array.isArray(stg.sections) && stg.sections.length > 0)
     };
   }
 
   window.SCANNER_KB = {
     retrieve,
+    buildReferenceLockPrompt,
     addUserResource,
     removeUserResource,
     listUserResources: loadUserResources,

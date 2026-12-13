@@ -1,128 +1,147 @@
 /**
- * MAYAT STUDY HUB v22.0 — MULTIMODAL CLINICAL IMAGE ANALYSIS SCANNER
- * Snap, Upload & Analyze: Camera / Gallery / Multi-Page PDF / Image Prep & Redaction Studio
- * Grounded in SA Paediatric STG & EML (Priority 1) + Uploaded Reference Library (SCANNER_KB)
+ * MAYAT STUDY HUB v23.0 (CHECKPOINT 1) — MULTIMODAL CLINICAL IMAGE ANALYSIS SCANNER
+ * Clean 6-Card Bedside Output | Zero Raw LaTeX | Strict ALLOWED_REFERENCES Lock
+ * Deterministic-First Blood Gas (mmHg/kPa, AG, Winter's, Corrected Na+, FHbF/CAH) & Lab Engines
  * Live Multimodal Vision: Gemini 3.5 Flash-Lite (BYOK in memory only OR optional Cloudflare Worker proxy)
- * Zero hardcoded API keys. Zero fabricated clinical findings when offline.
  */
 (function () {
   'use strict';
 
   const PROXY_URL_KEY = 'mayat_scanner_proxy_url_v1';
   const MODEL_ID = 'gemini-3.5-flash-lite';
+  const KPA_TO_MMHG = 7.50062;
 
   const CATEGORIES = [
-    { id: 'auto',          label: 'Auto-Detect Material',                  short: 'Auto-Detect',     icon: 'sparkles' },
-    { id: 'document',      label: '1. Clinical Documents & Medical Files', short: 'Clinical Doc',    icon: 'file-text' },
-    { id: 'cxr',           label: '2. Chest X-Rays & Medical Imaging',     short: 'CXR / Imaging',   icon: 'scan' },
-    { id: 'ecg',           label: '3. ECG Tracings',                       short: 'ECG Tracing',     icon: 'activity' },
-    { id: 'blood_gas',     label: '4. Blood Gas Reports (ABG / VBG)',      short: 'Blood Gas',       icon: 'wind' },
-    { id: 'fbc',           label: '5. Full Blood Count (FBC)',             short: 'FBC',             icon: 'droplet' },
-    { id: 'ue',            label: '6. Urea, Electrolytes & Renal (U&E)',   short: 'U&E / Renal',     icon: 'flask-conical' },
-    { id: 'lft',           label: '7. Liver Function Tests (LFT)',         short: 'LFT',             icon: 'beaker' },
-    { id: 'inflammatory',  label: '8. Inflammatory Markers (CRP/PCT/ESR)', short: 'Inflammatory',    icon: 'flame' },
-    { id: 'other_lab',     label: '9. Other Laboratory Investigations',    short: 'Other Labs',      icon: 'microscope' },
-    { id: 'chart_diagram', label: '10. Clinical Charts, Tables & Diagrams',short: 'Charts/Diagrams', icon: 'bar-chart-3' }
+    { id: 'auto',          label: 'Auto-Detect Material',                  short: 'Auto-Detect' },
+    { id: 'blood_gas',     label: '1. Blood Gas & Acid-Base (ABG / VBG)',  short: 'Blood Gas' },
+    { id: 'fbc',           label: '2. Full Blood Count (FBC)',             short: 'FBC' },
+    { id: 'ue',            label: '3. Urea, Electrolytes & Renal (U&E)',   short: 'U&E / Renal' },
+    { id: 'lft',           label: '4. Liver Function Tests (LFT)',         short: 'LFT' },
+    { id: 'inflammatory',  label: '5. Inflammatory Markers (CRP/PCT/ESR)', short: 'Inflammatory' },
+    { id: 'other_lab',     label: '6. Other Labs (Coags / Bone / Iron)',   short: 'Other Labs' },
+    { id: 'ecg',           label: '7. ECG Tracings (Checkpoint 2)',        short: 'ECG Tracing' },
+    { id: 'cxr',           label: '8. Chest X-Rays & Imaging (CP 2)',      short: 'CXR / Imaging' },
+    { id: 'document',      label: '9. Clinical Documents & Books (CP 2)',  short: 'Clinical Doc' },
+    { id: 'chart_diagram', label: '10. Clinical Charts & Diagrams (CP 2)', short: 'Charts/Diagrams' }
   ];
 
   const BLOOD_GAS_FIELDS = [
-    { key: 'ph',  label: 'pH',         unit: '',       placeholder: 'e.g. 7.18' },
-    { key: 'pco2',label: 'PaCO2',      unit: 'mmHg',   placeholder: 'e.g. 22' },
-    { key: 'po2', label: 'PaO2',       unit: 'mmHg',   placeholder: 'e.g. 76' },
-    { key: 'hco3',label: 'HCO3−',      unit: 'mmol/L', placeholder: 'e.g. 8.2' },
-    { key: 'sbe', label: 'Base Excess',unit: 'mmol/L', placeholder: 'e.g. -18.5' },
-    { key: 'lac', label: 'Lactate',    unit: 'mmol/L', placeholder: 'e.g. 3.4' },
-    { key: 'na',  label: 'Sodium (Na+)',unit: 'mmol/L',placeholder: 'e.g. 132' },
-    { key: 'k',   label: 'Potassium (K+)',unit: 'mmol/L',placeholder: 'e.g. 4.8' },
-    { key: 'cl',  label: 'Chloride (Cl−)',unit: 'mmol/L',placeholder: 'e.g. 98' },
-    { key: 'glu', label: 'Glucose',    unit: 'mmol/L', placeholder: 'e.g. 24.6' },
-    { key: 'hb',  label: 'Haemoglobin',unit: 'g/dL',   placeholder: 'e.g. 12.1' },
-    { key: 'ca',  label: 'Ionised Ca2+',unit: 'mmol/L',placeholder: 'e.g. 1.18' },
-    { key: 'so2', label: 'SpO2 / sO2', unit: '%',      placeholder: 'e.g. 96' }
+    { key: 'ph',   label: 'pH',           unit: '',       placeholder: '6.928' },
+    { key: 'pco2', label: 'pCO₂',         unit: 'mmHg',   placeholder: '20.3' },
+    { key: 'po2',  label: 'pO₂',          unit: 'mmHg',   placeholder: '76' },
+    { key: 'hco3', label: 'HCO₃⁻',        unit: 'mmol/L', placeholder: '6.2' },
+    { key: 'sbe',  label: 'Base Excess',  unit: 'mmol/L', placeholder: '-28.2' },
+    { key: 'na',   label: 'Na⁺',          unit: 'mmol/L', placeholder: '118' },
+    { key: 'k',    label: 'K⁺',           unit: 'mmol/L', placeholder: '6.5' },
+    { key: 'cl',   label: 'Cl⁻',          unit: 'mmol/L', placeholder: '112' },
+    { key: 'ca',   label: 'Ionised Ca²⁺', unit: 'mmol/L', placeholder: '1.75' },
+    { key: 'glu',  label: 'Glucose',      unit: 'mmol/L', placeholder: '9.7' },
+    { key: 'lac',  label: 'Lactate',      unit: 'mmol/L', placeholder: '4.7' },
+    { key: 'hb',   label: 'Haemoglobin',  unit: 'g/dL',   placeholder: '10.1' },
+    { key: 'fhbf', label: 'FHbF',         unit: '%',      placeholder: '63' },
+    { key: 'so2',  label: 'SpO₂ / sO₂',   unit: '%',      placeholder: '96' },
+    { key: 'alb',  label: 'Albumin',      unit: 'g/L',    placeholder: 'optional' }
   ];
 
-  // Educational lab reference explanations (does NOT substitute adult ranges for paediatric ones)
-  const LAB_EDUCATIONAL_GUIDE = {
-    hb: { name: 'Haemoglobin (Hb)', measures: 'Oxygen-carrying protein in red blood cells; normal paediatric thresholds vary substantially by age (neonatal polycythaemia, physiologic nadir at 2–3 months, childhood rise).' },
-    wcc: { name: 'White Cell Count (WCC)', measures: 'Total circulating leukocytes; normal ranges and neutrophil/lymphocyte predominance shift with paediatric age.' },
-    plt: { name: 'Platelets', measures: 'Thrombocytes essential for primary haemostasis; elevated reactively in infection/iron deficiency or reduced in sepsis, ITP, marrow failure, or HUS.' },
-    mcv: { name: 'MCV', measures: 'Mean corpuscular volume of red cells; differentiates microcytic (iron deficiency, thalassaemia), normocytic, and macrocytic anaemias using age-specific cutoffs.' },
-    na: { name: 'Sodium (Na+)', measures: 'Primary extracellular cation reflecting water balance; rapid shifts (>10 mmol/L per 24h) risk neurological injury.' },
-    k: { name: 'Potassium (K+)', measures: 'Primary intracellular cation critical for cardiac conduction; always verify sample was not haemolysed before acting on hyperkalaemia.' },
-    urea: { name: 'Urea', measures: 'Nitrogenous waste influenced by GFR, hydration, catabolism, and protein intake.' },
-    creat: { name: 'Creatinine', measures: 'Muscle-derived filtration marker; paediatric baseline is much lower than adult ranges and must be interpreted with height (Bedside Schwartz eGFR).' },
-    alt: { name: 'ALT', measures: 'Hepatocellular enzyme relatively specific to liver parenchymal injury.' },
-    ast: { name: 'AST', measures: 'Found in liver, cardiac/skeletal muscle, and red cells; interpret alongside ALT and bilirubin.' },
-    alp: { name: 'ALP', measures: 'Derived from bone and biliary epithelium; physiologically higher in growing children than in adults.' },
-    ggt: { name: 'GGT', measures: 'Biliary enzyme that helps confirm whether an elevated ALP is hepatobiliary vs bone-derived.' },
-    bili: { name: 'Total / Conjugated Bilirubin', measures: 'Haem breakdown product; conjugated hyperbilirubinaemia (>20% of total or >20 µmol/L) in a neonate is always pathological and requires urgent cholestasis workup.' },
-    alb: { name: 'Albumin', measures: 'Hepatic synthetic protein and negative acute-phase reactant; reduced in chronic liver disease, nephrotic syndrome, SAM, or protein-losing enteropathy.' },
-    crp: { name: 'C-Reactive Protein (CRP)', measures: 'Hepatic acute-phase reactant rising within 6–12h of inflammation or bacterial infection; non-specific on its own.' },
-    pct: { name: 'Procalcitonin (PCT)', measures: 'Peptide marker more specific for systemic bacterial infection/sepsis than CRP, though physiologically elevated in the first 48–72h of life.' },
-    esr: { name: 'ESR', measures: 'Indirect marker of chronic inflammation and fibrinogen; slow to rise and slow to normalise.' }
+  const LAB_GUIDE = {
+    hb:    'Oxygen-carrying protein; paediatric ranges vary substantially by age (neonatal polycythaemia, 2–3 mo nadir, childhood rise).',
+    mcv:   'Mean red-cell volume; separates microcytic (iron deficiency, thalassaemia), normocytic, and macrocytic anaemias using age-specific cutoffs.',
+    wcc:   'Total white cell count; paediatric differential shifts from lymphocyte predominance in infancy/early childhood toward adult pattern.',
+    plt:   'Platelets for primary haemostasis; elevated reactively in infection/iron deficiency or low in sepsis, ITP, HUS, or marrow failure.',
+    na:    'Extracellular water-balance marker; safe Na⁺ correction ceiling is ≤ 8–10 mmol/L per 24 hours to prevent osmotic demyelination / cerebral oedema.',
+    k:     'Intracellular cation critical for cardiac conduction; always verify non-haemolysed sample and obtain urgent 12-lead ECG if K⁺ ≥ 6.0 mmol/L.',
+    urea:  'Influenced by GFR, hydration, protein catabolism, and GI bleeding.',
+    creat: 'Paediatric baseline is much lower than adult ranges; interpret using height-based Bedside Schwartz eGFR.',
+    alt:   'Hepatocellular injury marker relatively specific to liver parenchyma.',
+    ast:   'Present in liver, muscle, and red cells; interpret alongside ALT, bilirubin, and INR.',
+    alp:   'Bone and biliary enzyme; physiologically higher in growing children than adults.',
+    ggt:   'Biliary enzyme confirming whether raised ALP is hepatobiliary vs bone-derived.',
+    bili:  'Conjugated bilirubin > 20% of total (or > 20 µmol/L) in a neonate is always pathological and requires urgent cholestasis workup.',
+    alb:   'Hepatic synthetic marker and negative acute-phase reactant; low in chronic liver disease, nephrotic syndrome, or SAM.',
+    crp:   'Acute-phase reactant rising 6–12h into inflammation/bacterial infection; interpret in clinical context.',
+    pct:   'More specific for systemic bacterial sepsis than CRP (physiologically raised in first 48–72h of life).',
+    esr:   'Slow-changing chronic inflammation marker.',
+    inr:   'Measures extrinsic coagulation pathway / hepatic synthetic function; INR > 1.5 with encephalopathy or > 2.0 without encephalopathy defines paediatric acute liver failure.',
+    pt:    'Prothrombin time reflecting vitamin K–dependent factors (II, VII, IX, X).',
+    aptt:  'Intrinsic coagulation pathway (factors VIII, IX, XI, XII) and heparin effect.',
+    ca:    'Calcium homeostasis; check ionised Ca²⁺ or albumin-corrected Ca²⁺ alongside Mg²⁺ and PO₄.',
+    mg:    'Intracellular cofactor; hypomagnesaemia causes refractory hypokalaemia and hypocalcaemia.',
+    po4:   'Essential for ATP and bone mineralisation; monitor closely in refeeding (SAM) and DKA.',
+    ferritin: 'Iron storage protein and acute-phase reactant (may be falsely normal/high during infection).'
   };
 
-  // De-identified synthetic educational examples (Section 12 & 14: zero real patient data)
+  // De-identified synthetic educational test cases (including Mandatory Checkpoint 1 Neonatal Case)
   const SYNTHETIC_EXAMPLES = {
-    blood_gas_dka: {
-      title: 'Synthetic ABG: Paediatric DKA (Highveld)',
+    neonatal_cah_abg: {
+      title: 'Neonatal Critical ABG (Salt-Wasting CAH Pattern)',
       category: 'blood_gas',
-      clinicalContext: 'Synthetic educational case: 7-year-old child, 22 kg, polyuria, Kussmaul breathing, Johannesburg Highveld.',
-      rawText: 'SYNTHETIC EDUCATIONAL BLOOD GAS (ABL FORMAT)\nSample: Arterial | Altitude: Highveld 1753 m | FiO2: 21%\npH: 7.16\nPaCO2: 21 mmHg\nPaO2: 78 mmHg\nHCO3: 7.4 mmol/L\nBase Excess: -19.2 mmol/L\nLactate: 2.9 mmol/L\nNa+: 131 mmol/L\nK+: 4.7 mmol/L\nCl-: 99 mmol/L\nGlucose: 26.4 mmol/L\nHb: 12.8 g/dL\niCa: 1.19 mmol/L\nsO2: 95%'
+      clinicalContext: 'Synthetic educational case: 14-day-old neonate presenting with lethargy, poor feeding, vomiting, dehydration.',
+      rawText: 'SYNTHETIC NEONATAL BLOOD GAS (ABL FORMAT)\nSample: Arterial | Units: mmHg | Altitude: Highveld\npH: 6.928\npCO2: 20.3 mmHg\nHCO3: 6.2 mmol/L\nBE: -28.2 mmol/L\nNa+: 118 mmol/L\nK+: 6.5 mmol/L\nCl-: 112 mmol/L\nCa2+: 1.75 mmol/L\nGlucose: 9.7 mmol/L\nLactate: 4.7 mmol/L\nHb: 10.1 g/dL\nFHbF: 63%'
     },
-    lab_fbc_ue: {
-      title: 'Synthetic Labs: Microcytic Anaemia + AKI Pattern',
+    lab_multi_panel: {
+      title: 'Paediatric Lab Panel (Anaemia + AKI + Coags + Bone)',
       category: 'ue',
-      clinicalContext: 'Synthetic educational case: 3-year-old with dehydration and pallor (pediatric lab intervals supplied on report).',
-      rawText: 'SYNTHETIC EDUCATIONAL LAB REPORT\nHb: 8.4 g/dL (Lab Paed Ref: 11.0-14.0)\nMCV: 64 fL (Lab Paed Ref: 75-87)\nPlatelets: 485 x10^9/L (Lab Paed Ref: 150-450)\nSodium: 129 mmol/L (Lab Paed Ref: 135-145)\nPotassium: 5.4 mmol/L (Lab Paed Ref: 3.5-5.1)\nUrea: 11.2 mmol/L (Lab Paed Ref: 1.8-6.4)\nCreatinine: 92 umol/L (Lab Paed Ref: 21-36)\nCRP: 48 mg/L (Lab Ref: <5)'
+      clinicalContext: 'Synthetic educational case: Age 3 years, Date 2026-12-13, pallor and dehydration (lab paediatric intervals printed).',
+      rawText: 'SYNTHETIC PAEDIATRIC LAB REPORT | Age: 3 years | Date: 2026-12-13\nHb: 6.8 g/dL (Lab Paed Ref: 11.0-14.0)\nMCV: 63 fL (Lab Paed Ref: 75-87)\nPlatelets: 485 x10^9/L (Lab Paed Ref: 150-450)\nSodium: 129 mmol/L (Lab Paed Ref: 135-145)\nPotassium: 6.2 mmol/L (Lab Paed Ref: 3.5-5.1)\nUrea: 11.4 mmol/L (Lab Paed Ref: 1.8-6.4)\nCreatinine: 94 umol/L (Lab Paed Ref: 21-36)\nCRP: 52 mg/L (Lab Ref: <5)\nINR: 1.1 (Lab Ref: 0.9-1.2)\nMagnesium: 0.82 mmol/L (Lab Ref: 0.70-1.05)'
+    },
+    blood_gas_dka: {
+      title: 'Paediatric DKA ABG (Highveld)',
+      category: 'blood_gas',
+      clinicalContext: 'Synthetic educational case: 7-year-old, 22 kg, Kussmaul breathing, polyuria.',
+      rawText: 'SYNTHETIC BLOOD GAS\npH: 7.16\npCO2: 21 mmHg\npO2: 78 mmHg\nHCO3: 7.4 mmol/L\nBE: -19.2 mmol/L\nLactate: 2.9 mmol/L\nNa+: 131 mmol/L\nK+: 4.7 mmol/L\nCl-: 99 mmol/L\nGlucose: 26.4 mmol/L\nHb: 12.8 g/dL\nCa2+: 1.19 mmol/L\nsO2: 95%'
     },
     doc_pneumonia: {
-      title: 'Synthetic Document: SA Paediatric Pneumonia Note',
+      title: 'Document: SA Paediatric Pneumonia Note',
       category: 'document',
-      clinicalContext: 'Synthetic educational handover note: 14-month-old with tachypnoea, lower chest wall indrawing, SpO2 89%.',
-      rawText: 'SYNTHETIC CLINICAL DOCUMENT — PAEDIATRIC WARD SUMMARY\nSubject: Severe Community-Acquired Pneumonia in a 14-month-old (10 kg)\nFindings: RR 58/min, lower chest wall indrawing, SpO2 89% in room air, bilateral crackles.\nKey terms: Hypoxaemia, tachypnoea, lower chest indrawing, amoxicillin-clavulanate, oxygen therapy.\nQuestion: Review SA Paediatric STG pneumonia classification, oxygen targets, and antibiotic escalation.'
+      clinicalContext: 'Synthetic educational note: 14-month-old, 10 kg, tachypnoea, lower chest wall indrawing, SpO2 89%.',
+      rawText: 'SYNTHETIC CLINICAL DOCUMENT — PAEDIATRIC WARD SUMMARY\nSubject: Severe Community-Acquired Pneumonia in a 14-month-old (10 kg)\nFindings: RR 58/min, lower chest wall indrawing, SpO2 89% in room air.\nReview SA Paediatric STG pneumonia classification, oxygen therapy, and antibiotic escalation.'
     },
-    cxr_pneumonia: {
-      title: 'Synthetic CXR Worksheet: Right Lower Zone Consolidation',
-      category: 'cxr',
-      clinicalContext: 'Synthetic educational CXR study: AP erect paediatric CXR, adequate inspiration (6 anterior ribs), right lower lobe air-space opacification with air bronchograms, no pleural effusion.',
-      rawText: 'SYNTHETIC RADIOLOGY STUDY: Paediatric Chest X-Ray (AP view). Right lower zone airspace consolidation with air bronchograms, preserved cardiac silhouette, sharp left hemidiaphragm, no pneumothorax or effusion.'
-    },
-    ecg_svt: {
-      title: 'Synthetic ECG Worksheet: Paediatric Narrow-Complex SVT',
+    ecg_paed_svt: {
+      title: 'Paediatric ECG: Infant SVT + QTc Check',
       category: 'ecg',
-      clinicalContext: 'Synthetic educational ECG: 4-month-old infant, HR 240 bpm, regular narrow QRS (60 ms), absent visible P waves, no beat-to-beat variability.',
-      rawText: 'SYNTHETIC PAEDIATRIC ECG: 4-month-old infant, paper speed 25 mm/s, 10 mm/mV. Heart rate 240/min, regular narrow-complex tachycardia (QRS 60 ms), absent distinct P waves, normal axis for infancy.'
+      clinicalContext: 'Synthetic educational case: 4-month-old infant, 6.2 kg, irritable, poor feeding, mottled periphery, CRT 3s.',
+      rawText: 'SYNTHETIC PAEDIATRIC 12-LEAD ECG\nAge: 4 months | Speed: 25 mm/s | Calibration: 10 mm/mV\nHR: 240 bpm\nRhythm: Regular narrow-complex tachycardia, P waves absent\nPR: N/A\nQRS: 64 ms\nQT: 210 ms\nAxis: +75 deg\nST/T: Mild rate-related ST depression V4-V6'
+    },
+    cxr_paed_pneumonia: {
+      title: 'Paediatric CXR: RLZ Consolidation (Worksheet)',
+      category: 'cxr',
+      clinicalContext: 'Synthetic educational case: 2-year-old, 12 kg, 4-day fever, cough, tachypnoea, SpO2 88% on Highveld room air.',
+      rawText: 'SYNTHETIC PAEDIATRIC CXR WORKSHEET\nProjection: AP Erect | Rotation: Minimal | Inspiration: 8 posterior ribs | Penetration: Adequate\nTubes/Lines: None\nFindings: Right lower zone homogeneous consolidation with air bronchograms and right hilar fullness. No pneumothorax. Cardiac silhouette normal for AP view. Left lung clear.'
     }
   };
 
-  // Runtime state (API key held ONLY in JS memory — never persisted to localStorage!)
   let apiKeyMemory = '';
   let state = {
-    tab: 'scanner',           // 'scanner' | 'library' | 'architecture'
+    tab: 'scanner',
     category: 'auto',
-    modalitySubtype: 'standard', // 'standard' | 'ct_mri_us'
+    modalitySubtype: 'standard',
     clinicalContext: '',
     pastedText: '',
     privacyConfirmed: false,
-    files: [],                // [{ id, name, mime, isPdf, rawDataUrl, editedDataUrl, pdfBase64, extractedText, rotation, brightness, contrast, grayscale, cropPreset }]
+    files: [],
     activeFileIdx: 0,
     redactMode: false,
     proxyUrl: '',
     analyzing: false,
     errorMsg: '',
-    result: null,             // structured 8-section A-H analysis object
-    bgValues: {},             // confirmed 13-field blood gas values
+    copiedNote: false,
+    result: null,
+    bgValues: {},
+    bgUnit: 'mmHg',           // 'mmHg' | 'kPa'
     bgSampleType: 'arterial',
     bgAltitude: 'highveld',
     bgFio2: '21',
-    bgCalcResult: null,
-    labRows: [],              // [{ test, value, unit, refRange, flag }]
-    followUps: [],            // [{ role: 'user'|'assistant', text, citations }]
+    bgDet: null,
+    labRows: [],
+    labMeta: { age: '', date: '' },
+    labDet: null,
+    ecgDet: null,
+    imagingDet: null,
+    docDet: null,
+    followUps: [],
     followUpInput: '',
     followUpBusy: false,
     lightboxOpen: false,
-    // Resource Library Uploader form state
     kbTitle: '',
     kbCategory: 'Clinical Guide / Compendium',
     kbEdition: '',
@@ -130,17 +149,19 @@
     kbMsg: ''
   };
 
-  try {
-    state.proxyUrl = localStorage.getItem(PROXY_URL_KEY) || '';
-  } catch (e) {}
+  try { state.proxyUrl = localStorage.getItem(PROXY_URL_KEY) || ''; } catch (e) {}
 
-  function esc(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+  function san() {
+    return window.SCANNER_SANITISER || {
+      esc: s => String(s == null ? '' : s),
+      sanitiseText: s => String(s == null ? '' : s),
+      renderHtml: s => String(s == null ? '' : s),
+      renderMobileTable: () => '',
+      sortRowsAbnormalFirst: r => r,
+      auditCitations: () => ({ ok: true, unverified: [], hasRawLatex: false })
+    };
   }
+  function esc(s) { return san().esc(s); }
 
   function hasLiveVision() {
     return Boolean((apiKeyMemory && apiKeyMemory.trim().length > 10) || (state.proxyUrl && state.proxyUrl.trim().startsWith('http')));
@@ -159,19 +180,19 @@
   }
 
   // ============================================================================
-  // DETERMINISTIC PARSERS (Blood Gas, Lab Table, Modality Auto-Detector, Docs)
+  // DETERMINISTIC PARSERS & VALIDATION ENGINES (RUN IN JS BEFORE CALLING AI)
   // ============================================================================
   function autoDetectCategory(text, fileNames) {
     const hay = `${text || ''} ${(fileNames || []).join(' ')}`.toLowerCase();
-    if (/\b(ph\s*[:=]?\s*7\.\d|paco2|pco2|base excess|\bsbe\b|\babg\b|\bvbg\b|blood gas|radiometer|abl\d)/i.test(hay)) return 'blood_gas';
+    if (/\b(ph\s*[:=]?\s*[67]\.\d|paco2|pco2|base excess|\bsbe\b|\babg\b|\bvbg\b|blood gas|fhbf|radiometer|abl\d)/i.test(hay)) return 'blood_gas';
     if (/\b(ecg|ekg|qtc|pr interval|qrs|p[\s-]?wave|t[\s-]?wave|svt|sinus rhythm|25\s*mm\/s)\b/i.test(hay)) return 'ecg';
-    if (/\b(chest x-?ray|\bcxr\b|radiograph|consolidation|pneumothorax|cardiothoracic|air bronchogram|hemidiaphragm|hilar)\b/i.test(hay)) return 'cxr';
-    if (/\b(haemoglobin|\bhb\b|mcv|mch|platelets|\bwcc\b|\bwbc\b|neutrophil|lymphocyte|full blood count|\bfbc\b)\b/i.test(hay) && !/\b(creatinine|urea|alt\b|ast\b)\b/i.test(hay)) return 'fbc';
-    if (/\b(creatinine|urea|egfr|sodium|potassium|u&e|u\s*&\s*e|renal function)\b/i.test(hay) && !/\b(alt\b|ast\b|ggt\b|bilirubin)\b/i.test(hay)) return 'ue';
-    if (/\b(alt\b|ast\b|alp\b|ggt\b|bilirubin|albumin|liver function|\blft\b|transamin)\b/i.test(hay)) return 'lft';
-    if (/\b(\bcrp\b|c-reactive protein|procalcitonin|\bpct\b|\besr\b|inflammatory marker)\b/i.test(hay) && !/\b(creatinine|haemoglobin)\b/i.test(hay)) return 'inflammatory';
-    if (/\b(lab|laboratory|reference|mmol\/l|umol\/l|g\/dl|u\/l|mg\/l)\b/i.test(hay)) return 'other_lab';
-    if (/\b(chart|diagram|table|growth curve|centile|algorithm|flowchart)\b/i.test(hay)) return 'chart_diagram';
+    if (/\b(chest x-?ray|\bcxr\b|radiograph|consolidation|pneumothorax|cardiothoracic|air bronchogram|hemidiaphragm)\b/i.test(hay)) return 'cxr';
+    if (/\b(haemoglobin|\bhb\b|mcv|platelets|\bwcc\b|\bwbc\b|neutrophil|full blood count|\bfbc\b)\b/i.test(hay) && !/\b(creatinine|urea|alt\b|ast\b)\b/i.test(hay)) return 'fbc';
+    if (/\b(creatinine|urea|egfr|sodium|potassium|u&e|renal function)\b/i.test(hay) && !/\b(alt\b|ast\b|ggt\b|bilirubin)\b/i.test(hay)) return 'ue';
+    if (/\b(alt\b|ast\b|alp\b|ggt\b|bilirubin|albumin|liver function|\blft\b)\b/i.test(hay)) return 'lft';
+    if (/\b(\bcrp\b|c-reactive protein|procalcitonin|\bpct\b|\besr\b)\b/i.test(hay) && !/\b(creatinine|haemoglobin)\b/i.test(hay)) return 'inflammatory';
+    if (/\b(inr|aptt|ferritin|magnesium|phosphate|lab|laboratory|mmol\/l|umol\/l|g\/dl)\b/i.test(hay)) return 'other_lab';
+    if (/\b(chart|diagram|table|growth curve|algorithm)\b/i.test(hay)) return 'chart_diagram';
     return 'document';
   }
 
@@ -183,231 +204,1081 @@
     const src = String(text || '');
     const out = {};
     const patterns = {
-      ph:   /\bpH\s*[:=]?\s*(6\.\d{1,2}|7\.\d{1,2})\b/i,
-      pco2: /\b(?:p|Pa|Pv)?CO2\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)/i,
-      po2:  /\b(?:p|Pa|Pv)?O2\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)/i,
-      hco3: /\b(?:c?HCO3-?(?:\(P(?:,st)?\))?|bicarb(?:onate)?)\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i,
-      sbe:  /\b(?:S?BE|Base\s*Excess|cBase)\s*[:=]?\s*([+-]?\d{1,2}(?:\.\d+)?)/i,
+      ph:   /\bpH\s*[:=]?\s*(6\.\d{1,3}|7\.\d{1,3})\b/i,
+      pco2: /\b(?:p|Pa|Pv)?CO[2₂]\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)/i,
+      po2:  /\b(?:p|Pa|Pv)?O[2₂]\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)/i,
+      hco3: /\b(?:c?HCO[3₃][-−]?(?:\(P(?:,st)?\))?|bicarb(?:onate)?)\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i,
+      sbe:  /\b(?:S?BE|Base\s*Excess|cBase)\s*[:=]?\s*([+-−]?\d{1,2}(?:\.\d+)?)/i,
       lac:  /\b(?:c?Lac(?:tate)?)\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i,
-      na:   /\b(?:c?Na\+?|Sodium)\s*[:=]?\s*(1\d{2}(?:\.\d+)?)/i,
-      k:    /\b(?:c?K\+?|Potassium)\s*[:=]?\s*(\d(?:\.\d+)?)/i,
-      cl:   /\b(?:c?Cl-?|Chloride)\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)/i,
+      na:   /\b(?:c?Na[+⁺]?|Sodium)\s*[:=]?\s*(1\d{2}(?:\.\d+)?)/i,
+      k:    /\b(?:c?K[+⁺]?|Potassium)\s*[:=]?\s*(\d(?:\.\d+)?)/i,
+      cl:   /\b(?:c?Cl[-−]?|Chloride)\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)/i,
       glu:  /\b(?:c?Glu(?:cose)?|HGT)\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i,
       hb:   /\b(?:c?t?Hb|Haemoglobin|Hemoglobin)\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i,
-      ca:   /\b(?:iCa2?\+?|cCa2\+|Ionised\s*Ca(?:lcium)?)\s*[:=]?\s*(\d(?:\.\d+)?)/i,
-      so2:  /\b(?:sO2|SpO2|SaO2)\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)/i
+      ca:   /\b(?:iCa(?:2[+⁺])?|cCa(?:2[+⁺])?|Ca(?:2[+⁺])|Ionised\s*Ca(?:lcium)?)\s*[:=]?\s*(\d(?:\.\d+)?)/i,
+      so2:  /\b(?:sO[2₂]|SpO[2₂]|SaO[2₂])\s*[:=]?\s*(\d{2,3}(?:\.\d+)?)/i,
+      fhbf: /\bFHbF\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)/i,
+      alb:  /\bAlb(?:umin)?\s*[:=]?\s*(\d{1,2}(?:\.\d+)?)/i
     };
     for (const [k, re] of Object.entries(patterns)) {
       const m = src.match(re);
-      if (m) out[k] = m[1];
+      if (m) out[k] = m[1].replace('−', '-');
     }
+    if (/\bkPa\b/i.test(src) && !/\bmmHg\b/i.test(src)) out._unit = 'kPa';
     return out;
+  }
+
+  function num(v) {
+    const n = parseFloat(String(v == null ? '' : v).replace('−', '-'));
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function round2(x) { return Math.round(x * 100) / 100; }
+
+  /**
+   * DETERMINISTIC BLOOD GAS ENGINE (Checkpoint 1 Core Gate)
+   * Retains formula, inputs, units, result, and assumptions for every calculated value.
+   */
+  function computeBloodGasDeterministic(rawVals, opts) {
+    const v = rawVals || {};
+    const unit = (opts && opts.unit) || v._unit || 'mmHg';
+    const ph = num(v.ph);
+    const rawPco2 = num(v.pco2);
+    const rawPo2 = num(v.po2);
+    const pco2 = rawPco2 != null ? (unit === 'kPa' ? round1(rawPco2 * KPA_TO_MMHG) : rawPco2) : null;
+    const po2 = rawPo2 != null ? (unit === 'kPa' ? round1(rawPo2 * KPA_TO_MMHG) : rawPo2) : null;
+    const hco3 = num(v.hco3);
+    const sbe = num(v.sbe);
+    const na = num(v.na);
+    const k = num(v.k);
+    const cl = num(v.cl);
+    const ca = num(v.ca);
+    const glu = num(v.glu);
+    const lac = num(v.lac);
+    const hb = num(v.hb);
+    const fhbf = num(v.fhbf);
+    const so2 = num(v.so2);
+    const alb = num(v.alb);
+
+    const calculations = [];
+    const alerts = [];
+
+    // 1. Unit Conversion record if kPa supplied
+    if (unit === 'kPa' && rawPco2 != null) {
+      calculations.push({
+        label: 'pCO₂ Unit Conversion',
+        result: `${pco2} mmHg`,
+        formula: `pCO₂ (kPa) × ${KPA_TO_MMHG}`,
+        inputs: `${rawPco2} kPa`,
+        assumptions: 'Standard SI conversion (1 kPa = 7.50062 mmHg)'
+      });
+    }
+
+    // 2. Anion Gap: Na - (Cl + HCO3)
+    let ag = null;
+    let corrAg = null;
+    if (na != null && cl != null && hco3 != null) {
+      ag = round1(na - (cl + hco3));
+      calculations.push({
+        label: 'Anion Gap (AG)',
+        result: `${ag} mmol/L`,
+        formula: 'Na⁺ − (Cl⁻ + HCO₃⁻)',
+        inputs: `${na} − (${cl} + ${hco3})`,
+        assumptions: alb == null ? 'Uncorrected (albumin not supplied; low albumin lowers measured AG by ~2.5 mmol/L per 10 g/L drop below 40 g/L)' : 'See albumin-corrected AG below'
+      });
+      if (alb != null) {
+        corrAg = round1(ag + 0.25 * (40 - alb));
+        calculations.push({
+          label: 'Albumin-Corrected AG',
+          result: `${corrAg} mmol/L`,
+          formula: 'AG + 0.25 × (40 − Albumin_g/L)',
+          inputs: `${ag} + 0.25 × (40 − ${alb})`,
+          assumptions: 'Reference albumin 40 g/L (Figge adjustment)'
+        });
+      }
+    }
+
+    // 3. Winter's Formula: (1.5 × HCO3) + 8 ± 2
+    let winters = null;
+    let compensationStatus = 'Cannot assess (requires pH, HCO₃⁻, and pCO₂)';
+    if (hco3 != null && (ph == null || ph < 7.35)) {
+      const mid = round1(1.5 * hco3 + 8);
+      const low = round1(mid - 2);
+      const high = round1(mid + 2);
+      winters = { mid, low, high };
+      calculations.push({
+        label: "Winter's Expected pCO₂",
+        result: `${low}–${high} mmHg`,
+        formula: '(1.5 × HCO₃⁻) + 8 ± 2',
+        inputs: `HCO₃⁻ = ${hco3} mmol/L`,
+        assumptions: 'Applies to primary metabolic acidosis in mmHg'
+      });
+      if (pco2 != null) {
+        if (pco2 > high) {
+          compensationStatus = `Measured pCO₂ (${pco2} mmHg) is slightly above Winter's expected range (${low}–${high} mmHg) — possible concomitant respiratory acidosis / inadequate respiratory compensation (correlate with work of breathing; do not claim confirmed respiratory fatigue from gas alone).`;
+          alerts.push({ level: 'HIGH', code: 'INADEQUATE_COMP', text: compensationStatus });
+        } else if (pco2 < low) {
+          compensationStatus = `Measured pCO₂ (${pco2} mmHg) is below Winter's expected range (${low}–${high} mmHg) — possible concomitant primary respiratory alkalosis.`;
+        } else {
+          compensationStatus = `Measured pCO₂ (${pco2} mmHg) is within Winter's expected range (${low}–${high} mmHg) — appropriate respiratory compensation.`;
+        }
+      }
+    }
+
+    // 4. Corrected Sodium (SA STG formula): Na + 0.3 × (Glucose_mmol - 5.5)
+    let correctedNa = null;
+    if (na != null && glu != null && glu > 5.5) {
+      correctedNa = round1(na + 0.3 * (glu - 5.5));
+      calculations.push({
+        label: 'Corrected Na⁺ (SA STG)',
+        result: `${correctedNa} mmol/L`,
+        formula: 'Na⁺ + 0.3 × (Glucose_mmol − 5.5)',
+        inputs: `Na⁺ = ${na} mmol/L, Glucose = ${glu} mmol/L`,
+        assumptions: 'SA STG hyperglycaemia sodium correction; if corrected Na⁺ remains < 125 mmol/L, treat as true severe hyponatraemia (not pseudohyponatraemia from mild hyperglycaemia)'
+      });
+    }
+
+    // 5. Primary Acid-Base Classification
+    let primaryDisturbance = 'Incomplete gas (requires pH + pCO₂ or HCO₃⁻)';
+    if (ph != null) {
+      const severe = ph < 7.10 ? 'Severe ' : (ph < 7.25 ? 'Moderate-to-Severe ' : '');
+      if (ph < 7.35) {
+        if (hco3 != null && hco3 < 22) {
+          const agLabel = ag != null ? (ag > 14 ? 'High-Anion-Gap' : 'Normal/Low-Anion-Gap (Hyperchloraemic)') : 'Metabolic';
+          primaryDisturbance = `${severe}${agLabel} Metabolic Acidosis`;
+          if (winters && pco2 != null && pco2 > winters.high) primaryDisturbance += ' with possible concomitant respiratory acidosis / inadequate compensation';
+        } else if (pco2 != null && pco2 > 42) {
+          primaryDisturbance = `${severe}Respiratory Acidosis`;
+        } else {
+          primaryDisturbance = `${severe}Acidaemia (requires full pCO₂/HCO₃⁻ pair)`;
+        }
+      } else if (ph > 7.45) {
+        primaryDisturbance = (hco3 != null && hco3 > 26) ? 'Metabolic Alkalosis' : 'Respiratory Alkalosis';
+      } else {
+        primaryDisturbance = 'Normal pH (check for compensated or mixed disturbance)';
+      }
+    }
+
+    // 6. Clinical Threat & Neonatal Context Flags
+    const isNeonatalContext = fhbf != null && fhbf > 20;
+    const isSevereHyperK = k != null && k >= 6.0;
+    const isSevereHypoNa = (correctedNa != null ? correctedNa : na) != null && (correctedNa != null ? correctedNa : na) < 125;
+    const isAcidotic = ph != null && ph < 7.30;
+    const isSaltWastingCahPattern = isNeonatalContext && isSevereHypoNa && isSevereHyperK && isAcidotic;
+
+    if (isSevereHyperK) {
+      alerts.push({
+        level: 'CRITICAL',
+        code: 'HYPERKALAEMIA',
+        text: `Severe Hyperkalaemia (K⁺ ${k} mmol/L): Immediate cardiac membrane stabilisation priority (urgent 12-lead ECG, IV Calcium Gluconate 10% per SA STG/APLS/Bara PICU if ECG changes or K⁺ ≥ 6.5, K⁺-shifting therapy, repeat non-haemolysed K⁺).`
+      });
+    }
+    if (isSevereHypoNa) {
+      alerts.push({
+        level: 'CRITICAL',
+        code: 'HYPONATRAEMIA',
+        text: `True Severe Hyponatraemia (Na⁺ ${na} mmol/L${correctedNa != null ? `; Corrected Na⁺ ${correctedNa} mmol/L — NOT explained by mild hyperglycaemia` : ''}): High risk of hyponatraemic seizures; cap Na⁺ rise at ≤ 8–10 mmol/L per 24 hours.`
+      });
+    }
+    if (isNeonatalContext) {
+      alerts.push({
+        level: 'HIGH',
+        code: 'NEONATAL_FHBF',
+        text: `Neonatal / Young Infant Context (FHbF ${fhbf}% > 20%): Interpret haemoglobin, bilirubin, and endocrine differentials using neonatal physiology.`
+      });
+    }
+    if (isSaltWastingCahPattern) {
+      alerts.push({
+        level: 'CRITICAL',
+        code: 'NEONATAL_CAH',
+        text: `Classic Neonatal Salt-Wasting Crisis Triad (FHbF ${fhbf}%, severe hyponatraemia Na⁺ ${na}, severe hyperkalaemia K⁺ ${k}, severe metabolic acidosis pH ${ph}): Rule out Salt-Wasting Congenital Adrenal Hyperplasia (CAH) / Adrenal Crisis alongside neonatal sepsis and obstructive uropathy (pseudohypoaldosteronism) — requires clinical exam (genitalia/perfusion) and urgent pre-steroid 17-OHP/cortisol/renin if feasible without delaying resuscitation.`
+      });
+    }
+    if (lac != null && lac >= 4.0) {
+      alerts.push({
+        level: 'CRITICAL',
+        code: 'HYPERLACTATAEMIA',
+        text: `Marked Hyperlactataemia (Lactate ${lac} mmol/L): Indicates tissue hypoperfusion, shock, sepsis, or metabolic stress (also check for venous tourniquet/delayed processing artefact).`
+      });
+    }
+
+    // 7. Build 4-column table rows (Parameter | Result | Ref Range | Status)
+    const rows = [];
+    const addRow = (parameter, val, u, refRange, status) => {
+      if (val == null) return;
+      rows.push({ parameter, result: `${val}${u ? ' ' + u : ''}`, refRange, status });
+    };
+    addRow('pH', ph, '', '7.35–7.45', ph < 7.15 || ph > 7.60 ? 'CRITICAL' : ph < 7.35 ? 'LOW' : ph > 7.45 ? 'HIGH' : 'NORMAL');
+    addRow('K⁺ (Potassium)', k, 'mmol/L', '3.5–5.5 (age-dep)', k >= 6.0 || k < 2.5 ? 'CRITICAL' : k > 5.5 ? 'HIGH' : k < 3.5 ? 'LOW' : 'NORMAL');
+    addRow('Na⁺ (Sodium)', na, 'mmol/L', '135–145', na < 125 || na > 155 ? 'CRITICAL' : na < 135 ? 'LOW' : na > 145 ? 'HIGH' : 'NORMAL');
+    addRow('HCO₃⁻', hco3, 'mmol/L', '22–26', hco3 < 10 ? 'CRITICAL' : hco3 < 22 ? 'LOW' : hco3 > 26 ? 'HIGH' : 'NORMAL');
+    addRow('Base Excess', sbe, 'mmol/L', '-2 to +2', sbe <= -15 ? 'CRITICAL' : sbe < -2 ? 'LOW' : sbe > 2 ? 'HIGH' : 'NORMAL');
+    addRow('Lactate', lac, 'mmol/L', '< 2.0', lac >= 4.0 ? 'CRITICAL' : lac > 2.0 ? 'HIGH' : 'NORMAL');
+    addRow('pCO₂', pco2, 'mmHg', '32–42 (Highveld ~35)', pco2 > 55 ? 'CRITICAL' : pco2 < 32 ? 'LOW' : pco2 > 42 ? 'HIGH' : 'NORMAL');
+    addRow('Cl⁻ (Chloride)', cl, 'mmol/L', '98–107', cl > 107 ? 'HIGH' : cl < 98 ? 'LOW' : 'NORMAL');
+    addRow('Glucose', glu, 'mmol/L', '3.5–7.8 (context)', glu < 2.6 || glu > 15 ? 'CRITICAL' : glu > 7.8 ? 'HIGH' : glu < 3.5 ? 'LOW' : 'NORMAL');
+    addRow('Ionised Ca²⁺', ca, 'mmol/L', '1.15–1.35', ca > 1.5 || ca < 0.9 ? 'HIGH' : ca < 1.15 ? 'LOW' : 'NORMAL');
+    addRow('Haemoglobin', hb, 'g/dL', 'Age-specific (neonate higher)', hb < 7.0 ? 'CRITICAL' : 'REQUIRES CONTEXT');
+    addRow('FHbF', fhbf, '%', 'Neonate > 20%; Adult < 2%', fhbf > 20 ? 'REQUIRES CONTEXT' : 'NORMAL');
+    addRow('pO₂', po2, 'mmHg', 'Highveld ~70–80 (on 21%)', po2 < 55 ? 'CRITICAL' : po2 < 70 ? 'LOW' : 'NORMAL');
+    addRow('SpO₂ / sO₂', so2, '%', '≥ 94% (90–95% preterm)', so2 < 90 ? 'CRITICAL' : so2 < 94 ? 'LOW' : 'NORMAL');
+    addRow('Albumin', alb, 'g/L', '35–50', alb < 25 ? 'LOW' : 'NORMAL');
+
+    // Run existing verified Highveld BLOOD_GAS_MODULE as secondary check
+    let engineRes = null;
+    if (window.BLOOD_GAS_MODULE && typeof window.BLOOD_GAS_MODULE.analyzeBloodGas === 'function' && (ph != null || pco2 != null || hco3 != null)) {
+      engineRes = window.BLOOD_GAS_MODULE.analyzeBloodGas({
+        sampleType: (opts && opts.sampleType) || 'arterial',
+        altitude: (opts && opts.altitude) || 'highveld',
+        patientType: 'paediatric',
+        fio2: (opts && opts.fio2) || '21',
+        ph: ph != null ? String(ph) : '',
+        pco2: pco2 != null ? String(pco2) : '',
+        po2: po2 != null ? String(po2) : '',
+        hco3: hco3 != null ? String(hco3) : '',
+        hco3Type: 'actual',
+        sbe: sbe != null ? String(sbe) : '',
+        na: na != null ? String(na) : '',
+        cl: cl != null ? String(cl) : '',
+        k: k != null ? String(k) : '',
+        albumin: alb != null ? String(alb) : '',
+        lac: lac != null ? String(lac) : '',
+        glu: glu != null ? String(glu) : '',
+        hb: hb != null ? String(hb) : '',
+        so2: so2 != null ? String(so2) : '',
+        bil: '',
+        ca: ca != null ? String(ca) : ''
+      });
+    }
+
+    const missing = BLOOD_GAS_FIELDS.filter(f => num(v[f.key]) == null).map(f => f.label);
+
+    return {
+      valid: rows.length > 0,
+      unit,
+      rows,
+      calculations,
+      ag,
+      corrAg,
+      winters,
+      correctedNa,
+      primaryDisturbance,
+      compensationStatus,
+      isNeonatalContext,
+      isSevereHyperK,
+      isSevereHypoNa,
+      isSaltWastingCahPattern,
+      alerts,
+      missing,
+      engineRes
+    };
+  }
+
+  // ============================================================================
+  // DETERMINISTIC BLOOD TEST / LAB REPORT ENGINE (Checkpoint 1 Core Gate)
+  // ============================================================================
+  function parseLabMeta(text) {
+    const src = String(text || '');
+    const ageM = src.match(/\bAge\s*[:=]?\s*([0-9]+\s*(?:days?|weeks?|months?|mo|years?|yr|y)\b)/i);
+    const dateM = src.match(/\bDate\s*[:=]?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/i);
+    return { age: ageM ? ageM[1].trim() : '', date: dateM ? dateM[1].trim() : '' };
+  }
+
+  function classifyLabStatus(testName, valStr, refStr) {
+    const n = num(String(valStr || '').replace(/[<>]/g, ''));
+    const t = String(testName || '').toLowerCase();
+    if (n == null) return 'REQUIRES CONTEXT';
+
+    // Critical clinical danger thresholds (always flagged regardless of lab printout)
+    if (/\b(potassium|k\+?)\b/.test(t) && (n >= 6.0 || n < 2.5)) return 'CRITICAL';
+    if (/\b(sodium|na\+?)\b/.test(t) && (n < 125 || n > 155)) return 'CRITICAL';
+    if (/\b(hb|haemoglobin|hemoglobin)\b/.test(t) && n < 7.0) return 'CRITICAL';
+    if (/plat|plt/.test(t) && n < 50) return 'CRITICAL';
+    if (/glu|hgt/.test(t) && (n < 2.6 || n > 18)) return 'CRITICAL';
+    if (/\binr\b/.test(t) && n >= 2.0) return 'CRITICAL';
+
+    if (!refStr) return 'REQUIRES CONTEXT';
+    const rangeM = String(refStr).match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
+    if (rangeM) {
+      const lo = parseFloat(rangeM[1]);
+      const hi = parseFloat(rangeM[2]);
+      if (n < lo) return 'LOW';
+      if (n > hi) return 'HIGH';
+      return 'NORMAL';
+    }
+    const ltM = String(refStr).match(/<\s*(\d+(?:\.\d+)?)/);
+    if (ltM) return n >= parseFloat(ltM[1]) ? 'HIGH' : 'NORMAL';
+    const gtM = String(refStr).match(/>\s*(\d+(?:\.\d+)?)/);
+    if (gtM) return n <= parseFloat(gtM[1]) ? 'LOW' : 'NORMAL';
+    return 'REQUIRES CONTEXT';
   }
 
   function parseLabTableText(text) {
     const lines = String(text || '').split(/\n+/);
     const rows = [];
-    // Matches lines like: "Hb: 8.4 g/dL (Lab Paed Ref: 11.0-14.0)" or "Sodium 129 mmol/L 135-145"
     const lineRe = /^([A-Za-z][A-Za-z0-9\s+\-\/()]{1,28}?)[\s:=]+([<>]?\d+(?:\.\d+)?)\s*([A-Za-zµ%\/0-9\^\-]+)?(?:\s*\(?(?:Lab\s*)?(?:Paed\s*)?(?:Ref[:\s]*)?([<>]?\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?)\)?)?/i;
     for (const rawLine of lines) {
       const line = rawLine.trim();
-      if (!line || line.length > 140 || /^(synthetic|subject|sample|findings|question)/i.test(line)) continue;
+      if (!line || line.length > 140 || /^(synthetic|subject|sample|findings|question|age:|date:)/i.test(line)) continue;
       const m = line.match(lineRe);
       if (!m) continue;
       const test = m[1].trim();
       const value = m[2].trim();
       const unit = (m[3] || '').trim();
       const refRange = (m[4] || '').trim();
-      const flag = computeLabFlag(value, refRange);
-      rows.push({ test, value, unit, refRange, flag });
+      const status = classifyLabStatus(test, value, refRange);
+      rows.push({ test, value, unit, refRange, status });
     }
     return rows;
   }
 
-  function computeLabFlag(valStr, refStr) {
-    const num = parseFloat(String(valStr || '').replace(/[<>]/g, ''));
-    if (!Number.isFinite(num) || !refStr) return 'Unverified Ref';
-    const rangeM = String(refStr).match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)/);
-    if (rangeM) {
-      const lo = parseFloat(rangeM[1]);
-      const hi = parseFloat(rangeM[2]);
-      if (num < lo) return 'LOW';
-      if (num > hi) return 'HIGH';
-      return 'Within Supplied Ref';
-    }
-    const ltM = String(refStr).match(/<\s*(\d+(?:\.\d+)?)/);
-    if (ltM) return num >= parseFloat(ltM[1]) ? 'HIGH' : 'Within Supplied Ref';
-    const gtM = String(refStr).match(/>\s*(\d+(?:\.\d+)?)/);
-    if (gtM) return num <= parseFloat(gtM[1]) ? 'LOW' : 'Within Supplied Ref';
-    return 'Unverified Ref';
-  }
-
-  function explainLabTest(testName) {
+  function explainLabParam(testName) {
     const t = String(testName || '').toLowerCase();
-    if (/\bhb\b|haemoglobin|hemoglobin/.test(t)) return LAB_EDUCATIONAL_GUIDE.hb.measures;
-    if (/\bwcc\b|\bwbc\b|white cell/.test(t)) return LAB_EDUCATIONAL_GUIDE.wcc.measures;
-    if (/plat|plt/.test(t)) return LAB_EDUCATIONAL_GUIDE.plt.measures;
-    if (/\bmcv\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.mcv.measures;
-    if (/sodium|\bna\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.na.measures;
-    if (/potassium|\bk\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.k.measures;
-    if (/urea/.test(t)) return LAB_EDUCATIONAL_GUIDE.urea.measures;
-    if (/creat/.test(t)) return LAB_EDUCATIONAL_GUIDE.creat.measures;
-    if (/\balt\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.alt.measures;
-    if (/\bast\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.ast.measures;
-    if (/\balp\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.alp.measures;
-    if (/\bggt\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.ggt.measures;
-    if (/bili/.test(t)) return LAB_EDUCATIONAL_GUIDE.bili.measures;
-    if (/alb/.test(t)) return LAB_EDUCATIONAL_GUIDE.alb.measures;
-    if (/\bcrp\b|c-reactive/.test(t)) return LAB_EDUCATIONAL_GUIDE.crp.measures;
-    if (/\bpct\b|procalcitonin/.test(t)) return LAB_EDUCATIONAL_GUIDE.pct.measures;
-    if (/\besr\b/.test(t)) return LAB_EDUCATIONAL_GUIDE.esr.measures;
-    return 'Verify paediatric age-specific reference interval from the issuing NHLS/laboratory report.';
+    for (const [k, desc] of Object.entries(LAB_GUIDE)) {
+      if (new RegExp(`\\b${k}|${k}`, 'i').test(t)) return desc;
+    }
+    return 'Verify age-appropriate paediatric reference interval on the issuing NHLS / laboratory report.';
   }
 
-  function extractClinicalTerms(text) {
-    const dict = [
-      'Hypoxaemia', 'Tachypnoea', 'Lower chest indrawing', 'Consolidation', 'Air bronchogram',
-      'Pleural effusion', 'Pneumothorax', 'Cardiomegaly', 'SVT', 'QTc', 'Acidosis', 'Alkalosis',
-      'Anion gap', 'Ketoacidosis', 'DKA', 'Hyperkalaemia', 'Hyponatraemia', 'AKI', 'Anaemia',
-      'Microcytic', 'Thrombocytopenia', 'Sepsis', 'Meningitis', 'Tuberculosis', 'SAM', 'Kwashiorkor',
-      'Cholestasis', 'Transaminitis', 'Amoxicillin-clavulanate', 'Rifampicin', 'Oxygen therapy'
-    ];
-    const hay = String(text || '').toLowerCase();
-    return dict.filter(term => hay.includes(term.toLowerCase()));
+  function computeLabsDeterministic(rows, meta) {
+    const cleanRows = (rows || []).map(r => {
+      const status = r.status || classifyLabStatus(r.test, r.value, r.refRange);
+      return {
+        parameter: r.test,
+        result: `${r.value}${r.unit ? ' ' + r.unit : ''}`,
+        refRange: r.refRange || 'Age-specific / N/A',
+        status,
+        raw: r
+      };
+    });
+
+    const critical = cleanRows.filter(r => r.status === 'CRITICAL');
+    const abnormal = cleanRows.filter(r => r.status === 'HIGH' || r.status === 'LOW');
+    const patterns = [];
+
+    const findVal = (re) => {
+      const hit = cleanRows.find(r => re.test(r.parameter));
+      return hit ? { row: hit, val: num(hit.raw.value) } : null;
+    };
+    const hb = findVal(/\bhb\b|haemoglobin/i);
+    const mcv = findVal(/\bmcv\b/i);
+    const creat = findVal(/creat/i);
+    const urea = findVal(/urea/i);
+    const k = findVal(/potassium|\bk\b/i);
+    const na = findVal(/sodium|\bna\b/i);
+    const crp = findVal(/\bcrp\b/i);
+    const inr = findVal(/\binr\b/i);
+
+    if (hb && (hb.row.status === 'CRITICAL' || hb.row.status === 'LOW')) {
+      patterns.push(mcv && mcv.row.status === 'LOW'
+        ? `Microcytic anaemia pattern (Hb ${hb.row.result}, MCV ${mcv.row.result}) — consider iron deficiency, chronic blood loss, or thalassaemia trait (confirm with reticulocyte count, peripheral smear, ferritin + CRP).`
+        : `Anaemia (Hb ${hb.row.result}) — correlate with age-specific Hb norms, haemodynamic stability, and reticulocyte response.`);
+    }
+    if ((creat && creat.row.status === 'HIGH') || (urea && urea.row.status === 'HIGH')) {
+      patterns.push(`Renal dysfunction / AKI pattern (Creatinine ${creat ? creat.row.result : 'N/A'}, Urea ${urea ? urea.row.result : 'N/A'}) — calculate height-based Bedside Schwartz eGFR, assess volume status, urine output, BP, and nephrotoxins.`);
+    }
+    if (k && (k.row.status === 'CRITICAL' || k.row.status === 'HIGH')) {
+      patterns.push(`Hyperkalaemia (${k.row.result}) — perform urgent 12-lead ECG, exclude haemolysis on repeat specimen, and initiate cardioprotection per SA STG/APLS if K⁺ ≥ 6.0 mmol/L or ECG changes.`);
+    }
+    if (na && (na.row.status === 'CRITICAL' || na.row.status === 'LOW')) {
+      patterns.push(`Hyponatraemia (${na.row.result}) — assess volume status, neurological signs, and cap Na⁺ rise at ≤ 8–10 mmol/L per 24 hours.`);
+    }
+    if (crp && crp.row.status === 'HIGH') {
+      patterns.push(`Elevated inflammatory marker (CRP ${crp.row.result}) — non-specific; correlate with focus of infection, cultures, and clinical sepsis criteria.`);
+    }
+    if (inr && (inr.row.status === 'CRITICAL' || inr.row.status === 'HIGH')) {
+      patterns.push(`Coagulopathy (INR ${inr.row.result}) — evaluate hepatic synthetic function, vitamin K deficiency, or DIC.`);
+    }
+
+    return {
+      valid: cleanRows.length > 0,
+      meta: meta || { age: '', date: '' },
+      rows: cleanRows,
+      critical,
+      abnormal,
+      patterns
+    };
   }
 
   // ============================================================================
-  // IMAGE PREP STUDIO (Rotate, Crop, Brightness/Contrast/Grayscale, Redact)
+  // 6-CARD CLINICAL SYNTHESIS BUILDER (LOCAL DETERMINISTIC + AI ENHANCEMENT)
   // ============================================================================
-  function renderEditedCanvas(fileObj, cb) {
-    if (!fileObj || fileObj.isPdf || !fileObj.rawDataUrl) { if (cb) cb(); return; }
-    const img = new Image();
-    img.onload = () => {
-      const rot = ((fileObj.rotation || 0) % 360 + 360) % 360;
-      const swap = rot === 90 || rot === 270;
-      const fullW = swap ? img.height : img.width;
-      const fullH = swap ? img.width : img.height;
 
-      // Apply crop preset
-      let sx = 0, sy = 0, sw = fullW, sh = fullH;
-      if (fileObj.cropPreset === 'center80') {
-        sx = Math.round(fullW * 0.1); sy = Math.round(fullH * 0.1);
-        sw = Math.round(fullW * 0.8); sh = Math.round(fullH * 0.8);
-      } else if (fileObj.cropPreset === 'top') {
-        sh = Math.round(fullH * 0.55);
-      } else if (fileObj.cropPreset === 'bottom') {
-        sy = Math.round(fullH * 0.45); sh = Math.round(fullH * 0.55);
+  // ============================================================================
+  // CHECKPOINT 2 — DETERMINISTIC PAEDIATRIC ECG ENGINE (AGE-BANDED + QTc)
+  // ============================================================================
+  const PAED_ECG_BANDS = [
+    { id: 'neonate', label: 'Neonate (0–28 days)', minDays: 0, maxDays: 28, hr: [100, 180], svtFloor: 220, pr: [80, 160], qrsMax: 80, axis: [30, 180] },
+    { id: 'infant', label: 'Infant (1–12 months)', minDays: 29, maxDays: 365, hr: [100, 160], svtFloor: 220, pr: [80, 160], qrsMax: 80, axis: [10, 120] },
+    { id: 'toddler', label: 'Toddler (1–3 years)', minDays: 366, maxDays: 1095, hr: [90, 150], svtFloor: 180, pr: [90, 160], qrsMax: 85, axis: [0, 110] },
+    { id: 'child', label: 'Child (3–8 years)', minDays: 1096, maxDays: 2920, hr: [70, 130], svtFloor: 180, pr: [100, 170], qrsMax: 90, axis: [0, 100] },
+    { id: 'older_child', label: 'Older Child (8–12 years)', minDays: 2921, maxDays: 4380, hr: [65, 115], svtFloor: 180, pr: [110, 180], qrsMax: 100, axis: [0, 90] },
+    { id: 'adolescent', label: 'Adolescent (12–18 years)', minDays: 4381, maxDays: 6935, hr: [60, 100], svtFloor: 160, pr: [120, 200], qrsMax: 110, axis: [-10, 90] }
+  ];
+
+  function resolvePaediatricEcgAgeBand(text) {
+    const s = String(text || '');
+    const mDays = s.match(/\b(\d{1,2})\s*[- ]?(?:day|days|d)(?:[- ]old)?\b/i);
+    if (mDays) {
+      const d = parseInt(mDays[1], 10);
+      return PAED_ECG_BANDS.find(b => d >= b.minDays && d <= b.maxDays) || PAED_ECG_BANDS[0];
+    }
+    const mWks = s.match(/\b(\d{1,2})\s*[- ]?(?:week|weeks|wk|wks)(?:[- ]old)?\b/i);
+    if (mWks) {
+      const d = parseInt(mWks[1], 10) * 7;
+      return PAED_ECG_BANDS.find(b => d >= b.minDays && d <= b.maxDays) || PAED_ECG_BANDS[1];
+    }
+    const mMos = s.match(/\b(\d{1,2})\s*[- ]?(?:month|months|mo|mos)(?:[- ]old)?\b/i);
+    if (mMos) {
+      const d = parseInt(mMos[1], 10) * 30;
+      return PAED_ECG_BANDS.find(b => d >= b.minDays && d <= b.maxDays) || PAED_ECG_BANDS[1];
+    }
+    const mYrs = s.match(/\b(\d{1,2})\s*[- ]?(?:year|years|yr|yrs|yo|y\/o)(?:[- ]old)?\b/i);
+    if (mYrs) {
+      const d = parseInt(mYrs[1], 10) * 365;
+      return PAED_ECG_BANDS.find(b => d >= b.minDays && d <= b.maxDays) || PAED_ECG_BANDS[5];
+    }
+    if (/\bneonate|newborn\b/i.test(s)) return PAED_ECG_BANDS[0];
+    if (/\binfant\b/i.test(s)) return PAED_ECG_BANDS[1];
+    return null;
+  }
+
+  function parseEcgText(text) {
+    const s = String(text || '');
+    const grabNum = (re) => {
+      const m = s.match(re);
+      return m ? m[1] : '';
+    };
+    const grabStr = (re) => {
+      const m = s.match(re);
+      return m ? m[1].trim() : '';
+    };
+    return {
+      hr: grabNum(/(?:HR|Heart\s*Rate|Ventricular\s*Rate)\s*[:=]?\s*(\d{2,3})\s*(?:bpm|\/?min)?/i),
+      pr: grabNum(/\bPR(?:\s*interval)?\s*[:=]?\s*(\d{2,3})\s*ms/i),
+      qrs: grabNum(/\bQRS(?:\s*duration)?\s*[:=]?\s*(\d{2,3})\s*ms/i),
+      qt: grabNum(/\bQT(?:\s*interval)?\s*[:=]?\s*(\d{2,3})\s*ms/i),
+      rr: grabNum(/\bRR(?:\s*interval)?\s*[:=]?\s*(\d{2,4})\s*ms/i),
+      axis: grabNum(/\bAxis\s*[:=]?\s*([+-]?\d{1,3})\s*(?:deg|°)?/i),
+      speed: grabNum(/(?:Speed|Paper\s*Speed)\s*[:=]?\s*(\d{2}(?:\.\d)?)\s*mm\/s/i),
+      calibration: grabNum(/(?:Calibration|Gain|Voltage)\s*[:=]?\s*(\d{1,2}(?:\.\d)?)\s*mm\/mV/i),
+      rhythm: grabStr(/\bRhythm\s*[:=]\s*([^\n]+)/i),
+      stT: grabStr(/\bST\s*\/?\s*T(?:\s*waves?)?\s*[:=]\s*([^\n]+)/i)
+    };
+  }
+
+  function computeEcgDeterministic(rawEcg, contextText) {
+    const band = resolvePaediatricEcgAgeBand(contextText);
+    const hr = num(rawEcg.hr);
+    const pr = num(rawEcg.pr);
+    const qrs = num(rawEcg.qrs);
+    const qt = num(rawEcg.qt);
+    const rrMs = num(rawEcg.rr) || (hr && hr > 0 ? round1(60000 / hr) : null);
+    const rrSec = rrMs ? rrMs / 1000 : null;
+    const axis = num(rawEcg.axis);
+    const speed = num(rawEcg.speed);
+    const cal = num(rawEcg.calibration);
+
+    const rows = [];
+    const calculations = [];
+    const alerts = [];
+    const missing = [];
+
+    if (speed !== null) {
+      const stdSpeed = Math.abs(speed - 25) < 0.5;
+      rows.push({ parameter: 'Paper Speed', result: `${speed} mm/s`, refRange: '25 mm/s (standard)', status: stdSpeed ? 'NORMAL' : 'HIGH', badge: 'EXTRACTED' });
+      if (!stdSpeed) alerts.push({ level: 'HIGH', code: 'ECG_SPEED', text: `Non-standard paper speed (${speed} mm/s) — recalculate intervals and HR before acting.` });
+    } else {
+      rows.push({ parameter: 'Paper Speed', result: 'Not stated', refRange: '25 mm/s (verify)', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+      missing.push('Paper speed (confirm 25 mm/s)');
+    }
+    if (cal !== null) {
+      const stdCal = Math.abs(cal - 10) < 0.5;
+      rows.push({ parameter: 'Calibration', result: `${cal} mm/mV`, refRange: '10 mm/mV (standard)', status: stdCal ? 'NORMAL' : 'HIGH', badge: 'EXTRACTED' });
+    } else {
+      missing.push('Calibration gain (confirm 10 mm/mV)');
+    }
+
+    let isSvtPattern = false;
+    let isSevereBrady = false;
+    let isWideComplexTachy = false;
+    if (hr !== null) {
+      if (band) {
+        let status = 'NORMAL';
+        if (hr >= band.svtFloor) status = 'CRITICAL';
+        else if (hr < 60 && (band.id === 'neonate' || band.id === 'infant')) status = 'CRITICAL';
+        else if (hr > band.hr[1]) status = 'HIGH';
+        else if (hr < band.hr[0]) status = 'LOW';
+        rows.push({ parameter: 'Heart Rate', result: `${hr} bpm`, refRange: `${band.hr[0]}–${band.hr[1]} bpm (${band.label})`, status, badge: 'EXTRACTED' });
+        if (hr >= band.svtFloor && (qrs === null || qrs <= band.qrsMax + 10) && !/wide/i.test(rawEcg.rhythm || '')) {
+          isSvtPattern = true;
+          alerts.push({ level: 'CRITICAL', code: 'PAED_SVT', text: `Suspected Paediatric SVT (HR ${hr} bpm ≥ ${band.svtFloor} bpm for ${band.label} with narrow QRS) — assess haemodynamic stability immediately per APLS 7e / SA STG.` });
+        }
+        if (hr > band.hr[1] && ((qrs !== null && qrs > band.qrsMax + 15) || /wide/i.test(rawEcg.rhythm || ''))) {
+          isWideComplexTachy = true;
+          alerts.push({ level: 'CRITICAL', code: 'PAED_VT', text: `Wide-complex tachycardia (HR ${hr} bpm, QRS ${qrs ? qrs + ' ms' : 'wide'}) — treat as Ventricular Tachycardia (VT) until proven otherwise per APLS 7e.` });
+        }
+        if (hr < 60 && (band.id === 'neonate' || band.id === 'infant' || band.id === 'toddler')) {
+          isSevereBrady = true;
+          alerts.push({ level: 'CRITICAL', code: 'PAED_BRADY', text: `Critical paediatric bradycardia (HR ${hr} bpm) — assess airway/oxygenation immediately; if poor perfusion with HR < 60 bpm start CPR per APLS 7e.` });
+        }
+      } else {
+        rows.push({ parameter: 'Heart Rate', result: `${hr} bpm`, refRange: 'Age required (paed)', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+        alerts.push({ level: 'HIGH', code: 'ECG_NO_AGE', text: 'Patient age not supplied — paediatric ECG normal ranges (HR, PR, QRS, axis, T-wave polarity) vary substantially with age. Never apply adult cutoffs blindly.' });
+        missing.push('Patient age (required for paediatric ECG norms)');
+      }
+    } else {
+      missing.push('Heart rate (bpm)');
+    }
+
+    if (pr !== null) {
+      if (band) {
+        const st = pr > band.pr[1] ? 'HIGH' : (pr < band.pr[0] ? 'LOW' : 'NORMAL');
+        rows.push({ parameter: 'PR Interval', result: `${pr} ms`, refRange: `${band.pr[0]}–${band.pr[1]} ms (${band.label})`, status: st, badge: 'EXTRACTED' });
+        if (st === 'LOW') alerts.push({ level: 'HIGH', code: 'SHORT_PR', text: `Short PR interval (${pr} ms) — screen for ventricular pre-excitation (WPW delta wave).` });
+        if (st === 'HIGH') alerts.push({ level: 'HIGH', code: 'LONG_PR', text: `Prolonged PR interval (${pr} ms) — first-degree AV block (consider myocarditis, rheumatic fever, hyperkalaemia, digoxin).` });
+      } else {
+        rows.push({ parameter: 'PR Interval', result: `${pr} ms`, refRange: 'Age required (paed)', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+      }
+    }
+
+    if (qrs !== null) {
+      if (band) {
+        const st = qrs > band.qrsMax + 20 ? 'CRITICAL' : (qrs > band.qrsMax ? 'HIGH' : 'NORMAL');
+        rows.push({ parameter: 'QRS Duration', result: `${qrs} ms`, refRange: `≤ ${band.qrsMax} ms (${band.label})`, status: st, badge: 'EXTRACTED' });
+      } else {
+        rows.push({ parameter: 'QRS Duration', result: `${qrs} ms`, refRange: 'Age required (paed)', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+      }
+    }
+
+    if (axis !== null) {
+      if (band) {
+        const st = (axis < band.axis[0] || axis > band.axis[1]) ? 'HIGH' : 'NORMAL';
+        rows.push({ parameter: 'QRS Axis', result: `${axis >= 0 ? '+' : ''}${axis}°`, refRange: `${band.axis[0]}° to +${band.axis[1]}° (${band.label})`, status: st, badge: 'EXTRACTED' });
+      } else {
+        rows.push({ parameter: 'QRS Axis', result: `${axis >= 0 ? '+' : ''}${axis}°`, refRange: 'Age required (paed)', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+      }
+    }
+
+    let qtcBazett = null;
+    let qtcFridericia = null;
+    let isLongQtc = false;
+    if (qt !== null) {
+      rows.push({ parameter: 'QT Interval (raw)', result: `${qt} ms`, refRange: 'Interpret via QTc', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+      if (rrSec && rrSec > 0) {
+        qtcBazett = Math.round(qt / Math.sqrt(rrSec));
+        qtcFridericia = Math.round(qt / Math.cbrt(rrSec));
+        const qtcStatus = qtcBazett >= 500 ? 'CRITICAL' : (qtcBazett >= 460 ? 'HIGH' : 'NORMAL');
+        calculations.push({
+          label: 'QTc (Bazett)',
+          result: `${qtcBazett} ms`,
+          formula: 'QT / √(RR_sec)',
+          inputs: `QT ${qt} ms, RR ${round2(rrSec)} s${hr ? ' (from HR ' + hr + ' bpm)' : ''}`,
+          status: qtcStatus,
+          assumption: hr && hr > 100 ? 'Bazett over-corrects at HR > 100 bpm; compare with Fridericia QTc.' : 'Standard paediatric QTc upper limit ~450–460 ms (neonate up to 470 ms).'
+        });
+        calculations.push({
+          label: 'QTc (Fridericia)',
+          result: `${qtcFridericia} ms`,
+          formula: 'QT / ∛(RR_sec)',
+          inputs: `QT ${qt} ms, RR ${round2(rrSec)} s`,
+          status: qtcFridericia >= 500 ? 'CRITICAL' : (qtcFridericia >= 460 ? 'HIGH' : 'NORMAL'),
+          assumption: 'More reliable than Bazett during paediatric tachycardia (HR > 100 bpm).'
+        });
+        rows.push({ parameter: 'QTc (Bazett)', result: `${qtcBazett} ms`, refRange: '< 450–460 ms (paed)', status: qtcStatus, badge: 'CALCULATED' });
+        rows.push({ parameter: 'QTc (Fridericia)', result: `${qtcFridericia} ms`, refRange: '< 450–460 ms (paed)', status: qtcFridericia >= 500 ? 'CRITICAL' : (qtcFridericia >= 460 ? 'HIGH' : 'NORMAL'), badge: 'CALCULATED' });
+
+        const effectiveQtc = (hr && hr > 120) ? qtcFridericia : qtcBazett;
+        if (effectiveQtc >= 460) {
+          isLongQtc = true;
+          alerts.push({
+            level: effectiveQtc >= 500 ? 'CRITICAL' : 'HIGH',
+            code: 'LONG_QTC',
+            text: `Prolonged QTc (${effectiveQtc} ms) — check serum K⁺, Mg²⁺, Ca²⁺, review QT-prolonging drugs (macrolides, ondansetron, antipsychotics), and arrange paediatric cardiology review.`
+          });
+        }
+      }
+    }
+
+    const fullStr = `${rawEcg.rhythm || ''} ${rawEcg.stT || ''} ${contextText || ''}`;
+    const isHyperKEcg = /peaked\s*t|tented\s*t|sine\s*wave|hyperkala?em/i.test(fullStr);
+    if (isHyperKEcg) {
+      alerts.push({ level: 'CRITICAL', code: 'ECG_HYPERK', text: 'Hyperkalaemia ECG pattern suspected (peaked T waves / conduction delay) — immediate IV Calcium Gluconate 10% cardioprotection + urgent serum K⁺ per SA STG.' });
+    }
+
+    if (rawEcg.rhythm) rows.push({ parameter: 'Rhythm Description', result: rawEcg.rhythm, refRange: 'Sinus rhythm', status: isSvtPattern || isWideComplexTachy ? 'CRITICAL' : (/sinus/i.test(rawEcg.rhythm) ? 'NORMAL' : 'REQUIRES CONTEXT'), badge: 'EXTRACTED' });
+    if (rawEcg.stT) rows.push({ parameter: 'ST / T-Wave', result: rawEcg.stT, refRange: 'V1–V3 T-inv normal <8y', status: isHyperKEcg || /elevat/i.test(rawEcg.stT) ? 'CRITICAL' : 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+
+    return {
+      valid: rows.length > 0,
+      ageBand: band,
+      hr, pr, qrs, qt, rrMs, axis, speed, cal,
+      qtcBazett, qtcFridericia,
+      isSvtPattern, isSevereBrady, isWideComplexTachy, isLongQtc, isHyperKEcg,
+      rows: san().sortRowsAbnormalFirst(rows),
+      calculations,
+      alerts,
+      missing
+    };
+  }
+
+  // ============================================================================
+  // CHECKPOINT 2 — DETERMINISTIC PAEDIATRIC X-RAY & IMAGING ENGINE
+  // ============================================================================
+  function computeImagingDeterministic(text, hasImage) {
+    const s = String(text || '');
+    const isUnsupported = detectUnsupportedImaging(s);
+    const rows = [];
+    const alerts = [];
+    const findings = [];
+    const differentials = [];
+    const missing = [];
+
+    if (isUnsupported) {
+      alerts.push({ level: 'CRITICAL', code: 'UNSUPPORTED_IMAGING', text: 'Diagnostic interpretation withheld: CT, MRI, and ultrasound are outside validated scanner scope. Refer for formal radiological / specialist reporting.' });
+      return { valid: false, isUnsupportedImaging: true, hasImage: !!hasImage, rows, alerts, findings, differentials, missing };
+    }
+
+    if (!hasImage) {
+      alerts.push({ level: 'HIGH', code: 'CXR_NO_IMAGE', text: 'No radiograph image attached (worksheet/text mode only) — never use OCR alone to interpret an X-ray. Attach the radiograph photo for Gemini Vision visual assessment.' });
+    }
+
+    const projMatch = s.match(/\b(AP\s*erect|PA\s*erect|AP\s*supine|AP\b|PA\b|lateral|supine|erect)\b/i);
+    const rotMatch = s.match(/Rotation\s*[:=]\s*([^|\n]+)/i);
+    const inspMatch = s.match(/Inspiration\s*[:=]\s*([^|\n]+)/i);
+    const penMatch = s.match(/Penetration\s*[:=]\s*([^|\n]+)/i);
+    const tubeMatch = s.match(/(?:Tubes?\s*\/?\s*Lines?|ETT|NG\s*tube|UAC|UVC)\s*[:=]\s*([^|\n]+)/i);
+
+    rows.push({
+      parameter: 'Projection / View',
+      result: projMatch ? projMatch[1].trim() : 'Not stated',
+      refRange: 'Note AP magnifies CTR',
+      status: projMatch ? (/AP|supine/i.test(projMatch[1]) ? 'REQUIRES CONTEXT' : 'NORMAL') : 'REQUIRES CONTEXT',
+      badge: 'EXTRACTED'
+    });
+    if (rotMatch) rows.push({ parameter: 'Rotation', result: rotMatch[1].trim(), refRange: 'Clavicles equidistant', status: /minimal|none|centred|centered|good/i.test(rotMatch[1]) ? 'NORMAL' : 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    if (inspMatch) rows.push({ parameter: 'Inspiration', result: inspMatch[1].trim(), refRange: '8–9 posterior ribs', status: /[89]|adequate|good/i.test(inspMatch[1]) ? 'NORMAL' : 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    if (penMatch) rows.push({ parameter: 'Penetration', result: penMatch[1].trim(), refRange: 'Vertebrae faintly seen', status: /adequate|good|normal/i.test(penMatch[1]) ? 'NORMAL' : 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    if (tubeMatch) rows.push({ parameter: 'Tubes & Lines', result: tubeMatch[1].trim(), refRange: 'Verify tip positions', status: /none|normal|satisfactory/i.test(tubeMatch[1]) ? 'NORMAL' : 'HIGH', badge: 'EXTRACTED' });
+    if (!projMatch && !rotMatch && !inspMatch) missing.push('Technical adequacy (RIPE: Rotation, Inspiration, Penetration, Projection)');
+
+    if (/tension\s*pneumothorax|mediastinal\s*shift|tracheal\s*deviation/i.test(s)) {
+      rows.push({ parameter: 'Pleura / Mediastinum', result: 'Suspected tension pneumothorax / shift', refRange: 'Midline trachea', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'CXR_TENSION_PTX', text: 'Suspected tension pneumothorax / mediastinal shift — immediate clinical needle decompression (APLS 7e) followed by intercostal drain.' });
+      findings.push('Possible tension pneumothorax / mediastinal shift');
+      differentials.push('Tension pneumothorax (immediate life-threatening emergency)');
+    } else if (/pneumothorax/i.test(s) && !/no\s+pneumothorax/i.test(s)) {
+      rows.push({ parameter: 'Pleura', result: 'Pneumothorax described', refRange: 'Lung markings to periphery', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'CXR_PTX', text: 'Pneumothorax flagged — assess SpO₂, respiratory distress, and haemodynamics urgently.' });
+      findings.push('Pneumothorax');
+      differentials.push('Pneumothorax (spontaneous, post-procedural, or barotrauma)');
+    }
+
+    if (/consolidation|air\s*bronchogram|lobar\s*opacit/i.test(s)) {
+      rows.push({ parameter: 'Lung Parenchyma', result: 'Focal consolidation / air bronchograms', refRange: 'Clear lung fields', status: 'HIGH', badge: 'EXTRACTED' });
+      findings.push('Focal alveolar consolidation / air bronchograms');
+      differentials.push('Bacterial community-acquired pneumonia (SA Paediatric STG Ch 15)');
+    }
+    if (/hilar|mediastinal\s*lymph|adenopath|miliary/i.test(s)) {
+      rows.push({ parameter: 'Hila / Mediastinum', result: /miliary/i.test(s) ? 'Miliary nodular pattern' : 'Hilar / mediastinal fullness', refRange: 'Normal hilar contours', status: /miliary/i.test(s) ? 'CRITICAL' : 'HIGH', badge: 'EXTRACTED' });
+      findings.push(/miliary/i.test(s) ? 'Miliary pattern' : 'Hilar / mediastinal fullness');
+      differentials.push('Paediatric Pulmonary Tuberculosis (high SA burden — check TB contact, TST/IGRA, Xpert Ultra, HIV status per SA STG)');
+    }
+    if (/pleural\s*effusion|blunting\s*of\s*costophrenic|meniscus/i.test(s) && !/no\s+(?:pleural\s+)?effusion/i.test(s)) {
+      rows.push({ parameter: 'Pleural Space', result: 'Pleural effusion / CP angle blunting', refRange: 'Sharp CP angles', status: 'HIGH', badge: 'EXTRACTED' });
+      findings.push('Pleural effusion');
+      differentials.push('Parapneumonic effusion / empyema or TB pleural effusion (consider bedside ultrasound confirmation)');
+    }
+    if (/hyperinflat|flattened\s*diaphragm|peribronchial/i.test(s)) {
+      rows.push({ parameter: 'Lung Volumes / Airways', result: 'Hyperinflation / peribronchial thickening', refRange: 'Normal lung volumes', status: 'HIGH', badge: 'EXTRACTED' });
+      findings.push('Hyperinflation / airway wall thickening');
+      differentials.push('Acute viral bronchiolitis or acute asthma exacerbation (SA Paediatric STG)');
+    }
+    if (/cardiomegal|pulmonary\s*oedema|bat[- ]wing/i.test(s) && !/normal\s+(?:cardiac|heart)/i.test(s)) {
+      rows.push({ parameter: 'Cardiomediastinal', result: 'Cardiomegaly / pulmonary oedema', refRange: 'CTR < 0.55 infant, < 0.50 child (PA)', status: 'HIGH', badge: 'EXTRACTED' });
+      findings.push('Cardiomegaly / pulmonary venous congestion');
+      differentials.push('Congestive cardiac failure / congenital heart disease / myocarditis (note: AP view artificially widens CTR)');
+    }
+
+    if (!findings.length) {
+      rows.push({ parameter: 'Radiographic Features', result: 'Awaiting visual review', refRange: '14-point systematic check', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    }
+
+    return {
+      valid: true,
+      isUnsupportedImaging: false,
+      hasImage: !!hasImage,
+      rows: san().sortRowsAbnormalFirst(rows),
+      alerts,
+      findings,
+      differentials,
+      missing
+    };
+  }
+
+  // ============================================================================
+  // CHECKPOINT 2 — DETERMINISTIC CLINICAL DOCUMENT & TEXTBOOK ENGINE
+  // ============================================================================
+  function computeDocumentDeterministic(text, kb) {
+    const s = String(text || '');
+    const rows = [];
+    const alerts = [];
+    const missing = [];
+
+    let docType = 'Clinical Document / Notes';
+    if (/discharge|ward\s*summary|admission\s*note|clerking|patient\s*summary/i.test(s)) docType = 'Ward / Clinical Note';
+    else if (/protocol|guideline|algorithm|flowchart|step\s*1/i.test(s)) docType = 'Clinical Protocol / Guideline';
+    else if (/mg\/kg|mcg\/kg|dose|dosing|table|formulary/i.test(s)) docType = 'Drug Dosing Table / Reference';
+    else if (/chapter|textbook|pathophysiology|edition|nelson|apls/i.test(s)) docType = 'Medical Textbook / Study Extract';
+
+    rows.push({ parameter: 'Document Type', result: docType, refRange: 'Auto-classified', status: 'NORMAL', badge: 'EXTRACTED' });
+
+    const ageM = s.match(/(\d{1,2}\s*[- ]?(?:day|week|month|year|yr|mo)s?(?:[- ]old)?)/i);
+    const wtM = s.match(/(\d{1,2}(?:\.\d)?\s*kg)\b/i);
+    const spo2M = s.match(/SpO[2₂]\s*[:=]?\s*(\d{2,3})\s*%/i);
+    const rrM = s.match(/\bRR\s*[:=]?\s*(\d{2,3})\s*(?:\/min|bpm)?/i);
+
+    if (ageM) rows.push({ parameter: 'Patient Age', result: ageM[1].trim(), refRange: 'Clinical context', status: 'NORMAL', badge: 'EXTRACTED' });
+    if (wtM) rows.push({ parameter: 'Patient Weight', result: wtM[1].trim(), refRange: 'For mg/kg dosing', status: 'NORMAL', badge: 'EXTRACTED' });
+    else if (/mg\/kg|dose|antibiotic|fluid/i.test(s)) missing.push('Patient weight (kg) required for exact paediatric dosing');
+
+    if (spo2M) {
+      const sp = parseInt(spo2M[1], 10);
+      const st = sp < 90 ? 'CRITICAL' : (sp < 92 ? 'HIGH' : 'NORMAL');
+      rows.push({ parameter: 'SpO₂', result: `${sp}%`, refRange: '≥ 92% (≥ 90% SA STG)', status: st, badge: 'EXTRACTED' });
+      if (sp < 90) alerts.push({ level: 'CRITICAL', code: 'DOC_HYPOXIA', text: `Hypoxaemia documented (SpO₂ ${sp}%) — immediate supplemental O₂ via nasal prongs/mask per SA Paediatric STG.` });
+    }
+    if (rrM) {
+      const rr = parseInt(rrM[1], 10);
+      rows.push({ parameter: 'Respiratory Rate', result: `${rr}/min`, refRange: 'Age-dependent WHO/STG', status: rr >= 50 ? 'HIGH' : 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    }
+    if (/indrawing|grunting|apnoea|cyanosis|letharg|shock|convulsion|sam\b|severe\s+acute\s+malnutrition/i.test(s)) {
+      rows.push({ parameter: 'Clinical Red Flags', result: 'Danger signs detected in text', refRange: 'None', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'DOC_RED_FLAG', text: 'Clinical danger signs detected (e.g., lower chest wall indrawing / hypoxaemia / shock / SAM) — prioritise urgent SA Paediatric STG severe-disease pathway.' });
+    }
+
+    const conflicts = (kb && kb.conflicts) || [];
+    conflicts.forEach((c, idx) => {
+      rows.push({ parameter: `SA STG Conflict #${idx + 1}`, result: c.topic, refRange: 'SA STG takes priority', status: 'CRITICAL', badge: 'CALCULATED' });
+      alerts.push({ level: 'CRITICAL', code: 'SA_CONFLICT', text: `SA Guideline Priority (${c.topic}): ${c.saRule}` });
+    });
+
+    return {
+      valid: s.length > 0,
+      docType,
+      charCount: s.length,
+      conflicts,
+      rows: san().sortRowsAbnormalFirst(rows),
+      alerts,
+      missing
+    };
+  }
+
+  function buildSixCardsLocal(modality, combinedText, kb) {
+    const allowedRefs = kb.allowedReferences || [];
+    const isUnsupported = (modality === 'cxr' && (state.modalitySubtype === 'ct_mri_us' || detectUnsupportedImaging(combinedText)));
+
+    if (modality === 'blood_gas') {
+      const parsed = parseBloodGasText(combinedText);
+      Object.keys(parsed).forEach(k => {
+        if (k === '_unit') { state.bgUnit = parsed._unit; return; }
+        if (!state.bgValues[k]) state.bgValues[k] = parsed[k];
+      });
+      const det = computeBloodGasDeterministic(state.bgValues, { unit: state.bgUnit, sampleType: state.bgSampleType, altitude: state.bgAltitude, fio2: state.bgFio2 });
+      state.bgDet = det;
+
+      const whatThisMeans = [
+        `**Primary Disturbance:** ${det.primaryDisturbance}.`,
+        `**Compensation:** ${det.compensationStatus}`,
+        det.correctedNa != null ? `**Sodium Correction:** Measured Na⁺ ${state.bgValues.na} mmol/L corrects to **${det.correctedNa} mmol/L** (SA STG formula) — ${det.isSevereHypoNa ? 'confirms **true severe hyponatraemia** (do not misattribute to mild hyperglycaemia).' : 'correlate with hydration status.'}` : '',
+        det.isSaltWastingCahPattern ? `**High-Priority Neonatal Differential:** FHbF ${state.bgValues.fhbf}% (> 20%) + severe hyponatraemia (Na⁺ ${state.bgValues.na}) + severe hyperkalaemia (K⁺ ${state.bgValues.k}) + severe metabolic acidosis (pH ${state.bgValues.ph}) strongly warrants **ruling out Salt-Wasting CAH / Adrenal Crisis** alongside neonatal sepsis, obstructive uropathy / pseudohypoaldosteronism, and inborn errors of metabolism (requires bedside clinical exam and confirmatory endocrine bloods).` : '',
+        det.missing.length ? `**Missing / Unverified Context:** Not supplied (never inferred): ${det.missing.join(', ')}.` : ''
+      ].filter(Boolean).join('\n\n');
+
+      const actions = [];
+      actions.push('**1. Airway, Breathing & Circulation (APLS 7e):** Assess airway patency, work of breathing, SpO₂, capillary refill, pulses, and perfusion; apply high-flow O₂ if hypoxaemic or shocked and establish IV/IO access.');
+      if (det.isSevereHyperK) {
+        actions.push('**2. Urgent Hyperkalaemia Cardioprotection (K⁺ ≥ 6.0 mmol/L):** Place on continuous cardiac monitor + perform immediate 12-lead ECG. If peaked T waves, widened QRS, or K⁺ ≥ 6.5 mmol/L, give **IV Calcium Gluconate 10% 0.5 mL/kg slow IV over 5–10 min (max 10 mL)** per SA STG / APLS 7e / Bara PICU formulary, followed by K⁺-shifting therapy (nebulised Salbutamol and/or IV Dextrose-Insulin per SA STG protocol).');
+      }
+      if (det.isSaltWastingCahPattern) {
+        actions.push('**3. Neonatal Salt-Wasting Adrenal Crisis Resuscitation:** Give isotonic **0.9% Sodium Chloride** fluid resuscitation per SA STG shock/dehydration protocol (avoid K⁺-containing fluids!), collect pre-steroid bloods (17-OHP, cortisol, ACTH, renin/aldosterone, blood culture) ONLY if immediate without delaying care, and administer **IV Hydrocortisone** per SA STG / Bara PICU adrenal crisis dosing alongside empiric neonatal sepsis antibiotics.');
+      } else if (det.isSevereHypoNa) {
+        actions.push('**3. Severe Hyponatraemia Safety:** Assess for seizures/encephalopathy (3% Hypertonic Saline per SA STG/APLS only if symptomatic hyponatraemic seizures); otherwise correct slowly with isotonic fluids and strictly cap Na⁺ rise at **≤ 8–10 mmol/L per 24 hours**.');
+      }
+      actions.push('**4. Urgent Confirmatory Bloods & Escalation:** Send formal laboratory U&E (to exclude haemolysed K⁺), FBC, CRP, blood culture, serum albumin (to correct Anion Gap), glucose, and call Paediatric Registrar / PICU senior immediately.');
+
+      const aims = [
+        det.isSevereHyperK ? '• **Stabilise Myocardium & Shift K⁺:** IV Calcium Gluconate raises cardiac threshold potential immediately (does not lower serum K⁺); Salbutamol/Insulin-Dextrose shifts K⁺ intracellularly while definitive renal/GI elimination proceeds.' : '',
+        det.isSevereHypoNa ? '• **Protect Brain from Osmotic Shifts:** Restore intravascular volume with 0.9% NaCl while keeping Na⁺ rise **≤ 8–10 mmol/L in 24 hours** to prevent osmotic demyelination / cerebral oedema.' : '',
+        '• **Restore Perfusion & Clear Lactate:** Correct shock and oxygen delivery; monitor serial capillary refill, urine output (≥ 1–2 mL/kg/hr), and downward lactate trend.',
+        '• **Prevent Respiratory Decompensation:** Track RR, effort, and serial pCO₂ closely — repeat blood gas + K⁺ + Na⁺ + glucose in **30–60 minutes** after initial intervention.'
+      ].filter(Boolean).join('\n');
+
+      const wardNote = [
+        `ASSESSMENT: ${det.primaryDisturbance}.`,
+        `EXTRACTED GAS: pH ${state.bgValues.ph || 'N/A'}, pCO₂ ${state.bgValues.pco2 || 'N/A'} ${state.bgUnit}, HCO₃⁻ ${state.bgValues.hco3 || 'N/A'} mmol/L, BE ${state.bgValues.sbe || 'N/A'}, Na⁺ ${state.bgValues.na || 'N/A'}, K⁺ ${state.bgValues.k || 'N/A'}, Cl⁻ ${state.bgValues.cl || 'N/A'}, Lac ${state.bgValues.lac || 'N/A'}, Glu ${state.bgValues.glu || 'N/A'}${state.bgValues.fhbf ? ', FHbF ' + state.bgValues.fhbf + '%' : ''}.`,
+        `CALCULATED: ${det.calculations.map(c => `${c.label} ${c.result}`).join(' | ') || 'Pending values'}.`,
+        `IMMEDIATE PLAN: ABCs + cardiac monitor/ECG; ${det.isSevereHyperK ? 'IV Calcium Gluconate 10% + K⁺-shifting therapy per SA STG; ' : ''}${det.isSaltWastingCahPattern ? '0.9% NaCl resuscitation + IV Hydrocortisone + empiric neonatal sepsis cover (rule out salt-wasting CAH); ' : 'isotonic fluid resuscitation per SA STG; '}senior paediatric/PICU review.`,
+        `INVESTIGATIONS: Formal U&E (exclude haemolysis), FBC, CRP, blood culture, albumin, glucose${det.isSaltWastingCahPattern ? ', pre-steroid 17-OHP/cortisol' : ''}.`,
+        `MONITORING & ESCALATION: Repeat gas, K⁺, Na⁺, HGT in 30–60 min; cap Na⁺ rise ≤ 8–10 mmol/L/24h; escalate to PICU if worsening pCO₂, refractory K⁺, arrhythmias, or shock.`
+      ].join('\n');
+
+      return {
+        mode: 'local',
+        modality,
+        qualityNote: state.files.length ? `${state.files.length} file(s) loaded — confirm extracted values below.` : 'Confirmed structured blood gas values.',
+        tableRows: det.rows,
+        calculations: det.calculations,
+        alerts: det.alerts,
+        cards: { whatThisMeans, immediateActions: actions.join('\n\n'), treatmentAims: aims, wardNotes: wardNote },
+        kb,
+        citationAudit: { ok: true, unverified: [], hasRawLatex: false }
+      };
+    }
+
+    if (['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(modality)) {
+      const parsedRows = parseLabTableText(combinedText);
+      const parsedMeta = parseLabMeta(combinedText);
+      if (parsedRows.length && !state.labRows.length) state.labRows = parsedRows;
+      if (parsedMeta.age && !state.labMeta.age) state.labMeta.age = parsedMeta.age;
+      if (parsedMeta.date && !state.labMeta.date) state.labMeta.date = parsedMeta.date;
+
+      const det = computeLabsDeterministic(state.labRows, state.labMeta);
+      state.labDet = det;
+
+      const whatThisMeans = [
+        det.patterns.length ? det.patterns.map(p => `• ${p}`).join('\n') : 'All extracted parameters with supplied reference ranges are within range or require age-specific paediatric intervals.',
+        det.rows.length ? '\n**What Each Abnormal / Key Parameter Measures:**\n' + det.rows.slice(0, 6).map(r => `• **${r.parameter}:** ${explainLabParam(r.parameter)}`).join('\n') : '',
+        '\n**Clinical Uncertainty:** Never diagnose a condition from an isolated laboratory value; always verify age-appropriate paediatric reference intervals from the issuing NHLS / laboratory report.'
+      ].filter(Boolean).join('\n');
+
+      const actions = [
+        det.critical.length ? `**1. Address Critical Values Immediately (${det.critical.map(c => `${c.parameter} ${c.result}`).join(', ')}):** Assess ABCs, perfusion, and haemodynamic stability immediately; obtain 12-lead ECG if K⁺ ≥ 6.0 mmol/L and discuss urgent transfusion/resuscitation thresholds per SA Paediatric STG.` : '**1. Correlate with Bedside Examination:** Assess perfusion, hydration, pallor, jaundice, blood pressure, and urine output.',
+        '**2. Confirm Age-Specific Paediatric Reference Intervals:** Do not apply adult cutoffs to children (especially Hb, MCV, ALP, creatinine, and WCC differential).',
+        '**3. Targeted Follow-Up Workup:** Consider pattern-specific confirmatory tests (e.g., reticulocyte count/smear/iron studies for microcytic anaemia; Bedside Schwartz eGFR/urine dipstick for AKI; conjugated bilirubin/INR/glucose for LFT derangement).'
+      ].join('\n\n');
+
+      const aims = [
+        '• **Prevent Acute Organ / Arrhythmic Harm:** Stabilise dangerous K⁺, Na⁺, severe anaemia, or hypoglycaemia before pursuing non-urgent diagnostics.',
+        '• **Identify Reversible Causes:** Distinguish pre-renal vs intrinsic AKI, nutritional vs haemolytic anaemia, and infectious vs non-infectious inflammation.',
+        '• **Trend Response:** Repeat critical electrolytes/Hb/renal function per SA STG monitoring intervals to verify safe trajectory.'
+      ].join('\n');
+
+      const wardNote = [
+        `ASSESSMENT: Paediatric lab review${det.meta.age ? ' (Age: ' + det.meta.age + ')' : ''}${det.meta.date ? ' [' + det.meta.date + ']' : ''}.`,
+        `CRITICAL / ABNORMAL RESULTS: ${[...det.critical, ...det.abnormal].map(r => `${r.parameter} ${r.result} [${r.status}]`).join(' | ') || 'None flagged against supplied refs'}.`,
+        `KEY PATTERNS: ${det.patterns.join(' ') || 'Correlate with clinical picture and age-appropriate refs.'}`,
+        `IMMEDIATE PLAN: Clinical reassessment + verify paediatric reference ranges + targeted confirmatory workup per SA Paediatric STG.`,
+        `MONITORING: Repeat abnormal/critical labs per clinical urgency and escalate to senior registrar if deteriorating.`
+      ].join('\n');
+
+      return {
+        mode: 'local',
+        modality,
+        qualityNote: `${det.rows.length} parameter(s) extracted${det.meta.age ? ' • Age: ' + det.meta.age : ''}${det.meta.date ? ' • Date: ' + det.meta.date : ''}.`,
+        tableRows: det.rows,
+        calculations: [],
+        alerts: det.critical.map(c => ({ level: 'CRITICAL', code: 'LAB_CRIT', text: `Critical value: ${c.parameter} = ${c.result} (Ref: ${c.refRange})` })),
+        cards: { whatThisMeans, immediateActions: actions, treatmentAims: aims, wardNotes: wardNote },
+        kb,
+        citationAudit: { ok: true, unverified: [], hasRawLatex: false }
+      };
+    }
+
+    // MODALITY C: PAEDIATRIC ECG (CHECKPOINT 2 — DETERMINISTIC AGE-BANDED + QTc)
+    if (modality === 'ecg') {
+      const parsedEcg = parseEcgText(combinedText);
+      const det = computeEcgDeterministic(parsedEcg, combinedText);
+      state.ecgDet = det;
+
+      const whatParts = [];
+      if (det.ageBand) whatParts.push(`Age band applied: **${det.ageBand.label}** (paediatric norms enforced; adult cutoffs are never applied blindly).`);
+      else whatParts.push('**Age not provided:** Age-dependent ECG parameters (HR, PR, QRS, axis, V1–V3 T-wave polarity) are marked **REQUIRES CONTEXT** until patient age is confirmed.');
+      if (det.isSvtPattern) whatParts.push(`**Primary Threat — Suspected Paediatric SVT:** Regular narrow-complex tachycardia (HR ${det.hr} bpm) exceeding the ${det.ageBand.label} SVT threshold (${det.ageBand.svtFloor} bpm).`);
+      if (det.isWideComplexTachy) whatParts.push('**Primary Threat — Wide-Complex Tachycardia:** Treat as Ventricular Tachycardia (VT) until proven otherwise per APLS 7e.');
+      if (det.isSevereBrady) whatParts.push(`**Primary Threat — Critical Bradycardia:** HR ${det.hr} bpm — in paediatrics, bradycardia is most commonly secondary to hypoxia.`);
+      if (det.isLongQtc) whatParts.push(`**Repolarisation Threat — Prolonged QTc:** Bazett ${det.qtcBazett} ms / Fridericia ${det.qtcFridericia} ms — risk of Torsades de Pointes.`);
+      if (det.isHyperKEcg) whatParts.push('**Electrolyte Threat — Hyperkalaemia ECG Pattern:** Peaked T waves / conduction delay require immediate myocardial stabilisation.');
+      if (!det.isSvtPattern && !det.isWideComplexTachy && !det.isSevereBrady && !det.isLongQtc && !det.isHyperKEcg) {
+        whatParts.push('Systematic paediatric ECG review active (rate, rhythm, P waves, PR, QRS, QTc, axis, ST/T). Confirm paper speed (25 mm/s) and calibration (10 mm/mV), and correlate with bedside perfusion.');
+      }
+      if (state.files.length && !hasLiveVision()) whatParts.push('*Note: Offline mode active — connect Gemini Vision for automated waveform extraction from the ECG photograph.*');
+
+      const actions = [];
+      actions.push('1. **Bedside ABCs & Haemodynamic Check:** Assess airway, breathing, work of breathing, capillary refill, pulses, blood pressure, and mental status immediately.');
+      if (det.isSvtPattern) {
+        actions.push('2. **If Shocked / Decompensated (APLS 7e / SA STG):** Immediate **synchronised DC cardioversion** (1 J/kg, then 2 J/kg if unsuccessful) with sedation if conscious without delaying shock.');
+        actions.push('3. **If Stable (No Shock):** Attempt **vagal manoeuvres** (ice-cold water bag to face for 15–20 s in infants; Valsalva in older children) while preparing IV access.');
+        actions.push('4. **First-Line Drug (Stable SVT):** Rapid IV **Adenosine 0.1 mg/kg** (max 6 mg) via large proximal vein + immediate saline flush with continuous rhythm strip; if unsuccessful, **0.2 mg/kg** (max 12 mg) per SA STG / APLS 7e.');
+      } else if (det.isWideComplexTachy) {
+        actions.push('2. **Wide-Complex Tachycardia (APLS 7e):** Check pulse immediately. If pulseless → defibrillate 4 J/kg. If pulse present with shock → synchronised cardioversion 1 J/kg → 2 J/kg. Call senior cardiology/PICU.');
+      } else if (det.isSevereBrady) {
+        actions.push('2. **Oxygenate & Ventilate First:** Open airway, give 100% O₂, support ventilation. If HR remains < 60 bpm with poor perfusion → start **CPR** and give **Adrenaline 10 mcg/kg IV/IO** (APLS 7e).');
+      } else {
+        actions.push('2. **Verify Calibration & Lead Placement:** Confirm 25 mm/s speed, 10 mm/mV gain, and limb/precordial lead positioning (including V3R/V4R if neonatal/CHD suspected).');
+      }
+      if (det.isLongQtc || det.isHyperKEcg) {
+        actions.push('5. **Urgent Electrolytes & Medication Review:** Send urgent blood gas / U&E (K⁺, Ca²⁺, Mg²⁺); stop QT-prolonging drugs; if hyperkalaemia ECG changes present, give IV **Calcium Gluconate 10%** per SA STG.');
+      }
+      actions.push(`${actions.length + 1}. **Repeat 12-Lead ECG & Senior Review:** Obtain a post-intervention 12-lead ECG (check for WPW delta wave after SVT conversion) and discuss with senior registrar / paediatric cardiology.`);
+
+      const aims = [
+        '• **Restore Stable Sinus Perfusion:** Terminate re-entry tachycardia (AVRT/AVNRT) or correct hypoxia-driven bradycardia before cardiac output fails.',
+        '• **Prevent Arrhythmic Deterioration:** Maintain normal K⁺, Mg²⁺, and Ca²⁺ and avoid QT-prolonging medications when QTc is prolonged.',
+        '• **Age-Accurate Interpretation:** Avoid unnecessary alarm from normal paediatric variants (e.g., physiologic RV dominance in neonates, juvenile T-wave inversions in V1–V3 in children < 8 years).',
+        '• **Monitoring:** Continuous 3-lead ECG + pulse oximetry during intervention; repeat 12-lead ECG after rhythm conversion or electrolyte correction.'
+      ].join('\n');
+
+      const wardNote = [
+        `ASSESSMENT: Paediatric 12-lead ECG review${det.ageBand ? ' (' + det.ageBand.label + ')' : ' (Age pending)'}.`,
+        `KEY METRICS: ${det.rows.slice(0, 6).map(r => `${r.parameter} ${r.result} [${r.status}]`).join(' | ') || 'Awaiting measurements'}.`,
+        det.calculations.length ? `CALCULATED QTc: ${det.calculations.map(c => `${c.label} = ${c.result}`).join(' | ')}.` : '',
+        `IMMEDIATE PLAN: ${det.isSvtPattern ? 'Assess stability -> Vagal manoeuvres / Adenosine 0.1->0.2 mg/kg rapid IV push (or synchronised DC shock 1->2 J/kg if shocked) per APLS 7e / SA STG.' : 'Bedside ABCs, verify age norms & calibration, check electrolytes, senior review.'}`,
+        'MONITORING: Continuous cardiac monitor + SpO₂; repeat 12-lead ECG post-intervention and escalate immediately if haemodynamic instability.'
+      ].filter(Boolean).join('\n');
+
+      return {
+        mode: 'local',
+        modality,
+        isUnsupportedImaging: false,
+        qualityNote: `Paediatric ECG engine${det.ageBand ? ' • ' + det.ageBand.label : ' • Age not provided (paediatric guardrail active)'}${det.missing.length ? ' • Missing: ' + det.missing.join(', ') : ''}.`,
+        tableRows: det.rows,
+        calculations: det.calculations,
+        alerts: det.alerts,
+        cards: { whatThisMeans: whatParts.join('\n\n'), immediateActions: actions.join('\n'), treatmentAims: aims, wardNotes: wardNote },
+        kb,
+        citationAudit: { ok: true, unverified: [], hasRawLatex: false }
+      };
+    }
+
+    // MODALITY D: PAEDIATRIC X-RAY & MEDICAL IMAGING (CHECKPOINT 2)
+    if (modality === 'cxr') {
+      const hasImg = state.files.some(f => !f.isPdf);
+      const det = computeImagingDeterministic(combinedText, hasImg);
+      state.imagingDet = det;
+
+      if (det.isUnsupportedImaging) {
+        return {
+          mode: 'local',
+          modality,
+          isUnsupportedImaging: true,
+          qualityNote: 'CT/MRI/Ultrasound guardrail active — diagnostic interpretation withheld.',
+          tableRows: [],
+          calculations: [],
+          alerts: det.alerts,
+          cards: {
+            whatThisMeans: 'CT, MRI, and ultrasound require modality-specific validated radiological reporting. Diagnostic interpretation is explicitly withheld to protect patient safety.',
+            immediateActions: '1. Correlate with bedside ABCs and clinical examination.\n2. Arrange formal radiology or paediatric specialist review of the original DICOM/PACS study.\n3. Do not base invasive or drug decisions on unvalidated AI reading of CT/MRI/ultrasound.',
+            treatmentAims: '• Prevent missed intracranial, abdominal, or vascular pathology from unvalidated imaging tools.',
+            wardNotes: 'ASSESSMENT: Non-CXR imaging (CT/MRI/Ultrasound) — diagnostic AI interpretation withheld per safety guardrail.\nPLAN: Formal radiology / senior specialist review.'
+          },
+          kb,
+          citationAudit: { ok: true, unverified: [], hasRawLatex: false }
+        };
       }
 
-      const maxDim = 1400;
-      const scale = Math.min(1, maxDim / Math.max(sw, sh));
-      const outW = Math.max(1, Math.round(sw * scale));
-      const outH = Math.max(1, Math.round(sh * scale));
+      const whatParts = [];
+      whatParts.push(hasImg
+        ? '**Paediatric Chest Radiograph Review:** Systematic 14-point RIPE-ABCDE assessment (technical adequacy, tubes/lines, observable features, and ranked South African paediatric differentials).'
+        : '**Text / Worksheet Structured Review (No Radiograph Attached):** Never use OCR alone to interpret an X-ray. Attach the radiograph photograph for Gemini Vision visual assessment.');
+      if (det.findings.length) whatParts.push(`**Observable Features Noted:** ${det.findings.join('; ')}.`);
+      if (det.differentials.length) whatParts.push(`**Ranked SA Paediatric Differentials:**\n${det.differentials.map((d, i) => `${i + 1}. ${d}`).join('\n')}`);
+      whatParts.push('**Limitations:** Plain chest radiographs cannot exclude early pneumonia, mild bronchiolitis, or microbiologically confirmed TB on their own — always correlate with SpO₂, respiratory rate, work of breathing, and clinical history.');
 
-      const tmp = document.createElement('canvas');
-      tmp.width = fullW; tmp.height = fullH;
-      const tctx = tmp.getContext('2d');
-      tctx.filter = `brightness(${fileObj.brightness || 100}%) contrast(${fileObj.contrast || 100}%)${fileObj.grayscale ? ' grayscale(100%)' : ''}`;
-      tctx.translate(fullW / 2, fullH / 2);
-      tctx.rotate((rot * Math.PI) / 180);
-      tctx.drawImage(img, -img.width / 2, -img.height / 2);
-
-      const out = document.createElement('canvas');
-      out.width = outW; out.height = outH;
-      const octx = out.getContext('2d');
-      octx.drawImage(tmp, sx, sy, sw, sh, 0, 0, outW, outH);
-
-      // Re-apply redaction strokes stored as normalized rects [{x,y,w,h}]
-      octx.fillStyle = '#000000';
-      (fileObj.redactions || []).forEach(r => {
-        octx.fillRect(r.x * outW, r.y * outH, r.w * outW, r.h * outH);
-      });
-
-      fileObj.editedDataUrl = out.toDataURL('image/jpeg', 0.88);
-      if (cb) cb();
-    };
-    img.src = fileObj.rawDataUrl;
-  }
-
-  function bindCanvasEvents() {
-    const imgEl = document.getElementById('scannerPrepImage');
-    if (!imgEl || !state.redactMode) return;
-    const f = state.files[state.activeFileIdx];
-    if (!f || f.isPdf) return;
-
-    let drawing = false;
-    const addDot = (clientX, clientY) => {
-      const rect = imgEl.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const nx = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      const ny = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-      if (!f.redactions) f.redactions = [];
-      f.redactions.push({ x: Math.max(0, nx - 0.045), y: Math.max(0, ny - 0.025), w: 0.09, h: 0.05 });
-      renderEditedCanvas(f, () => {
-        const el = document.getElementById('scannerPrepImage');
-        if (el) el.src = f.editedDataUrl;
-      });
-    };
-
-    imgEl.onmousedown = (e) => { e.preventDefault(); drawing = true; addDot(e.clientX, e.clientY); };
-    imgEl.onmousemove = (e) => { if (drawing) addDot(e.clientX, e.clientY); };
-    window.onmouseup = () => { drawing = false; };
-    imgEl.ontouchstart = (e) => {
-      if (e.touches && e.touches[0]) { e.preventDefault(); drawing = true; addDot(e.touches[0].clientX, e.touches[0].clientY); }
-    };
-    imgEl.ontouchmove = (e) => {
-      if (drawing && e.touches && e.touches[0]) { e.preventDefault(); addDot(e.touches[0].clientX, e.touches[0].clientY); }
-    };
-    imgEl.ontouchend = () => { drawing = false; };
-  }
-
-  // ============================================================================
-  // MULTIMODAL VISION PROMPT BUILDER & API CALLER (GEMINI 2.5 FLASH)
-  // ============================================================================
-  function buildModalityInstructions(cat) {
-    if (cat === 'cxr') {
-      return [
-        'MODALITY: CHEST X-RAY / MEDICAL IMAGING.',
-        'First check whether the uploaded image is CT, MRI, or Ultrasound: if it is CT, MRI, or Ultrasound, explicitly refuse diagnostic interpretation because this educational model is not validated for CT/MRI/Ultrasound, and state limitations only.',
-        'For a Chest X-Ray (where quality permits), systematically cover ALL 14 items:',
-        '1) Image quality & technical limitations; 2) Positioning & projection (AP/PA/erect/supine); 3) Rotation; 4) Inspiration; 5) Exposure; 6) Airway & central structures; 7) Lung fields; 8) Pleura; 9) Cardiac silhouette; 10) Mediastinum; 11) Diaphragm; 12) Bones & visible soft tissues; 13) Visible abnormalities; 14) Important findings that cannot be confidently assessed.',
-        'Clearly separate DIRECTLY OBSERVED features from POSSIBLE radiological patterns & differentials. Never invent findings when unclear.'
+      const actions = [
+        '1. **Bedside Oxygenation & Work of Breathing:** Check SpO₂ (target ≥ 92% / ≥ 90% per SA Paediatric STG; note Highveld altitude baseline), RR, indrawing, and mental status.',
+        det.alerts.some(a => a.code === 'CXR_TENSION_PTX')
+          ? '2. **EMERGENCY — Tension Pneumothorax:** Immediate needle thoracocentesis (APLS 7e) followed by intercostal drain insertion; do not delay for repeat imaging.'
+          : '2. **Verify Lines & Tubes First (if present):** Confirm ETT tip (mid-trachea, T2–T4), NG tube below diaphragm, and central/umbilical line positions before adjusting therapy.',
+        '3. **SA Paediatric STG Pathway:** If bacterial pneumonia suspected, classify severity (tachypnoea vs lower chest wall indrawing vs danger signs) and initiate age/severity-appropriate SA STG antibiotics + oxygen.',
+        '4. **South African TB Screen (if hilar fullness, persistent opacity, or contact):** Document TB household contact, HIV status, TST/IGRA, and send induced sputum / gastric aspirate / stool for Xpert MTB/RIF Ultra per SA STG.',
+        '5. **Senior / Radiology Review:** Escalate any hypoxia, effusion, pneumothorax, or uncertain radiographic sign to a senior registrar or radiologist.'
       ].join('\n');
-    }
-    if (cat === 'ecg') {
-      return [
-        'MODALITY: PAEDIATRIC ECG TRACING.',
-        'Systematically cover ALL 14 items where assessable:',
-        '1) Calibration & quality (speed mm/s, voltage mm/mV, artefact); 2) Heart rate; 3) Rhythm; 4) Regularity; 5) P-wave characteristics; 6) PR interval; 7) QRS duration & morphology; 8) QT & QTc (state correction formula e.g. Bazett if calculated); 9) Cardiac axis; 10) ST segments; 11) T waves; 12) Other relevant intervals; 13) Possible abnormalities; 14) Important limitations.',
-        'CRITICAL PAEDIATRIC RULE: Discuss paediatric age-dependent ECG norms (HR, PR, QRS, right-axis in infancy, juvenile T-wave inversion V1–V3). NEVER apply adult reference ranges indiscriminately to children. Clearly distinguish observed features from possible interpretations.'
+
+      const aims = [
+        '• **Correct Hypoxaemia & Reduce Work of Breathing:** Maintain adequate tissue oxygen delivery while preventing respiratory fatigue.',
+        '• **Treat Reversible Causes Promptly:** Targeted antimicrobials for bacterial CAP, timely drainage for tension pneumothorax/empyema, and early TB workup in high-burden SA settings.',
+        '• **Avoid Over-Calling Artefacts:** Account for AP magnification of the cardiac silhouette, thymic sail shadow in infants, and expiratory/rotated films before diagnosing cardiomegaly or infiltrates.',
+        '• **Monitoring:** Reassess SpO₂, RR, and work of breathing closely; routine repeat CXR is NOT needed in uncomplicated recovering pneumonia unless clinically deteriorating or effusion/pneumothorax present.'
       ].join('\n');
-    }
-    if (cat === 'blood_gas') {
-      return [
-        'MODALITY: BLOOD GAS REPORT (ABG / VBG).',
-        'Extract ONLY values actually visible on the image/document into a JSON block tagged ```json_bg ... ``` with keys from: ph, pco2, po2, hco3, sbe, lac, na, k, cl, glu, hb, ca, so2 (omit any key not clearly visible — NEVER silently infer missing values or units).',
-        'Explain acid-base status, primary disturbance, respiratory/metabolic components, compensation, anion gap (only if Na, Cl, HCO3 are present), Highveld altitude context if applicable, missing information, and limitations.'
+
+      const wardNote = [
+        `ASSESSMENT: Paediatric CXR review (${hasImg ? 'Radiograph attached' : 'Worksheet/text only — visual radiograph review required'}).`,
+        `OBSERVABLE FEATURES: ${det.findings.join('; ') || 'Pending direct visual inspection of radiograph'}.`,
+        `DIFFERENTIALS (SA PAEDS): ${det.differentials.join('; ') || 'Correlate with clinical respiratory exam'}.`,
+        'IMMEDIATE PLAN: Verify SpO₂/ABCs, apply SA Paediatric STG respiratory/TB pathway, confirm any line/tube positions, senior review.',
+        'MONITORING: Continuous SpO₂ & RR/work of breathing; escalate if O₂ requirement rises or distress worsens.'
       ].join('\n');
+
+      return {
+        mode: 'local',
+        modality,
+        isUnsupportedImaging: false,
+        qualityNote: hasImg ? 'Paediatric CXR 14-point framework active.' : 'No radiograph attached — worksheet/text review only (OCR alone is never sufficient for X-ray reading).',
+        tableRows: det.rows,
+        calculations: [],
+        alerts: det.alerts,
+        cards: { whatThisMeans: whatParts.join('\n\n'), immediateActions: actions, treatmentAims: aims, wardNotes: wardNote },
+        kb,
+        citationAudit: { ok: true, unverified: [], hasRawLatex: false }
+      };
     }
-    if (['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(cat)) {
-      return [
-        'MODALITY: LABORATORY BLOOD TEST REPORT.',
-        'Extract ONLY visible lab rows into a JSON block tagged ```json_labs ... ``` as an array of {"test","value","unit","refRange","flag"} (omit unprinted intervals rather than inventing adult intervals!).',
-        'Explain what each test measures, flag values outside the supplied lab reference interval, explain educational significance, and list related educational investigations without presenting them as mandatory instructions. NEVER substitute adult reference intervals for paediatric ones. NEVER diagnose a condition from isolated lab values.'
-      ].join('\n');
-    }
-    return [
-      'MODALITY: CLINICAL DOCUMENT / CHART / DIAGRAM.',
-      'Read the document/chart thoroughly (beyond simple OCR): identify the subject, summarise key clinical content, list important clinical terminology, explain any tables/charts/diagrams, identify relevant South African treatment guidelines, and link to indexed reference sections without inventing page numbers.'
+
+    // MODALITY E: CLINICAL DOCUMENTS & MEDICAL TEXTBOOKS (CHECKPOINT 2)
+    const docDet = computeDocumentDeterministic(combinedText, kb);
+    state.docDet = docDet;
+
+    const docWhat = [
+      `**Document Type:** ${docDet.docType} (${docDet.charCount} characters extracted and cross-referenced against SA Paediatric STG & EML + your local hub library).`,
+      docDet.conflicts.length
+        ? `**SA Guideline Priority Alert:** ${docDet.conflicts.length} SA STG vs International Textbook divergence(s) detected — SA Paediatric STG takes strict priority for local bedside management.`
+        : 'Extracted clinical points and thresholds are cross-checked against verified local SA Paediatric STG sections below.',
+      docDet.missing.length ? `**Missing Context:** ${docDet.missing.join('; ')}.` : ''
+    ].filter(Boolean).join('\n\n');
+
+    const docActions = [
+      '1. **Verify Clinical Context & Weight:** Confirm patient age, weight (kg), HIV/TB status, and danger signs before applying any protocol or dose.',
+      '2. **Cross-Check SA Paediatric STG First:** Open the matched SA Paediatric STG & EML sections in Card 6 before acting on international textbook excerpts.',
+      docDet.alerts.length ? `3. **Address Flagged Red Flags:** ${docDet.alerts.map(a => a.text).join(' ')}` : '3. **Apply Stepwise Bedside Protocol:** Follow the verified local STG/APLS management sequence and document baseline vitals.',
+      '4. **Senior Escalation:** Confirm high-risk drug doses (e.g., infusions, SAM fluids, DKA, neonatal dosing) with the hub Dosing Calculator and senior registrar.'
     ].join('\n');
+
+    const docAims = [
+      '• **Rapid Bedside & Exam Synthesis:** Distil dense ward notes, protocols, or textbook pages into actionable SA-aligned priorities.',
+      '• **Prevent Guideline Mismatch:** Highlight where South African Paediatric STG & EML differs from international textbooks (e.g., SAM fluids, Highveld SpO₂, SA HIV/TB regimens).',
+      '• **Monitoring:** Document baseline parameters and set explicit clinical reassessment intervals per SA STG.'
+    ].join('\n');
+
+    const docWardNote = [
+      `ASSESSMENT: ${docDet.docType} review (SA Paediatric STG cross-check).`,
+      `EXTRACTED SUMMARY: ${docDet.rows.map(r => `${r.parameter}: ${r.result}`).join(' | ')}.`,
+      docDet.conflicts.length ? `SA STG PRIORITY: ${docDet.conflicts.map(c => c.saRule).join(' ')}` : '',
+      'PLAN: Apply matched SA Paediatric STG pathway, verify weight-based doses in Formulary Calculator, and confirm with senior registrar.'
+    ].filter(Boolean).join('\n');
+
+    return {
+      mode: 'local',
+      modality,
+      isUnsupportedImaging: false,
+      qualityNote: `${docDet.docType} • ${docDet.charCount} chars extracted${docDet.missing.length ? ' • Missing: ' + docDet.missing.join(', ') : ''}.`,
+      tableRows: docDet.rows,
+      calculations: [],
+      alerts: docDet.alerts,
+      cards: { whatThisMeans: docWhat, immediateActions: docActions, treatmentAims: docAims, wardNotes: docWardNote },
+      kb,
+      citationAudit: { ok: true, unverified: [], hasRawLatex: false }
+    };
   }
 
+  // ============================================================================
+  // LIVE GEMINI 3.5 FLASH-LITE VISION API (DETERMINISTIC-FIRST + REFERENCE LOCK)
+  // ============================================================================
   async function callVisionApi(contents) {
     const body = {
       contents,
-      generationConfig: { temperature: 0.2, maxOutputTokens: 2800 }
+      generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
     };
-
     let url = '';
     let fetchBody = body;
     if (state.proxyUrl && state.proxyUrl.trim().startsWith('http')) {
@@ -442,169 +1313,28 @@
     try { return JSON.parse(m[1].trim()); } catch (e) { return null; }
   }
 
-  function parseSectionsAtoH(aiText) {
-    const sections = { A: '', B: '', C: '', D: '', E: '', F: '', G: '', H: '' };
-    const clean = String(aiText || '').replace(/```json_(?:bg|labs)[\s\S]*?```/gi, '').trim();
-    const re = /(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?([A-H])\.\s+[^\n]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?[A-H]\.\s+)|$)/g;
-    let m;
-    let matched = 0;
-    while ((m = re.exec(clean)) !== null) {
-      sections[m[1]] = m[2].trim();
-      matched++;
-    }
-    if (matched < 3) sections.D = clean;
-    return sections;
-  }
-
-  // ============================================================================
-  // LOCAL / OFFLINE HONEST ANALYSIS ENGINE (ZERO FAKE IMAGE INTERPRETATION)
-  // ============================================================================
-  function runBloodGasEngine(vals) {
-    if (!window.BLOOD_GAS_MODULE || typeof window.BLOOD_GAS_MODULE.analyzeBloodGas !== 'function') return null;
-    if (!vals || (!vals.ph && !vals.pco2 && !vals.hco3)) return null;
-    const form = {
-      sampleType: state.bgSampleType || 'arterial',
-      altitude: state.bgAltitude || 'highveld',
-      patientType: 'paediatric',
-      fio2: state.bgFio2 || '21',
-      ph: vals.ph || '',
-      pco2: vals.pco2 || '',
-      po2: vals.po2 || '',
-      hco3: vals.hco3 || '',
-      hco3Type: 'actual',
-      sbe: vals.sbe || '',
-      na: vals.na || '',
-      cl: vals.cl || '',
-      k: vals.k || '',
-      albumin: '',
-      lac: vals.lac || '',
-      glu: vals.glu || '',
-      hb: vals.hb || '',
-      so2: vals.so2 || '',
-      bil: '',
-      ca: vals.ca || ''
+  function parseSixCardResponse(aiText) {
+    const clean = san().sanitiseText(String(aiText || '').replace(/```json_(?:bg|labs)[\s\S]*?```/gi, ''));
+    const grab = (headingRe) => {
+      const m = clean.match(headingRe);
+      return m ? m[1].trim() : '';
     };
-    return window.BLOOD_GAS_MODULE.analyzeBloodGas(form);
-  }
-
-  function buildLocalHonestAnalysis(effectiveCat, combinedText, kbRes) {
-    const fileList = state.files.map(f => f.name).join(', ') || 'Text / Synthetic Educational Input';
-    const hasImages = state.files.some(f => !f.isPdf);
-    const hasPdf = state.files.some(f => f.isPdf);
-    const catMeta = CATEGORIES.find(c => c.id === effectiveCat) || CATEGORIES[1];
-    const isUnsupported = (effectiveCat === 'cxr' && (state.modalitySubtype === 'ct_mri_us' || detectUnsupportedImaging(combinedText)));
-
-    // Pre-populate blood gas or lab rows from any extracted/pasted text
-    if (effectiveCat === 'blood_gas') {
-      const parsed = parseBloodGasText(combinedText);
-      Object.keys(parsed).forEach(k => { if (!state.bgValues[k]) state.bgValues[k] = parsed[k]; });
-      state.bgCalcResult = runBloodGasEngine(state.bgValues);
-    }
-    if (['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat)) {
-      const parsedRows = parseLabTableText(combinedText);
-      if (parsedRows.length && !state.labRows.length) state.labRows = parsedRows;
-    }
-
-    let secA = `Material type: **${catMeta.label}** (${state.files.length ? `${state.files.length} file(s): ${fileList}` : 'Text / structured clinical input'}).`;
-    if (hasImages && !hasLiveVision()) {
-      secA += ' Image(s) prepared locally in browser; **no live multimodal vision model is currently connected**, so automated pixel interpretation is paused (no findings are fabricated).';
-    } else if (hasPdf && !combinedText.trim()) {
-      secA += ' Scanned/compressed PDF detected without embedded text stream; connect Gemini Vision (free tier) for full multi-page PDF reading.';
-    }
-
-    let secB = '';
-    let secC = '';
-    let secD = '';
-    let secG = 'Educational study aid only — never a confirmed diagnosis or substitute for clinical assessment. ';
-
-    if (isUnsupported) {
-      secB = 'Modality flagged as **CT, MRI, or Ultrasound**.';
-      secC = 'Diagnostic interpretation intentionally withheld: no validated CT/MRI/ultrasound interpretation model is active.';
-      secD = 'CT, MRI, and ultrasound require modality-specific validated radiological review and full multi-slice/dynamic viewing. Use the linked Paediatric & Neonatal Imaging study modules below for structured educational orientation.';
-      secG += 'Do not use general-purpose vision or text tools to interpret CT, MRI, or ultrasound scans.';
-    } else if (effectiveCat === 'blood_gas') {
-      const filledKeys = BLOOD_GAS_FIELDS.filter(f => state.bgValues[f.key]);
-      const missingKeys = BLOOD_GAS_FIELDS.filter(f => !state.bgValues[f.key]).map(f => f.label);
-      secB = filledKeys.length
-        ? `Confirmed/extracted values (${filledKeys.length}/13): ${filledKeys.map(f => `${f.label}: ${state.bgValues[f.key]} ${f.unit}`).join(' • ')}.`
-        : 'No numeric blood gas values confirmed yet. Enter or confirm values in the 13-parameter table above and click **Re-Run Blood Gas Engine**.';
-      if (state.bgCalcResult && state.bgCalcResult.valid) {
-        const r = state.bgCalcResult;
-        const m = r.metrics || {};
-        const stepLines = (r.steps || []).map(st => `• **Step ${st.step} (${st.title}):** ${st.summary}`).join('\n');
-        const agStr = m.effectiveAG != null ? ` Anion Gap: ${m.effectiveAG} mmol/L${m.deltaClass ? ' (' + m.deltaClass + ')' : ''}.` : '';
-        const winStr = m.expectedRange ? ` ${m.expectedRange.formula} → Expected PaCO2 ${m.expectedRange.low}–${m.expectedRange.high} ${m.expectedRange.unit}.` : '';
-        secC = `[Calculated] ${r.summary || (r.steps && r.steps[2] ? r.steps[2].summary : 'SA Highveld Blood Gas Engine completed')}.${agStr}${winStr}`;
-        secD = stepLines || 'Calculated directly via the verified Mayat SA Highveld Blood Gas Engine. Open in the full Blood Gas Interpreter for complete interactive audit.';
-      } else {
-        secC = 'Awaiting at least pH and PaCO2 or HCO3− to run the verified SA Highveld Blood Gas Engine.';
-        secD = 'Confirm the extracted values in Section B above (never silently inferring missing values or units) to calculate primary disturbance, compensation, and anion gap.';
-      }
-      secG += missingKeys.length ? `Missing unprinted values (not inferred): ${missingKeys.join(', ')}.` : 'All 13 core parameters provided; correlate with clinical perfusion and FiO2.';
-    } else if (['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat)) {
-      const abn = state.labRows.filter(r => r.flag === 'HIGH' || r.flag === 'LOW');
-      secB = state.labRows.length
-        ? `Extracted ${state.labRows.length} laboratory parameter(s) into the structured table below.`
-        : 'No structured lab rows parsed yet. Connect Gemini Vision to extract photographed lab slips automatically, or add/paste lab lines.';
-      secC = abn.length
-        ? `[Extracted Value] Out-of-range vs supplied report interval: ${abn.map(r => `${r.test} ${r.value} ${r.unit} (${r.flag}; ref ${r.refRange})`).join('; ')}.`
-        : (state.labRows.length ? 'All extracted values with supplied intervals fall within the supplied report range, or await verified paediatric intervals.' : 'Awaiting extracted laboratory values.');
-      secD = state.labRows.length
-        ? state.labRows.map(r => `• **${r.test}**: ${explainLabTest(r.test)}`).join('\n') + '\n\n*Educational note:* Isolated laboratory values never establish a diagnosis on their own; consider related investigations (e.g., reticulocyte count/iron studies for microcytic anaemia, urine output/BP/Bedside Schwartz eGFR for renal dysfunction, conjugated fraction/INR for liver injury) in clinical context.'
-        : 'Upload a lab slip with Gemini Vision connected or paste de-identified lab values to generate structured paediatric educational explanations.';
-      secG += 'Paediatric reference intervals are strictly age-dependent; adult intervals are NEVER substituted where paediatric intervals are absent.';
-    } else if (effectiveCat === 'cxr') {
-      secB = hasImages && !hasLiveVision()
-        ? 'Chest X-ray image loaded in viewer. Connect **Gemini Vision (Free Tier)** above for automated pixel-level 14-point CXR analysis, or use the structured paediatric CXR systematic checklist below.'
-        : (combinedText.trim() ? `Provided study description: ${combinedText.slice(0, 320)}` : 'No CXR image or description provided yet.');
-      secC = hasImages && !hasLiveVision()
-        ? '[Uncertain / Limited] Offline browser mode cannot interpret X-ray pixels (OCR tools like Tesseract.js cannot read radiographs). Connect Gemini Vision to run full multimodal CXR inspection.'
-        : '[Educational Framework] Paediatric CXR 14-point systematic checklist (RIP-ABCDE): Quality/Projection → Rotation → Inspiration (6 anterior ribs) → Exposure → Airway → Lungs → Pleura → Cardiac silhouette (CTR <0.55 infants / <0.50 older) → Mediastinum/Thymus → Diaphragm → Bones/Soft tissues → Abnormalities → Unassessable structures.';
-      secD = 'Distinguish **Directly Observed** radiographic signs (e.g., focal airspace opacification with air bronchograms, blunted costophrenic angle, hyperinflation, perihilar bronchial wall thickening) from **Possible Interpretations** (bacterial pneumonia vs viral bronchiolitis vs TB vs aspiration).';
-      secG += 'Single-view portable AP films exaggerate cardiothoracic ratio; thymic sail sign is normal in infants; correlate with age, SpO2, and work of breathing.';
-    } else if (effectiveCat === 'ecg') {
-      secB = hasImages && !hasLiveVision()
-        ? 'ECG image loaded in viewer. Connect **Gemini Vision (Free Tier)** above for automated waveform inspection, or work through the 14-point paediatric ECG method below.'
-        : (combinedText.trim() ? `Provided ECG description: ${combinedText.slice(0, 320)}` : 'No ECG image or description provided yet.');
-      secC = hasImages && !hasLiveVision()
-        ? '[Uncertain / Limited] Offline browser mode cannot measure ECG waveforms from pixels. Connect Gemini Vision for automated waveform assessment.'
-        : '[Educational Framework] 14-point Paediatric ECG Method: Calibration (25 mm/s, 10 mm/mV) → Rate → Rhythm → Regularity → P waves → PR → QRS → QT/QTc (Bazett: QTc = QT / √RR) → Axis → ST → T waves → Age-adjusted intervals → Abnormalities → Limitations.';
-      secD = '**Paediatric Age-Dependent Rule:** Never apply adult ECG ranges indiscriminately to children. Infants normally have faster resting HR (110–160 bpm), rightward QRS axis (+30° to +180° in neonates), shorter PR/QRS intervals, and normal juvenile T-wave inversion in V1–V3.';
-      secG += 'Accurate interval measurement requires clear calibration boxes and undistorted flat-plane photography.';
-    } else {
-      const terms = extractClinicalTerms(combinedText);
-      secB = combinedText.trim()
-        ? `Extracted text (${combinedText.length} chars). Key clinical terms detected: ${terms.length ? terms.join(', ') : 'General paediatric clinical text'}.`
-        : 'No embedded text detected yet. Upload a text/PDF document, paste notes, or connect Gemini Vision to read photographed documents and charts.';
-      secC = combinedText.trim()
-        ? `[Extracted] Document summary: ${combinedText.replace(/\s+/g, ' ').slice(0, 380)}${combinedText.length > 380 ? '…' : ''}`
-        : 'Awaiting document content or live Gemini Vision connection.';
-      secD = terms.length
-        ? `Key clinical concepts identified (**${terms.slice(0, 6).join(', ')}**) have been cross-referenced against the **SA Paediatric STG & EML (Mar 2026)** and your uploaded reference library below.`
-        : 'Connect Gemini Vision for full visual interpretation of photographed clinical pages, tables, charts, and diagrams.';
-      secG += 'Verify all clinical thresholds and drug doses against the full primary SA Paediatric STG & EML section.';
-    }
-
     return {
-      mode: 'local',
-      modality: effectiveCat,
-      isUnsupportedImaging: isUnsupported,
-      timestamp: new Date().toISOString(),
-      sections: { A: secA, B: secB, C: secC, D: secD, E: '', F: '', G: secG, H: '' },
-      kb: kbRes
+      whatThisMeans: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:2\.\s*)?What This Means\**[:\s]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:3\.\s*)?Immediate Actions)|$)/i) || clean,
+      immediateActions: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:3\.\s*)?Immediate Actions[^\n]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:4\.\s*)?What Treatment Aims)|$)/i),
+      treatmentAims: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:4\.\s*)?What Treatment Aims[^\n]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:5\.\s*)?Ward Notes)|$)/i),
+      wardNotes: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:5\.\s*)?Ward Notes[^\n]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:6\.\s*)?Verified Local References)|$)/i)
     };
   }
 
-  // ============================================================================
-  // MAIN ANALYZE PIPELINE
-  // ============================================================================
   async function analyze() {
     state.errorMsg = '';
+    state.copiedNote = false;
     const extractedTexts = state.files.map(f => f.extractedText || '').filter(Boolean).join('\n\n');
     const combinedText = [state.clinicalContext, state.pastedText, extractedTexts].filter(Boolean).join('\n\n').trim();
 
     if (!state.files.length && !combinedText) {
-      state.errorMsg = 'Please snap a photo, upload an image/PDF, load a synthetic example, or enter clinical text first.';
+      state.errorMsg = 'Snap a photo, upload an image/PDF, load a synthetic test case, or paste clinical values first.';
       rerender();
       return;
     }
@@ -613,86 +1343,90 @@
       ? autoDetectCategory(combinedText, state.files.map(f => f.name))
       : state.category;
 
-    const kbRes = window.SCANNER_KB ? window.SCANNER_KB.retrieve(combinedText || effectiveCat, effectiveCat) : { saStg: [], literature: [], conflicts: [], furtherLearning: { mcqs: [], cases: [], osces: [], drugs: [] }, promptContext: '' };
+    // 1. Run deterministic local engine & retrieve ALLOWED_REFERENCES BEFORE calling AI
+    const preliminaryKb = window.SCANNER_KB ? window.SCANNER_KB.retrieve(combinedText || effectiveCat, effectiveCat) : { saStg: [], tier2: [], literature: [], allowedReferences: [], conflicts: [], furtherLearning: { mcqs: [], cases: [], osces: [], drugs: [] }, promptContext: '' };
+    const localResult = buildSixCardsLocal(effectiveCat, combinedText, preliminaryKb);
 
-    // Check if live multimodal vision should run
+    // Enrich retrieval keywords using deterministic alerts (e.g., hyperkalaemia, CAH, hyponatraemia)
+    const alertKw = (localResult.alerts || []).map(a => a.text).join(' ');
+    const kb = alertKw && window.SCANNER_KB ? window.SCANNER_KB.retrieve(`${combinedText} ${alertKw}`, effectiveCat) : preliminaryKb;
+    localResult.kb = kb;
+
     const canCallVision = hasLiveVision() && (state.files.length > 0 || combinedText.length > 0);
     if (canCallVision && !state.privacyConfirmed) {
-      state.errorMsg = 'Please tick the De-Identification Privacy Confirmation checkbox (and redact any patient name/folder number with the Redaction Brush) before sending to the external Vision model.';
+      state.errorMsg = 'Tick the De-Identification Privacy Confirmation checkbox (and use Redact PII on any visible patient details) before sending to Gemini Vision.';
       rerender();
       return;
     }
 
-    // If CT/MRI/Ultrasound is explicitly flagged, enforce safety guardrail immediately
-    if (effectiveCat === 'cxr' && (state.modalitySubtype === 'ct_mri_us' || detectUnsupportedImaging(combinedText))) {
-      state.result = buildLocalHonestAnalysis(effectiveCat, combinedText, kbRes);
+    if (localResult.isUnsupportedImaging || !canCallVision) {
+      state.result = localResult;
       state.followUps = [];
       rerender();
       return;
     }
 
-    if (!canCallVision) {
-      state.result = buildLocalHonestAnalysis(effectiveCat, combinedText, kbRes);
-      state.followUps = [];
-      rerender();
-      return;
-    }
-
-    // Live Multimodal Vision API Call (Gemini 3.5 Flash-Lite)
+    // 2. Call Gemini 3.5 Flash-Lite with Deterministic Math + Strict ALLOWED_REFERENCES Lock + Zero-LaTeX Rule
     state.analyzing = true;
     rerender();
     try {
       const parts = [];
       for (const f of state.files) {
-        if (f.isPdf && f.pdfBase64) {
-          parts.push({ inline_data: { mime_type: 'application/pdf', data: f.pdfBase64 } });
-        } else if (f.editedDataUrl) {
-          const b64 = f.editedDataUrl.split(',')[1];
-          parts.push({ inline_data: { mime_type: 'image/jpeg', data: b64 } });
-        }
+        if (f.isPdf && f.pdfBase64) parts.push({ inline_data: { mime_type: 'application/pdf', data: f.pdfBase64 } });
+        else if (f.editedDataUrl) parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.editedDataUrl.split(',')[1] } });
       }
 
-      const systemPrompt = [
-        'You are the Multimodal Clinical Image Analysis Scanner inside Mayat Study Hub (South African FCPaed Part II educational study platform).',
-        'STRICT SAFETY & ACCURACY RULES:',
-        '- This is strictly educational, never a confirmed medical diagnosis or substitute for professional clinical assessment.',
-        '- Clearly label statements as [Directly Observed], [Extracted Value], [Calculated], [Possible Interpretation], [Uncertain / Limited], or [SA STG Cited].',
-        '- NEVER invent findings, lab values, units, diagnoses, doses, or textbook page numbers.',
-        '- PRIORITY 1 CLINICAL REFERENCE: South African Paediatric STG & EML (5th Ed, Mar 2026). If an international textbook conflicts with SA STG, explicitly highlight the conflict rather than silently merging.',
-        '',
-        buildModalityInstructions(effectiveCat),
-        '',
-        'REQUIRED OUTPUT STRUCTURE — Use EXACTLY these 8 headings (A. through H.):',
-        'A. What was uploaded',
-        'B. Extracted information',
-        'C. Main findings',
-        'D. Educational interpretation',
-        'E. Relevant South African guidance',
-        'F. Supporting literature',
-        'G. Limitations and uncertainty',
-        'H. Further learning',
-        '',
-        'INDEXED SA STG & UPLOADED LIBRARY CONTEXT:',
-        kbRes.promptContext || 'No indexed matches retrieved.',
-        '',
-        combinedText ? `USER CLINICAL CONTEXT / NOTES:\n${combinedText}` : ''
-      ].join('\n');
+      const detJson = effectiveCat === 'blood_gas' && state.bgDet && state.bgDet.valid
+        ? JSON.stringify({ primaryDisturbance: state.bgDet.primaryDisturbance, compensationStatus: state.bgDet.compensationStatus, calculations: state.bgDet.calculations, alerts: state.bgDet.alerts })
+        : (['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat) && state.labDet && state.labDet.valid
+          ? JSON.stringify({ meta: state.labDet.meta, critical: state.labDet.critical, patterns: state.labDet.patterns })
+          : (effectiveCat === 'ecg' && state.ecgDet && state.ecgDet.valid
+            ? JSON.stringify({ ageBand: state.ecgDet.ageBand ? state.ecgDet.ageBand.label : 'MISSING_AGE', qtcBazett: state.ecgDet.qtcBazett, qtcFridericia: state.ecgDet.qtcFridericia, alerts: state.ecgDet.alerts })
+            : (effectiveCat === 'cxr' && state.imagingDet
+              ? JSON.stringify({ hasImage: state.imagingDet.hasImage, findings: state.imagingDet.findings, alerts: state.imagingDet.alerts })
+              : (state.docDet ? JSON.stringify({ docType: state.docDet.docType, conflicts: state.docDet.conflicts, alerts: state.docDet.alerts }) : 'None pre-calculated (extract values first).'))));
 
-      parts.push({ text: systemPrompt });
+      const prompt = [
+        'You are the clinical education analyst inside Mayat Study Hub (South African FCPaed Part II).',
+        'STRICT FORMATTING RULES:',
+        '- ZERO raw LaTeX: NEVER output $, $$, \\text{}, \\frac, ^, or _. Always use clean Unicode: pCO₂, HCO₃⁻, Na⁺, K⁺, Ca²⁺, SpO₂, QTc, mmol/L, mmHg, ≤, ≥, ×, ±.',
+        '- Be crisp, scannable, and bedside-ready for a phone screen. No fluff, no repeated intros, no repeated disclaimers.',
+        '- NEVER invent reference intervals, missing values, units, doses, or citations.',
+        effectiveCat === 'blood_gas' ? '- If reading values from an image, include a ```json_bg {...}``` block with ONLY clearly visible keys from: ph, pco2, po2, hco3, sbe, na, k, cl, ca, glu, lac, hb, fhbf, so2, alb.' : '',
+        ['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat) ? '- If reading lab values from an image, include a ```json_labs [{"test","value","unit","refRange"}]``` block with ONLY printed values and printed lab intervals.' : '',
+        effectiveCat === 'ecg' ? '- For paediatric ECG images: validate calibration (10 mm/mV) and paper speed (25 mm/s) first; NEVER apply adult cutoffs blindly; include a ```json_ecg {"hr":"","pr":"","qrs":"","qt":"","axis":"","speed":"","calibration":"","rhythm":"","stT":""}``` block with ONLY clearly measurable values (leave unreadable fields empty).' : '',
+        effectiveCat === 'cxr' ? '- For paediatric X-Ray images: assess technical quality (RIPE: rotation, inspiration, penetration, AP vs PA projection) first, check tubes/lines, clearly distinguish directly observable radiographic features from possible differentials and limitations; NEVER fabricate unseen findings.' : '',
+        effectiveCat === 'document' ? '- For clinical documents / textbook pages: extract key facts, thresholds, and tables concisely; explicitly flag any conflict with South African Paediatric STG & EML.' : '',
+        '',
+        'DETERMINISTIC JAVASCRIPT CALCULATIONS (AUTHORITATIVE NUMERICAL TRUTH — DO NOT CONTRADICT):',
+        detJson,
+        '',
+        kb.promptContext,
+        '',
+        'OUTPUT USING EXACTLY THESE 4 HEADINGS (Sections 1 & 6 are rendered deterministically by the app):',
+        '2. What This Means',
+        '3. Immediate Actions — What To Do Right Now',
+        '4. What Treatment Aims To Do',
+        '5. Ward Notes To Make',
+        '',
+        combinedText ? `DE-IDENTIFIED CLINICAL CONTEXT:\n${combinedText}` : ''
+      ].filter(Boolean).join('\n');
 
+      parts.push({ text: prompt });
       const aiText = await callVisionApi([{ role: 'user', parts }]);
 
-      // Parse structured JSON blocks if Vision returned blood gas or lab extractions
+      // If Vision extracted new blood gas or lab JSON from an uploaded photograph, run deterministic math immediately!
       if (effectiveCat === 'blood_gas') {
         const bgJson = extractJsonBlock(aiText, 'json_bg');
         if (bgJson && typeof bgJson === 'object') {
-          state.bgValues = {};
           BLOOD_GAS_FIELDS.forEach(f => {
-            if (bgJson[f.key] != null && String(bgJson[f.key]).trim() !== '') {
-              state.bgValues[f.key] = String(bgJson[f.key]).trim();
-            }
+            if (bgJson[f.key] != null && String(bgJson[f.key]).trim() !== '') state.bgValues[f.key] = String(bgJson[f.key]).trim();
           });
-          state.bgCalcResult = runBloodGasEngine(state.bgValues);
+          const refreshedDet = computeBloodGasDeterministic(state.bgValues, { unit: state.bgUnit, sampleType: state.bgSampleType, altitude: state.bgAltitude, fio2: state.bgFio2 });
+          state.bgDet = refreshedDet;
+          localResult.tableRows = refreshedDet.rows;
+          localResult.calculations = refreshedDet.calculations;
+          localResult.alerts = refreshedDet.alerts;
         }
       }
       if (['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat)) {
@@ -703,24 +1437,41 @@
             value: String(r.value || '').trim(),
             unit: String(r.unit || '').trim(),
             refRange: String(r.refRange || '').trim(),
-            flag: r.flag || computeLabFlag(r.value, r.refRange)
+            status: classifyLabStatus(r.test, r.value, r.refRange)
           })).filter(r => r.test);
+          const refreshedLab = computeLabsDeterministic(state.labRows, state.labMeta);
+          state.labDet = refreshedLab;
+          localResult.tableRows = refreshedLab.rows;
+          localResult.alerts = refreshedLab.critical.map(c => ({ level: 'CRITICAL', code: 'LAB_CRIT', text: `Critical value: ${c.parameter} = ${c.result} (Ref: ${c.refRange})` }));
+        }
+      }
+      if (effectiveCat === 'ecg') {
+        const ecgJson = extractJsonBlock(aiText, 'json_ecg');
+        if (ecgJson && typeof ecgJson === 'object') {
+          const refreshedEcg = computeEcgDeterministic(ecgJson, combinedText);
+          state.ecgDet = refreshedEcg;
+          if (refreshedEcg.valid) {
+            localResult.tableRows = refreshedEcg.rows;
+            localResult.calculations = refreshedEcg.calculations;
+            localResult.alerts = refreshedEcg.alerts;
+          }
         }
       }
 
-      // Re-retrieve KB with the AI's extracted findings so links in E/F/H are ultra-relevant
-      const enrichedKb = window.SCANNER_KB ? window.SCANNER_KB.retrieve(`${combinedText} ${aiText.slice(0, 700)}`, effectiveCat) : kbRes;
-      const sections = parseSectionsAtoH(aiText);
+      const parsedCards = parseSixCardResponse(aiText);
+      const citationAudit = san().auditCitations(aiText, kb.allowedReferences);
 
       state.result = {
+        ...localResult,
         mode: 'vision',
         model: MODEL_ID,
-        modality: effectiveCat,
-        isUnsupportedImaging: false,
-        timestamp: new Date().toISOString(),
-        rawAiText: aiText,
-        sections,
-        kb: enrichedKb
+        cards: {
+          whatThisMeans: parsedCards.whatThisMeans || localResult.cards.whatThisMeans,
+          immediateActions: parsedCards.immediateActions || localResult.cards.immediateActions,
+          treatmentAims: parsedCards.treatmentAims || localResult.cards.treatmentAims,
+          wardNotes: parsedCards.wardNotes || localResult.cards.wardNotes
+        },
+        citationAudit
       };
       state.followUps = [];
     } catch (err) {
@@ -732,124 +1483,91 @@
   }
 
   // ============================================================================
-  // INTERACTIVE FOLLOW-UP QUESTIONS (GROUNDED IN MATERIAL + SA KNOWLEDGE ENGINE)
+  // IMAGE PREP STUDIO & FILE HANDLERS (POPIA / HPCSA PRIVACY GATE PRESERVED)
   // ============================================================================
-  async function askFollowUp(presetQ) {
-    const q = String(presetQ != null ? presetQ : state.followUpInput).trim();
-    if (!q || !state.result) return;
-    state.followUpInput = '';
-    state.followUps.push({ role: 'user', text: q });
-    state.followUpBusy = true;
-    rerender();
+  function renderEditedCanvas(fileObj, cb) {
+    if (!fileObj || fileObj.isPdf || !fileObj.rawDataUrl) { if (cb) cb(); return; }
+    const img = new Image();
+    img.onload = () => {
+      const rot = ((fileObj.rotation || 0) % 360 + 360) % 360;
+      const swap = rot === 90 || rot === 270;
+      const fullW = swap ? img.height : img.width;
+      const fullH = swap ? img.width : img.height;
+      let sx = 0, sy = 0, sw = fullW, sh = fullH;
+      if (fileObj.cropPreset === 'center80') { sx = Math.round(fullW * 0.1); sy = Math.round(fullH * 0.1); sw = Math.round(fullW * 0.8); sh = Math.round(fullH * 0.8); }
+      else if (fileObj.cropPreset === 'top') { sh = Math.round(fullH * 0.55); }
+      else if (fileObj.cropPreset === 'bottom') { sy = Math.round(fullH * 0.45); sh = Math.round(fullH * 0.55); }
+      const scale = Math.min(1, 1400 / Math.max(sw, sh));
+      const outW = Math.max(1, Math.round(sw * scale));
+      const outH = Math.max(1, Math.round(sh * scale));
 
-    const kb = window.SCANNER_KB ? window.SCANNER_KB.retrieve(`${q} ${state.result.sections.C || ''} ${state.result.sections.D || ''}`, state.result.modality) : { saStg: [], literature: [], conflicts: [], furtherLearning: { mcqs: [], cases: [] }, promptContext: '' };
+      const tmp = document.createElement('canvas');
+      tmp.width = fullW; tmp.height = fullH;
+      const tctx = tmp.getContext('2d');
+      tctx.filter = `brightness(${fileObj.brightness || 100}%) contrast(${fileObj.contrast || 100}%)${fileObj.grayscale ? ' grayscale(100%)' : ''}`;
+      tctx.translate(fullW / 2, fullH / 2);
+      tctx.rotate((rot * Math.PI) / 180);
+      tctx.drawImage(img, -img.width / 2, -img.height / 2);
 
-    try {
-      if (hasLiveVision() && state.privacyConfirmed) {
-        const ctxPrompt = [
-          'You are answering a follow-up educational question in Mayat Study Hub (SA Paediatric STG Priority 1).',
-          'Stay strictly grounded in the prior analysis and the indexed SA STG / uploaded library context below. Never invent doses, diagnoses, or page numbers.',
-          `PRIOR ANALYSIS SUMMARY:\n${state.result.sections.C || ''}\n${state.result.sections.D || ''}`,
-          `INDEXED SA STG & LIBRARY:\n${kb.promptContext}`,
-          `STUDENT QUESTION: ${q}`
-        ].join('\n\n');
-        const ans = await callVisionApi([{ role: 'user', parts: [{ text: ctxPrompt }] }]);
-        state.followUps.push({ role: 'assistant', text: ans, kb });
-      } else {
-        // Honest grounded local follow-up response from SA STG & uploaded library
-        const lines = [];
-        if (/mcq|question|quiz/i.test(q)) {
-          if (kb.furtherLearning.mcqs.length) {
-            lines.push(`**Matched Practice MCQs from Your FCPaed (SA) Bank (${kb.furtherLearning.mcqs.length}):**`);
-            kb.furtherLearning.mcqs.forEach((m, i) => lines.push(`${i + 1}. [${m.section}] ${m.stem}…`));
-          } else {
-            lines.push('No exact MCQ matched those keywords. Try opening the MCQ Bank or connecting Gemini Vision to draft topic-specific practice questions.');
-          }
-        } else if (/case/i.test(q)) {
-          if (kb.furtherLearning.cases.length) {
-            lines.push(`**Matched Clinical Cases in Mayat Study Hub:**`);
-            kb.furtherLearning.cases.forEach((c, i) => lines.push(`${i + 1}. ${c.title} (${c.source})`));
-          } else {
-            lines.push('No exact case matched. Browse the Clinical Case Simulator tab for related paediatric cases.');
-          }
-        } else {
-          if (kb.saStg.length) {
-            lines.push(`**SA Paediatric STG & EML (Priority 1):**`);
-            kb.saStg.slice(0, 2).forEach(s => lines.push(`• ${s.title}${s.pageRef ? ' (' + s.pageRef + ')' : ''}: ${s.snippet}`));
-          }
-          if (kb.literature.length) {
-            lines.push(`**Uploaded Reference Library:**`);
-            kb.literature.slice(0, 2).forEach(l => lines.push(`• [${l.source}] ${l.title}: ${l.snippet}`));
-          }
-          if (kb.conflicts.length) {
-            lines.push(`**SA Guidance vs International Textbook Note:** ${kb.conflicts[0].saRule}`);
-          }
-          if (!lines.length) {
-            lines.push('No exact local reference matched that question. Connect Gemini Vision (Free Tier) for conversational multimodal explanations grounded in your uploaded material.');
-          }
-        }
-        state.followUps.push({ role: 'assistant', text: lines.join('\n'), kb });
-      }
-    } catch (err) {
-      state.followUps.push({ role: 'assistant', text: `Could not complete follow-up: ${err.message || err}` });
-    } finally {
-      state.followUpBusy = false;
-      rerender();
-    }
+      const out = document.createElement('canvas');
+      out.width = outW; out.height = outH;
+      const octx = out.getContext('2d');
+      octx.drawImage(tmp, sx, sy, sw, sh, 0, 0, outW, outH);
+      octx.fillStyle = '#000000';
+      (fileObj.redactions || []).forEach(r => octx.fillRect(r.x * outW, r.y * outH, r.w * outW, r.h * outH));
+      fileObj.editedDataUrl = out.toDataURL('image/jpeg', 0.88);
+      if (cb) cb();
+    };
+    img.src = fileObj.rawDataUrl;
   }
 
-  // ============================================================================
-  // FILE INGESTION (CAMERA / GALLERY / MULTI-PAGE PDF)
-  // ============================================================================
+  function bindCanvasEvents() {
+    const imgEl = document.getElementById('scannerPrepImage');
+    if (!imgEl || !state.redactMode) return;
+    const f = state.files[state.activeFileIdx];
+    if (!f || f.isPdf) return;
+    let drawing = false;
+    const addDot = (cx, cy) => {
+      const rect = imgEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = Math.max(0, Math.min(1, (cx - rect.left) / rect.width));
+      const ny = Math.max(0, Math.min(1, (cy - rect.top) / rect.height));
+      if (!f.redactions) f.redactions = [];
+      f.redactions.push({ x: Math.max(0, nx - 0.045), y: Math.max(0, ny - 0.025), w: 0.09, h: 0.05 });
+      renderEditedCanvas(f, () => { const el = document.getElementById('scannerPrepImage'); if (el) el.src = f.editedDataUrl; });
+    };
+    imgEl.onmousedown = e => { e.preventDefault(); drawing = true; addDot(e.clientX, e.clientY); };
+    imgEl.onmousemove = e => { if (drawing) addDot(e.clientX, e.clientY); };
+    window.onmouseup = () => { drawing = false; };
+    imgEl.ontouchstart = e => { if (e.touches && e.touches[0]) { e.preventDefault(); drawing = true; addDot(e.touches[0].clientX, e.touches[0].clientY); } };
+    imgEl.ontouchmove = e => { if (drawing && e.touches && e.touches[0]) { e.preventDefault(); addDot(e.touches[0].clientX, e.touches[0].clientY); } };
+    imgEl.ontouchend = () => { drawing = false; };
+  }
+
   function handleFilesSelected(fileList) {
     if (!fileList || !fileList.length) return;
     state.errorMsg = '';
     const incoming = Array.from(fileList).slice(0, 8);
     let pending = incoming.length;
-
     incoming.forEach(file => {
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       const isText = /^text\/|\.(txt|md|csv)$/i.test(file.type + ' ' + file.name);
       const entry = {
         id: 'f-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        name: file.name,
-        mime: file.type || (isPdf ? 'application/pdf' : 'image/jpeg'),
-        isPdf: isPdf || isText,
-        rawDataUrl: '',
-        editedDataUrl: '',
-        pdfBase64: '',
-        extractedText: '',
-        rotation: 0,
-        brightness: 100,
-        contrast: 100,
-        grayscale: false,
-        cropPreset: 'full',
-        redactions: []
+        name: file.name, mime: file.type || (isPdf ? 'application/pdf' : 'image/jpeg'),
+        isPdf: isPdf || isText, rawDataUrl: '', editedDataUrl: '', pdfBase64: '', extractedText: '',
+        rotation: 0, brightness: 100, contrast: 100, grayscale: false, cropPreset: 'full', redactions: []
       };
-
-      const done = () => {
-        state.files.push(entry);
-        state.activeFileIdx = state.files.length - 1;
-        pending--;
-        if (pending === 0) rerender();
-      };
-
-      if (isText) {
-        const r = new FileReader();
-        r.onload = () => { entry.extractedText = String(r.result || '').slice(0, 25000); done(); };
-        r.readAsText(file);
-      } else if (isPdf) {
+      const done = () => { state.files.push(entry); state.activeFileIdx = state.files.length - 1; pending--; if (pending === 0) rerender(); };
+      if (isText) { const r = new FileReader(); r.onload = () => { entry.extractedText = String(r.result || '').slice(0, 25000); done(); }; r.readAsText(file); }
+      else if (isPdf) {
         const r = new FileReader();
         r.onload = () => {
           const buf = new Uint8Array(r.result);
           if (window.SCANNER_KB) entry.extractedText = window.SCANNER_KB.extractTextFromPdfBytes(buf);
-          // Encode base64 for native Gemini PDF multimodal reading (cap at 6 MB for browser memory)
           if (buf.length <= 6 * 1024 * 1024) {
             let bin = '';
-            const chunk = 0x8000;
-            for (let i = 0; i < buf.length; i += chunk) {
-              bin += String.fromCharCode.apply(null, buf.subarray(i, i + chunk));
-            }
+            for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
             entry.pdfBase64 = btoa(bin);
           }
           done();
@@ -857,11 +1575,7 @@
         r.readAsArrayBuffer(file);
       } else {
         const r = new FileReader();
-        r.onload = () => {
-          entry.rawDataUrl = String(r.result || '');
-          entry.editedDataUrl = entry.rawDataUrl;
-          renderEditedCanvas(entry, done);
-        };
+        r.onload = () => { entry.rawDataUrl = String(r.result || ''); entry.editedDataUrl = entry.rawDataUrl; renderEditedCanvas(entry, done); };
         r.readAsDataURL(file);
       }
     });
@@ -872,24 +1586,17 @@
     const file = fileList[0];
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
     state.kbTitle = file.name.replace(/\.[^.]+$/, '');
+    const r = new FileReader();
     if (isPdf) {
-      const r = new FileReader();
       r.onload = () => {
         const txt = window.SCANNER_KB ? window.SCANNER_KB.extractTextFromPdfBytes(new Uint8Array(r.result)) : '';
         state.kbText = txt;
-        state.kbMsg = txt
-          ? `Extracted ${txt.length.toLocaleString()} characters from ${file.name}. Review and click "Index into Reference Library".`
-          : `Could not extract embedded text from ${file.name} (likely a scanned PDF). Paste key notes/chapters below to index it.`;
+        state.kbMsg = txt ? `Extracted ${txt.length.toLocaleString()} chars from ${file.name}.` : `Scanned PDF — paste key notes below to index.`;
         rerender();
       };
       r.readAsArrayBuffer(file);
     } else {
-      const r = new FileReader();
-      r.onload = () => {
-        state.kbText = String(r.result || '').slice(0, 60000);
-        state.kbMsg = `Loaded ${state.kbText.length.toLocaleString()} characters from ${file.name}. Click "Index into Reference Library".`;
-        rerender();
-      };
+      r.onload = () => { state.kbText = String(r.result || '').slice(0, 60000); state.kbMsg = `Loaded ${state.kbText.length.toLocaleString()} chars.`; rerender(); };
       r.readAsText(file);
     }
   }
@@ -900,30 +1607,63 @@
     window.BLOOD_GAS_MODULE.setField('sampleType', state.bgSampleType || 'arterial');
     window.BLOOD_GAS_MODULE.setField('altitude', state.bgAltitude || 'highveld');
     window.BLOOD_GAS_MODULE.setField('fio2', state.bgFio2 || '21');
-    BLOOD_GAS_FIELDS.forEach(f => {
-      if (state.bgValues[f.key]) window.BLOOD_GAS_MODULE.setField(f.key, state.bgValues[f.key]);
+    ['ph', 'pco2', 'po2', 'hco3', 'sbe', 'na', 'k', 'cl', 'ca', 'glu', 'lac', 'hb', 'so2'].forEach(k => {
+      if (state.bgValues[k]) window.BLOOD_GAS_MODULE.setField(k, state.bgValues[k]);
     });
     window.BLOOD_GAS_MODULE.setTab('analyser');
     if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('blood-gas');
   }
 
-  // ============================================================================
-  // RENDERING HELPERS
-  // ============================================================================
-  function formatProse(text) {
-    return esc(text || '')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-slate-900">$1</strong>')
-      .replace(/\[(Directly Observed|Extracted Value|Calculated|Possible Interpretation|Uncertain \/ Limited|SA STG Cited)\]/g, (_, badge) => {
-        const cls = badge === 'SA STG Cited' ? 'bg-teal-100 text-teal-800 border-teal-200'
-          : badge === 'Directly Observed' || badge === 'Extracted Value' ? 'bg-sky-100 text-sky-800 border-sky-200'
-          : badge === 'Calculated' ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
-          : badge === 'Uncertain / Limited' ? 'bg-rose-100 text-rose-800 border-rose-200'
-          : 'bg-amber-100 text-amber-800 border-amber-200';
-        return `<span class="inline-block px-1.5 py-0.5 rounded border text-[10px] font-bold uppercase tracking-wide ${cls}">${badge}</span>`;
-      })
-      .replace(/\n/g, '<br/>');
+  function copyWardNotes() {
+    if (!state.result || !state.result.cards || !state.result.cards.wardNotes) return;
+    const text = san().sanitiseText(state.result.cards.wardNotes);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text);
+    } catch (e) {}
+    state.copiedNote = true;
+    rerender();
   }
 
+  async function askFollowUp(presetQ) {
+    const q = String(presetQ != null ? presetQ : state.followUpInput).trim();
+    if (!q || !state.result) return;
+    state.followUpInput = '';
+    state.followUps.push({ role: 'user', text: q });
+    state.followUpBusy = true;
+    rerender();
+
+    const kb = window.SCANNER_KB ? window.SCANNER_KB.retrieve(`${q} ${state.result.cards.whatThisMeans || ''}`, state.result.modality) : { allowedReferences: [], promptContext: '', furtherLearning: { mcqs: [], cases: [] } };
+    try {
+      if (hasLiveVision() && state.privacyConfirmed) {
+        const prompt = [
+          'Answer the student follow-up question concisely with ZERO raw LaTeX (use Unicode pCO₂, HCO₃⁻, Na⁺, K⁺, ≤, ≥).',
+          kb.promptContext,
+          `PRIOR ANALYSIS:\n${state.result.cards.whatThisMeans}\n${state.result.cards.immediateActions}`,
+          `QUESTION: ${q}`
+        ].join('\n\n');
+        const ans = await callVisionApi([{ role: 'user', parts: [{ text: prompt }] }]);
+        state.followUps.push({ role: 'assistant', text: san().sanitiseText(ans) });
+      } else {
+        const lines = [];
+        if (kb.allowedReferences && kb.allowedReferences.length) {
+          lines.push('**Grounded Local References:**');
+          kb.allowedReferences.slice(0, 3).forEach(r => lines.push(`• **${r.title}**: ${r.snippet || r.ref}`));
+        } else {
+          lines.push('No exact local reference matched that question. Connect Gemini Vision for conversational follow-up.');
+        }
+        state.followUps.push({ role: 'assistant', text: lines.join('\n') });
+      }
+    } catch (err) {
+      state.followUps.push({ role: 'assistant', text: `Follow-up error: ${err.message || err}` });
+    } finally {
+      state.followUpBusy = false;
+      rerender();
+    }
+  }
+
+  // ============================================================================
+  // CLEAN 6-CARD BEDSIDE UI RENDERER
+  // ============================================================================
   function renderResultPanel() {
     const res = state.result;
     if (!res) {
@@ -932,9 +1672,9 @@
           <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center mx-auto">
             <i data-lucide="scan-line" class="w-6 h-6"></i>
           </div>
-          <h3 class="text-base font-extrabold text-slate-900">Ready for Multimodal Clinical Analysis</h3>
+          <h3 class="text-base font-extrabold text-slate-900">Ready for Bedside Clinical Analysis</h3>
           <p class="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
-            Snap a photo or upload an X-ray, ECG, blood gas, lab report, or clinical document on the left — or try one of the <strong>de-identified synthetic examples</strong> below to test every modality immediately.
+            Upload a de-identified blood gas, lab panel, or clinical photo on the left—or tap a <strong>synthetic test case</strong> below to inspect the upgraded 6-card bedside layout.
           </p>
           <div class="flex flex-wrap justify-center gap-2 pt-2">
             ${Object.entries(SYNTHETIC_EXAMPLES).map(([k, ex]) => `
@@ -947,242 +1687,180 @@
       `;
     }
 
-    const kb = res.kb || { saStg: [], literature: [], conflicts: [], furtherLearning: { mcqs: [], cases: [], osces: [], drugs: [] } };
+    const kb = res.kb || { allowedReferences: [], conflicts: [] };
+    const refs = kb.allowedReferences || [];
     const isBg = res.modality === 'blood_gas';
-    const isLab = ['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(res.modality);
 
     return `
       <div class="space-y-4">
-        <!-- Mode & Educational Guardrail Banner -->
-        <div class="rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-2 ${res.mode === 'vision' ? 'bg-teal-50 border-teal-200 text-teal-900' : 'bg-amber-50 border-amber-200 text-amber-900'}">
-          <div class="text-xs font-semibold">
-            ${res.mode === 'vision'
-              ? `Live Multimodal Vision (${esc(res.model)}) + SA Paediatric STG Engine • Educational study aid only (not a confirmed diagnosis).`
-              : `Offline / Local Guided Mode • SA STG & Calculator Engine active. Connect free Gemini Vision above for automated pixel/waveform reading.`}
-          </div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-white/80 border border-current/20">
-            ${esc((CATEGORIES.find(c => c.id === res.modality) || {}).short || res.modality)}
-          </span>
-        </div>
-
-        ${isBg ? `
-          <!-- Interactive Blood Gas Confirmation & Handoff Card -->
-          <div class="bg-white rounded-2xl border border-cyan-200 shadow-sm p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h4 class="text-xs font-extrabold uppercase tracking-wider text-cyan-900">Confirm Extracted Blood Gas Values (No Values Silently Inferred)</h4>
-                <p class="text-[11px] text-slate-500">Verify or edit values below, then run the verified SA Highveld Blood Gas Engine.</p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="SCANNER_MODULE.rerunBloodGas()" class="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white text-xs font-bold">Re-Run Blood Gas Engine</button>
-                <button type="button" onclick="SCANNER_MODULE.openInBloodGas()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Open in Blood Gas Interpreter &rarr;</button>
-              </div>
+        <!-- CARD 1: RESULTS SNAPSHOT (ABNORMAL FIRST) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">1</span>
+              <h3 class="text-sm font-extrabold text-slate-900">Results Snapshot (Abnormal First)</h3>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              ${BLOOD_GAS_FIELDS.map(f => `
-                <label class="block bg-slate-50 rounded-lg border border-slate-200 p-2">
-                  <span class="block text-[10px] font-bold text-slate-600">${esc(f.label)} ${f.unit ? `<span class="text-slate-400">(${esc(f.unit)})</span>` : ''}</span>
-                  <input type="text" value="${esc(state.bgValues[f.key] || '')}" placeholder="${esc(f.placeholder)}"
-                    onchange="SCANNER_MODULE.setBgValue('${f.key}', this.value)"
-                    class="mt-1 w-full bg-white rounded border border-slate-300 px-2 py-1 text-xs font-mono text-slate-900" />
-                </label>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-cyan-100 text-cyan-800">EXTRACTED</span>
+              ${res.calculations && res.calculations.length ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-800">CALCULATED</span>' : ''}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${res.mode === 'vision' ? 'bg-teal-100 text-teal-800' : 'bg-amber-100 text-amber-800'}">${res.mode === 'vision' ? esc(res.model) : 'Local Engine'}</span>
+            </div>
+          </div>
+          <div class="text-xs text-slate-600">${esc(san().sanitiseText(res.qualityNote || ''))}</div>
+
+          ${res.alerts && res.alerts.length ? `
+            <div class="space-y-2">
+              ${res.alerts.map(a => `
+                <div class="rounded-xl px-3 py-2.5 text-xs font-semibold border ${a.level === 'CRITICAL' ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-300 text-amber-950'}">
+                  <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold mr-1.5 ${a.level === 'CRITICAL' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">${esc(a.level)}</span>
+                  ${san().renderHtml(a.text)}
+                </div>
               `).join('')}
             </div>
-          </div>
-        ` : ''}
+          ` : ''}
 
-        ${isLab && state.labRows.length ? `
-          <!-- Structured Lab Table -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between">
-              <span class="text-xs font-extrabold uppercase tracking-wider">Extracted Laboratory Table (Paediatric Ref Guardrail Active)</span>
-              <span class="text-[10px] text-teal-300">${state.labRows.length} parameters</span>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left">
-                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
-                  <tr>
-                    <th class="px-3 py-2 font-bold">Test</th>
-                    <th class="px-3 py-2 font-bold">Result</th>
-                    <th class="px-3 py-2 font-bold">Unit</th>
-                    <th class="px-3 py-2 font-bold">Supplied Ref</th>
-                    <th class="px-3 py-2 font-bold">Flag</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                  ${state.labRows.map(r => {
-                    const fCls = r.flag === 'HIGH' ? 'bg-rose-100 text-rose-800'
-                      : r.flag === 'LOW' ? 'bg-sky-100 text-sky-800'
-                      : r.flag === 'Within Supplied Ref' ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-slate-100 text-slate-600';
-                    return `
-                      <tr>
-                        <td class="px-3 py-2 font-bold text-slate-900">${esc(r.test)}</td>
-                        <td class="px-3 py-2 font-mono font-bold">${esc(r.value)}</td>
-                        <td class="px-3 py-2 text-slate-600">${esc(r.unit || '—')}</td>
-                        <td class="px-3 py-2 font-mono text-slate-600">${esc(r.refRange || 'Not supplied')}</td>
-                        <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${fCls}">${esc(r.flag)}</span></td>
-                      </tr>
-                    `;
-                  }).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ` : ''}
+          ${res.tableRows && res.tableRows.length ? san().renderMobileTable(res.tableRows, isBg ? 'Blood Gas & Electrolyte Snapshot' : 'Laboratory Results Snapshot') : ''}
 
-        <!-- 8-SECTION CONSISTENT ANALYSIS OUTPUT (A THROUGH H) -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm divide-y divide-slate-100 overflow-hidden">
-          ${[
-            ['A', 'What was uploaded', res.sections.A],
-            ['B', 'Extracted information', res.sections.B],
-            ['C', 'Main findings', res.sections.C],
-            ['D', 'Educational interpretation', res.sections.D]
-          ].map(([letter, title, body]) => `
-            <div class="p-4 sm:p-5 space-y-1.5">
-              <div class="flex items-center gap-2">
-                <span class="w-6 h-6 rounded-lg bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center shrink-0">${letter}</span>
-                <h4 class="text-sm font-extrabold text-slate-900">${title}</h4>
-              </div>
-              <div class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-8">${formatProse(body || 'See structured section above.')}</div>
-            </div>
-          `).join('')}
-
-          <!-- E. Relevant South African Guidance (Priority 1) -->
-          <div class="p-4 sm:p-5 space-y-2 bg-teal-50/40">
-            <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-lg bg-teal-800 text-white text-xs font-extrabold flex items-center justify-center shrink-0">E</span>
-              <h4 class="text-sm font-extrabold text-teal-950">Relevant South African Guidance (SA Paediatric STG &amp; EML — Priority 1)</h4>
-            </div>
-            <div class="pl-8 space-y-2">
-              ${res.sections.E ? `<div class="text-xs sm:text-sm text-slate-700 leading-relaxed">${formatProse(res.sections.E)}</div>` : ''}
-              ${kb.saStg.length ? kb.saStg.map(s => `
-                <div class="bg-white rounded-xl border border-teal-200 p-3 flex flex-wrap items-start justify-between gap-2">
-                  <div class="space-y-0.5 flex-1 min-w-[200px]">
-                    <div class="text-xs font-extrabold text-teal-900">${esc(s.title)} ${s.pageRef ? `<span class="text-teal-600 font-semibold">(${esc(s.pageRef)})</span>` : ''}</div>
-                    <div class="text-[11px] text-slate-600">${esc(s.snippet)}</div>
-                    <div class="text-[10px] font-semibold text-slate-400">${esc(s.source)}</div>
+          ${res.calculations && res.calculations.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              ${res.calculations.map(c => `
+                <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold text-indigo-950">${esc(san().sanitiseText(c.label))}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[9px] font-extrabold">CALCULATED</span>
                   </div>
-                  <button type="button" onclick="${s.action}" class="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shrink-0">Open STG &rarr;</button>
+                  <div class="text-base font-extrabold font-mono text-indigo-900">${esc(san().sanitiseText(c.result))}</div>
+                  <div class="text-[10px] text-indigo-800/80">${esc(san().sanitiseText(c.formula))} (${esc(san().sanitiseText(c.inputs))})</div>
                 </div>
-              `).join('') : `<div class="text-xs text-slate-600 italic">No exact SA STG section auto-matched these keywords (disclosed transparently — open the SA Paediatric STG &amp; EML tab to search manually).</div>`}
-              ${kb.conflicts.length ? kb.conflicts.map(c => `
-                <div class="bg-amber-50 border border-amber-300 rounded-xl p-3 text-xs space-y-1">
-                  <div class="font-extrabold text-amber-900">SA Guidance vs International Textbook Divergence: ${esc(c.topic)}</div>
-                  <div class="text-amber-950"><strong>SA STG Priority:</strong> ${esc(c.saRule)}</div>
-                  <div class="text-amber-800"><strong>International Textbook Difference:</strong> ${esc(c.intlDiff)}</div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${isBg ? `
+            <details class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <summary class="text-xs font-extrabold text-cyan-900 cursor-pointer">Edit / Confirm Extracted Blood Gas Values (${state.bgUnit})</summary>
+              <div class="mt-3 space-y-2.5">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <select onchange="SCANNER_MODULE.setBgUnit(this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold">
+                    <option value="mmHg" ${state.bgUnit === 'mmHg' ? 'selected' : ''}>Gas Units: mmHg</option>
+                    <option value="kPa" ${state.bgUnit === 'kPa' ? 'selected' : ''}>Gas Units: kPa (auto-converts)</option>
+                  </select>
+                  <button type="button" onclick="SCANNER_MODULE.rerunBloodGas()" class="px-3 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-bold">Recalculate</button>
+                  <button type="button" onclick="SCANNER_MODULE.openInBloodGas()" class="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">Open Blood Gas Interpreter &rarr;</button>
                 </div>
-              `).join('') : ''}
-            </div>
-          </div>
-
-          <!-- F. Supporting Literature -->
-          <div class="p-4 sm:p-5 space-y-2">
-            <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-lg bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center shrink-0">F</span>
-              <h4 class="text-sm font-extrabold text-slate-900">Supporting Literature (Uploaded Textbooks, ECG, Imaging &amp; Compendia)</h4>
-            </div>
-            <div class="pl-8 space-y-2">
-              ${res.sections.F ? `<div class="text-xs sm:text-sm text-slate-700 leading-relaxed">${formatProse(res.sections.F)}</div>` : ''}
-              ${kb.literature.length ? kb.literature.map(l => `
-                <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 flex flex-wrap items-start justify-between gap-2">
-                  <div class="space-y-0.5 flex-1 min-w-[200px]">
-                    <div class="text-xs font-bold text-slate-900">${esc(l.title)}</div>
-                    <div class="text-[11px] text-slate-600">${esc(l.snippet)}</div>
-                    <div class="text-[10px] font-semibold text-indigo-700">${esc(l.source)}${l.sectionRef ? ` • ${esc(l.sectionRef)}` : ''}</div>
-                  </div>
-                  <button type="button" onclick="${l.action}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-indigo-800 text-[11px] font-bold shrink-0">Open Source &rarr;</button>
-                </div>
-              `).join('') : `<div class="text-xs text-slate-500 italic">No specific uploaded chapter matched; upload additional guides in the Resource Library tab to enrich retrieval.</div>`}
-            </div>
-          </div>
-
-          <!-- G. Limitations and Uncertainty -->
-          <div class="p-4 sm:p-5 space-y-1.5 bg-rose-50/30">
-            <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-lg bg-rose-700 text-white text-xs font-extrabold flex items-center justify-center shrink-0">G</span>
-              <h4 class="text-sm font-extrabold text-rose-950">Limitations and Uncertainty</h4>
-            </div>
-            <div class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-8">${formatProse(res.sections.G || 'Educational aid only; image quality, missing clinical context, and unverified intervals limit certainty.')}</div>
-          </div>
-
-          <!-- H. Further Learning (Deep Hub Integration) -->
-          <div class="p-4 sm:p-5 space-y-3">
-            <div class="flex items-center gap-2">
-              <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center shrink-0">H</span>
-              <h4 class="text-sm font-extrabold text-slate-900">Further Learning &amp; Connected Hub Workbenches</h4>
-            </div>
-            <div class="pl-8 space-y-2.5">
-              ${res.sections.H ? `<div class="text-xs text-slate-700 leading-relaxed">${formatProse(res.sections.H)}</div>` : ''}
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="HUB.navigate('blood-gas')" class="px-2.5 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-cyan-900 text-xs font-bold">Blood Gas Interpreter</button>
-                <button type="button" onclick="HUB.navigate('dosing-calculator')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs font-bold">Dosing Formulary</button>
-                <button type="button" onclick="HUB.navigate('apls')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-900 text-xs font-bold">APLS 7e Charts</button>
-                <button type="button" onclick="HUB.navigate('fluids-dka')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 text-xs font-bold">Fluids &amp; DKA Engine</button>
-                <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="px-2.5 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200 text-violet-900 text-xs font-bold">Neonatology Workbench</button>
-                <button type="button" onclick="HUB.navigate('ecg')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-bold">ECG Mastery</button>
-                <button type="button" onclick="HUB.navigate('neonatal-imaging')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold">Imaging &amp; Radiology</button>
-                <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-bold">SA STG &amp; EML</button>
-              </div>
-              ${kb.furtherLearning.mcqs.length ? `
-                <div class="pt-1 space-y-1">
-                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Related Practice MCQs</div>
-                  ${kb.furtherLearning.mcqs.slice(0, 3).map(m => `
-                    <button type="button" onclick="HUB.practiceSpecialty('${esc(m.specialtyId)}')" class="w-full text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-teal-50 border border-slate-200 text-xs text-slate-800 transition">
-                      <span class="font-bold text-teal-800">${esc(m.section)}:</span> ${esc(m.stem)}…
-                    </button>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  ${BLOOD_GAS_FIELDS.map(f => `
+                    <label class="block bg-white rounded-lg border border-slate-200 p-1.5">
+                      <span class="block text-[10px] font-bold text-slate-600">${esc(f.label)} ${f.unit ? `<span class="text-slate-400">(${esc(f.key === 'pco2' || f.key === 'po2' ? state.bgUnit : f.unit)})</span>` : ''}</span>
+                      <input type="text" value="${esc(state.bgValues[f.key] || '')}" placeholder="${esc(f.placeholder)}" onchange="SCANNER_MODULE.setBgValue('${f.key}', this.value)" class="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-xs font-mono" />
+                    </label>
                   `).join('')}
                 </div>
-              ` : ''}
-              ${kb.furtherLearning.cases.length ? `
-                <div class="pt-1 flex flex-wrap gap-2">
-                  ${kb.furtherLearning.cases.map(c => `
-                    <button type="button" onclick="HUB.openLinkedCase('${esc(c.id)}')" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 text-xs font-semibold">Case: ${esc(c.title)}</button>
-                  `).join('')}
-                </div>
-              ` : ''}
-            </div>
-          </div>
+              </div>
+            </details>
+          ` : ''}
         </div>
 
-        <!-- 9. INTERACTIVE FOLLOW-UP QUESTIONS -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
-          <div class="flex items-center justify-between">
-            <h4 class="text-sm font-extrabold text-slate-900">Ask Follow-Up Educational Questions</h4>
-            <span class="text-[10px] font-bold uppercase text-teal-700">Grounded in SA STG + Library</span>
+        <!-- CARD 2: WHAT THIS MEANS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center">2</span>
+            <h3 class="text-sm font-extrabold text-slate-900">What This Means</h3>
           </div>
-          <div class="flex flex-wrap gap-1.5">
-            ${[
-              'Explain this finding in simpler terms',
-              'Why is this finding important?',
-              'Which South African guideline discusses this condition?',
-              'Show me the relevant section in my uploaded textbook',
-              'Give me a related practice case',
-              'Create MCQs based on this topic'
-            ].map(chip => `
-              <button type="button" onclick="SCANNER_MODULE.askFollowUp('${esc(chip)}')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-teal-100 hover:text-teal-900 text-[11px] font-semibold text-slate-700 transition">${esc(chip)}</button>
-            `).join('')}
+          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-8">${san().renderHtml(res.cards.whatThisMeans)}</div>
+        </div>
+
+        <!-- CARD 3: IMMEDIATE ACTIONS — WHAT TO DO RIGHT NOW -->
+        <div class="bg-white rounded-2xl border border-rose-200 shadow-sm p-4 sm:p-5 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-rose-700 text-white text-xs font-extrabold flex items-center justify-center">3</span>
+            <h3 class="text-sm font-extrabold text-rose-950">Immediate Actions — What To Do Right Now</h3>
           </div>
+          <div class="text-xs sm:text-sm text-slate-800 leading-relaxed pl-8">${san().renderHtml(res.cards.immediateActions)}</div>
+        </div>
+
+        <!-- CARD 4: WHAT TREATMENT AIMS TO DO -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center">4</span>
+            <h3 class="text-sm font-extrabold text-slate-900">What Treatment Aims To Do (Physiological Goals &amp; Monitoring)</h3>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-8">${san().renderHtml(res.cards.treatmentAims)}</div>
+        </div>
+
+        <!-- CARD 5: WARD NOTES TO MAKE (1-CLICK COPY) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center">5</span>
+              <h3 class="text-sm font-extrabold text-slate-900">Ward Notes To Make</h3>
+            </div>
+            <button type="button" id="copyWardNotesBtn" onclick="SCANNER_MODULE.copyWardNotes()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">
+              ${state.copiedNote ? 'Copied ✓' : 'Copy Ward Note'}
+            </button>
+          </div>
+          <pre class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-800 whitespace-pre-wrap leading-relaxed">${esc(san().sanitiseText(res.cards.wardNotes))}</pre>
+        </div>
+
+        <!-- CARD 6: VERIFIED LOCAL REFERENCES (ALLOWED_REFERENCES LOCK) -->
+        <div class="bg-white rounded-2xl border border-teal-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-teal-800 text-white text-xs font-extrabold flex items-center justify-center">6</span>
+              <h3 class="text-sm font-extrabold text-teal-950">Verified Local References</h3>
+            </div>
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">Zero-Fabrication Lock</span>
+          </div>
+          ${res.citationAudit && !res.citationAudit.ok ? `
+            <div class="rounded-xl bg-amber-50 border border-amber-300 px-3 py-2 text-xs text-amber-950">
+              <strong>Citation Guardrail Notice:</strong> Unverified citation string(s) detected in AI text (${esc(res.citationAudit.unverified.join(', '))}) — rely strictly on the verified local links below.
+            </div>
+          ` : ''}
+          ${refs.length ? `
+            <div class="space-y-2">
+              ${refs.map(r => `
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-start justify-between gap-2">
+                  <div class="space-y-0.5 flex-1 min-w-[200px]">
+                    <div class="text-xs font-extrabold text-slate-900"><span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 mr-1.5">Tier ${r.tier}</span>${esc(r.title)}</div>
+                    <div class="text-[11px] text-slate-600">${esc(san().sanitiseText(r.snippet || r.ref))}</div>
+                    <div class="text-[10px] text-slate-400 font-semibold">${esc(r.ref)}</div>
+                  </div>
+                  ${r.action ? `<button type="button" onclick="${r.action}" class="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shrink-0">${esc(r.linkLabel || 'Open')} &rarr;</button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="text-xs text-slate-500 italic">No local dataset entry matched automatically; search the SA Paediatric STG &amp; EML tab directly.</div>'}
+
+          ${kb.conflicts && kb.conflicts.length ? kb.conflicts.map(c => `
+            <div class="rounded-xl bg-amber-50 border border-amber-300 p-3 text-xs space-y-1">
+              <div class="font-extrabold text-amber-950">Protocol Comparison: ${esc(c.topic)}</div>
+              <div class="text-amber-900"><strong>SA STG / Local Priority:</strong> ${esc(san().sanitiseText(c.saRule))}</div>
+              <div class="text-amber-800"><strong>Other Protocol / Textbook:</strong> ${esc(san().sanitiseText(c.intlDiff))}</div>
+            </div>
+          `).join('') : ''}
+        </div>
+
+        <!-- INTERACTIVE FOLLOW-UP Q&A -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Ask Follow-Up Question (Locked to Verified SA References)</div>
           ${state.followUps.length ? `
-            <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+            <div class="space-y-2 max-h-72 overflow-y-auto">
               ${state.followUps.map(m => `
-                <div class="rounded-xl p-3 text-xs leading-relaxed ${m.role === 'user' ? 'bg-slate-900 text-white ml-8' : 'bg-slate-50 border border-slate-200 text-slate-800 mr-4'}">
-                  <div class="text-[10px] font-extrabold uppercase opacity-70 mb-1">${m.role === 'user' ? 'You' : 'Grounded Educational Tutor'}</div>
-                  <div>${formatProse(m.text)}</div>
+                <div class="rounded-xl p-3 text-xs leading-relaxed ${m.role === 'user' ? 'bg-slate-900 text-white ml-6' : 'bg-slate-50 border border-slate-200 text-slate-800 mr-4'}">
+                  ${san().renderHtml(m.text)}
                 </div>
               `).join('')}
             </div>
           ` : ''}
           <div class="flex gap-2">
-            <input type="text" id="scannerFollowUpInput" value="${esc(state.followUpInput)}"
-              oninput="SCANNER_MODULE.setFollowUpInput(this.value)"
-              onkeydown="if(event.key==='Enter'){SCANNER_MODULE.askFollowUp();}"
-              placeholder="Ask e.g. 'Explain the blood gas step by step' or 'What does this ECG interval mean?'"
-              class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-teal-600" />
-            <button type="button" onclick="SCANNER_MODULE.askFollowUp()" ${state.followUpBusy ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-bold shrink-0">
-              ${state.followUpBusy ? 'Thinking…' : 'Ask'}
-            </button>
+            <input type="text" value="${esc(state.followUpInput)}" oninput="SCANNER_MODULE.setFollowUpInput(this.value)" onkeydown="if(event.key==='Enter'){SCANNER_MODULE.askFollowUp();}" placeholder="Ask e.g. 'Explain why corrected Na⁺ matters here'" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <button type="button" onclick="SCANNER_MODULE.askFollowUp()" ${state.followUpBusy ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">${state.followUpBusy ? '…' : 'Ask'}</button>
           </div>
+        </div>
+
+        <!-- SINGLE SUBTLE FOOTER DISCLAIMER -->
+        <div class="text-[11px] text-slate-500 text-center px-2">
+          Guideline-grounded study &amp; decision-support aid — verify all doses and management against SA STG and senior clinical judgement.
         </div>
       </div>
     `;
@@ -1192,93 +1870,32 @@
     const stats = window.SCANNER_KB ? window.SCANNER_KB.getIndexedLibraryStats() : {};
     const userRes = window.SCANNER_KB ? window.SCANNER_KB.listUserResources() : [];
     return `
-      <div class="space-y-5">
+      <div class="space-y-4">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           ${[
-            ['SA STG & EML Sections', stats.stgSections || 0, 'Priority 1 Reference'],
-            ['Uploaded Study Compendia', stats.studyNotes || 0, 'SA Paediatric Notes'],
-            ['ECG & Radiology Modules', (stats.ecgModules || 0) + (stats.neonatalImagingMods || 0), 'Imaging & ECG Guides'],
-            ['Your Added Resources', stats.userResources || 0, `${stats.userChunks || 0} indexed sections`]
-          ].map(([label, val, sub]) => `
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-              <div class="text-[11px] font-bold text-slate-500">${label}</div>
-              <div class="text-2xl font-extrabold text-teal-800 mt-0.5">${val}</div>
-              <div class="text-[10px] text-slate-400 mt-0.5">${sub}</div>
-            </div>
-          `).join('')}
+            ['SA STG Sections', stats.stgSections || 0, 'Tier 1 Primary'],
+            ['Formulary Drugs', stats.formularyDrugs || 0, 'Tier 2 SA/Bara/APLS'],
+            ['Study Compendia', stats.studyNotes || 0, 'Tier 3 Local'],
+            ['Your Added Docs', stats.userResources || 0, `${stats.userChunks || 0} chunks`]
+          ].map(([l, v, s]) => `<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm"><div class="text-[11px] font-bold text-slate-500">${l}</div><div class="text-2xl font-extrabold text-teal-800">${v}</div><div class="text-[10px] text-slate-400">${s}</div></div>`).join('')}
         </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-          <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Upload New Resource to Shared Knowledge Base</h3>
-            <p class="text-xs text-slate-500 mt-0.5">Workflow: Upload resource &rarr; Extract content &rarr; Index &rarr; Categorise &rarr; Make searchable &rarr; Retrieve automatically during every scan.</p>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input type="text" value="${esc(state.kbTitle)}" oninput="SCANNER_MODULE.setKbField('kbTitle', this.value)" placeholder="Resource title (e.g. Wits PICU Protocol)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-900">Upload New Resource to Shared Knowledge Base</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" value="${esc(state.kbTitle)}" oninput="SCANNER_MODULE.setKbField('kbTitle', this.value)" placeholder="Resource title" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
             <select onchange="SCANNER_MODULE.setKbField('kbCategory', this.value)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
-              ${['Clinical Guide / Compendium', 'South African Guideline', 'ECG Reference', 'Radiology & Imaging Guide', 'Neonatal Reference', 'Emergency Medicine Guide'].map(c => `<option ${state.kbCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
+              ${['Clinical Guide / Compendium', 'South African Guideline', 'ECG Reference', 'Radiology & Imaging Guide', 'Neonatal Reference'].map(c => `<option ${state.kbCategory === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
-            <input type="text" value="${esc(state.kbEdition)}" oninput="SCANNER_MODULE.setKbField('kbEdition', this.value)" placeholder="Edition / Year (e.g. 2026 Ed)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+            <input type="text" value="${esc(state.kbEdition)}" oninput="SCANNER_MODULE.setKbField('kbEdition', this.value)" placeholder="Edition / Year" class="px-3 py-2 rounded-xl border border-slate-300 text-xs" />
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer">
-              Choose .TXT / .MD / .PDF File
-              <input type="file" accept=".txt,.md,.pdf,text/plain,application/pdf" class="hidden" onchange="SCANNER_MODULE.handleKbFile(this.files)" />
-            </label>
-            <span class="text-[11px] text-slate-500">Original filename &amp; edition metadata are preserved; no page numbers are invented.</span>
-          </div>
-          <textarea rows="5" oninput="SCANNER_MODULE.setKbField('kbText', this.value)" placeholder="Or paste clinical guide excerpts / study notes here to index into your personal reference engine…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono">${esc(state.kbText)}</textarea>
+          <label class="inline-block px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-xs font-bold cursor-pointer">
+            Choose .TXT / .MD / .PDF <input type="file" accept=".txt,.md,.pdf" class="hidden" onchange="SCANNER_MODULE.handleKbFile(this.files)" />
+          </label>
+          <textarea rows="4" oninput="SCANNER_MODULE.setKbField('kbText', this.value)" placeholder="Paste clinical guide notes here…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono">${esc(state.kbText)}</textarea>
           ${state.kbMsg ? `<div class="text-xs text-teal-800 bg-teal-50 border border-teal-200 rounded-xl px-3 py-2">${esc(state.kbMsg)}</div>` : ''}
-          <button type="button" onclick="SCANNER_MODULE.indexKbResource()" class="px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">Index into Reference Library</button>
+          <button type="button" onclick="SCANNER_MODULE.indexKbResource()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">Index into Reference Library</button>
         </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
-          <h3 class="text-sm font-extrabold text-slate-900">Your Indexed Custom Resources (${userRes.length})</h3>
-          ${userRes.length ? userRes.map(r => `
-            <div class="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-slate-900">${esc(r.title)} <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800">${esc(r.category)}</span></div>
-                <div class="text-[11px] text-slate-500">${esc(r.filename)} • ${esc(r.edition)} • ${r.chunks.length} indexed chunks • ${r.charCount.toLocaleString()} chars</div>
-              </div>
-              <button type="button" onclick="SCANNER_MODULE.removeKbResource('${esc(r.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">Remove</button>
-            </div>
-          `).join('') : '<div class="text-xs text-slate-500">No custom resources added yet. All built-in SA STG, Nelson 7e, ECG, Radiology, APLS, and Compendium datasets are already indexed automatically.</div>'}
-        </div>
-      </div>
-    `;
-  }
-
-  function renderArchitectureTab() {
-    return `
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
-        <h3 class="text-base font-extrabold text-slate-900">AI Vision Architecture, Privacy &amp; Zero-Cost GitHub Pages Hosting</h3>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-1.5">
-            <div class="text-xs font-extrabold text-emerald-900 uppercase">Runs 100% Locally in Browser ($0 / Offline)</div>
-            <ul class="list-disc pl-4 space-y-1 text-xs">
-              <li>Camera snap, gallery &amp; multi-page PDF upload</li>
-              <li>Crop, rotate, clarity filters &amp; <strong>Privacy Redaction Brush</strong></li>
-              <li>Verified SA Highveld Blood Gas calculation engine</li>
-              <li>Structured lab table flagger &amp; paediatric reference guardrails</li>
-              <li>South African Clinical Knowledge Engine (SA STG &amp; EML + Uploaded Library + Custom Resource Indexer)</li>
-            </ul>
-          </div>
-          <div class="rounded-xl border border-sky-200 bg-sky-50/50 p-4 space-y-1.5">
-            <div class="text-xs font-extrabold text-sky-900 uppercase">Requires Multimodal Vision Model (Not OCR)</div>
-            <ul class="list-disc pl-4 space-y-1 text-xs">
-              <li>Reading Chest X-ray findings &amp; radiological patterns</li>
-              <li>Measuring ECG waveforms, rhythms &amp; intervals from photos</li>
-              <li>Reading photographed/handwritten clinical slips, charts &amp; scanned PDFs</li>
-              <li><strong>Why not Tesseract.js?</strong> Tesseract is plain text OCR only — it cannot interpret radiographs or ECG waveforms.</li>
-              <li><strong>Why not Claude Free?</strong> Consumer Claude accounts have no supported API (bypassing them violates ToS), and Anthropic's official API has no free tier.</li>
-            </ul>
-          </div>
-        </div>
-        <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-          <div class="font-extrabold text-slate-900">Recommended Free-Tier Setup (Zero Hardcoded Keys)</div>
-          <p><strong>Option 1 (Fastest — $0):</strong> Get a free <strong>Google AI Studio Gemini API key</strong> (<code>gemini-3.5-flash-lite</code> free tier, no credit card) and paste it into the connection bar in the Scanner tab. It is stored strictly in browser RAM (cleared on tab close) and never committed to GitHub.</p>
-          <p><strong>Option 2 (Best for Mobile — $0):</strong> Deploy the included <code>proxy/cloudflare-worker.js</code> to Cloudflare Workers (100,000 requests/day free), store your Gemini key as a Cloudflare Secret, and paste your Worker URL into the Proxy field once.</p>
-        </div>
+        ${userRes.length ? `<div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2">${userRes.map(r => `<div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2"><div><b>${esc(r.title)}</b> (${esc(r.category)})</div><button type="button" onclick="SCANNER_MODULE.removeKbResource('${esc(r.id)}')" class="text-rose-700 font-bold">Remove</button></div>`).join('')}</div>` : ''}
       </div>
     `;
   }
@@ -1286,302 +1903,166 @@
   function renderInner() {
     const activeFile = state.files[state.activeFileIdx] || null;
     const visionReady = hasLiveVision();
-
     return `
-      <div class="space-y-5 fade-in">
-        <!-- Header Hero -->
-        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white p-5 sm:p-6 shadow-lg border border-teal-800/60">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div class="space-y-1">
-              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/30 text-[10px] font-extrabold uppercase tracking-wider text-teal-200">
-                <span>Multimodal Clinical Scanner</span><span>•</span><span>SA Paediatric STG Priority 1</span>
-              </div>
-              <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Snap, Upload &amp; Analyze</h2>
-              <p class="text-xs text-teal-100/90 max-w-2xl">
-                Photograph or upload clinical documents, Chest X-rays, ECGs, blood gases, or lab panels for structured A–H educational analysis linked to the SA Paediatric STG &amp; EML and your uploaded reference library.
-              </p>
-            </div>
-            <div class="flex flex-wrap gap-1.5 shrink-0">
-              ${[
-                ['scanner', '1. Snap & Analyze'],
-                ['library', '2. Reference Library'],
-                ['architecture', '3. Vision Setup & Privacy']
-              ].map(([id, label]) => `
-                <button type="button" onclick="SCANNER_MODULE.setTab('${id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold transition ${state.tab === id ? 'bg-white text-slate-900 shadow' : 'bg-white/10 text-teal-100 hover:bg-white/20'}">${label}</button>
-              `).join('')}
-            </div>
+      <div class="space-y-4 fade-in">
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white p-5 shadow-lg border border-teal-800/60 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-300">Mayat Scanner v23.0 • SA STG Lock • Zero Raw LaTeX</div>
+            <h2 class="text-xl sm:text-2xl font-extrabold">Snap, Upload &amp; Analyze</h2>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="SCANNER_MODULE.setTab('scanner')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.tab === 'scanner' ? 'bg-white text-slate-900' : 'bg-white/10 text-teal-100'}">1. Scanner</button>
+            <button type="button" onclick="SCANNER_MODULE.setTab('library')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${state.tab === 'library' ? 'bg-white text-slate-900' : 'bg-white/10 text-teal-100'}">2. Reference Library</button>
           </div>
         </div>
 
-        ${state.tab === 'library' ? renderLibraryTab() : state.tab === 'architecture' ? renderArchitectureTab() : `
-          <!-- Vision Connection Bar (Zero Hardcoded Keys) -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full ${visionReady ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
-                <span class="text-xs font-extrabold text-slate-900">
-                  ${visionReady ? 'Live Multimodal Vision Connected (Gemini 3.5 Flash-Lite)' : 'Offline / Local Mode — Connect Free Gemini Vision for Pixel-Level X-Ray & ECG Reading'}
-                </span>
-              </div>
-              <button type="button" onclick="SCANNER_MODULE.setTab('architecture')" class="text-[11px] font-bold text-teal-700 hover:underline">How Free Vision Works &rarr;</button>
+        ${state.tab === 'library' ? renderLibraryTab() : `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 space-y-2.5">
+            <div class="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+              <span class="w-2.5 h-2.5 rounded-full ${visionReady ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
+              <span>${visionReady ? 'Live Multimodal Vision Connected (Gemini 3.5 Flash-Lite)' : 'Local Deterministic Mode — Paste Free Gemini API Key or Proxy URL for Photo Vision'}</span>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
               <div class="flex gap-2">
-                <input type="password" id="scannerApiKeyInput" value="${esc(apiKeyMemory)}" placeholder="Paste free Google AI Studio Gemini API Key (RAM only — never saved)"
-                  onchange="SCANNER_MODULE.setApiKey(this.value)"
-                  class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
-                <button type="button" onclick="SCANNER_MODULE.setApiKey(document.getElementById('scannerApiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-teal-800 text-white text-xs font-bold shrink-0">Connect</button>
+                <input type="password" id="scannerApiKeyInput" value="${esc(apiKeyMemory)}" placeholder="Paste Gemini API Key (RAM only — never saved)" onchange="SCANNER_MODULE.setApiKey(this.value)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+                <button type="button" onclick="SCANNER_MODULE.setApiKey(document.getElementById('scannerApiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Connect</button>
               </div>
-              <div class="flex gap-2">
-                <input type="url" id="scannerProxyInput" value="${esc(state.proxyUrl)}" placeholder="Or paste optional Cloudflare Worker Proxy URL (https://…workers.dev)"
-                  onchange="SCANNER_MODULE.setProxyUrl(this.value)"
-                  class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
-                ${state.proxyUrl ? `<button type="button" onclick="SCANNER_MODULE.setProxyUrl('')" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-700 text-xs font-bold">Clear</button>` : ''}
-              </div>
+              <input type="url" value="${esc(state.proxyUrl)}" placeholder="Or optional Cloudflare Worker Proxy URL" onchange="SCANNER_MODULE.setProxyUrl(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
             </div>
           </div>
 
-          <!-- Main Side-by-Side Split Layout (Capture/Viewer Left | A-H Analysis Right) -->
           <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <!-- LEFT COLUMN: Capture, Image Prep Studio & Submission -->
-            <div class="xl:col-span-5 space-y-4">
-              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3.5">
-                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Step 1 — Capture or Upload Material</div>
-                <div class="grid grid-cols-3 gap-2">
-                  <label class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white cursor-pointer text-center shadow-sm transition">
-                    <i data-lucide="camera" class="w-5 h-5"></i>
-                    <span class="text-[11px] font-extrabold">Snap Photo</span>
-                    <input type="file" accept="image/*" capture="environment" class="hidden" onchange="SCANNER_MODULE.handleFiles(this.files)" />
-                  </label>
-                  <label class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white cursor-pointer text-center shadow-sm transition">
-                    <i data-lucide="images" class="w-5 h-5"></i>
-                    <span class="text-[11px] font-extrabold">Gallery / Multi</span>
-                    <input type="file" accept="image/*" multiple class="hidden" onchange="SCANNER_MODULE.handleFiles(this.files)" />
-                  </label>
-                  <label class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer text-center shadow-sm transition">
-                    <i data-lucide="file-up" class="w-5 h-5"></i>
-                    <span class="text-[11px] font-extrabold">PDF / Doc</span>
-                    <input type="file" accept="application/pdf,.txt,.md,image/*" multiple class="hidden" onchange="SCANNER_MODULE.handleFiles(this.files)" />
-                  </label>
-                </div>
-
-                ${state.files.length ? `
-                  <!-- Uploaded Pages Strip -->
-                  <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
-                    ${state.files.map((f, idx) => `
-                      <div class="flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold shrink-0 ${idx === state.activeFileIdx ? 'bg-teal-50 border-teal-500 text-teal-900' : 'bg-slate-50 border-slate-200 text-slate-600'}">
-                        <button type="button" onclick="SCANNER_MODULE.selectFile(${idx})">${idx + 1}. ${esc(f.name.slice(0, 18))}</button>
-                        <button type="button" onclick="SCANNER_MODULE.removeFile(${idx})" class="text-rose-600 hover:text-rose-800 font-bold ml-1">&times;</button>
-                      </div>
-                    `).join('')}
-                  </div>
-
-                  <!-- Image Prep & Redaction Studio -->
-                  ${activeFile && !activeFile.isPdf ? `
-                    <div class="space-y-2">
-                      <div class="relative rounded-xl overflow-hidden bg-slate-950 border border-slate-200 flex items-center justify-center min-h-[220px]">
-                        <img id="scannerPrepImage" src="${activeFile.editedDataUrl}" alt="Uploaded clinical image"
-                          class="max-h-80 w-auto object-contain select-none ${state.redactMode ? 'cursor-crosshair' : 'cursor-zoom-in'}"
-                          onclick="${state.redactMode ? '' : 'SCANNER_MODULE.toggleLightbox(true)'}" />
-                        ${state.redactMode ? `<div class="absolute top-2 left-2 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-extrabold shadow">Redaction Brush ON — Paint over patient name / folder #</div>` : ''}
-                      </div>
-                      <div class="flex flex-wrap gap-1.5">
-                        <button type="button" onclick="SCANNER_MODULE.rotate(-90)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold">↺ Rotate L</button>
-                        <button type="button" onclick="SCANNER_MODULE.rotate(90)" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold">↻ Rotate R</button>
-                        <button type="button" onclick="SCANNER_MODULE.cycleCrop()" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold">✂ Crop: ${esc(activeFile.cropPreset)}</button>
-                        <button type="button" onclick="SCANNER_MODULE.toggleGrayscale()" class="px-2 py-1 rounded-lg ${activeFile.grayscale ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'} text-[11px] font-bold">X-Ray Crisp</button>
-                        <button type="button" onclick="SCANNER_MODULE.toggleRedact()" class="px-2 py-1 rounded-lg ${state.redactMode ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800 border border-rose-200'} text-[11px] font-bold">■ Redact PII</button>
-                        <button type="button" onclick="SCANNER_MODULE.resetImageEdits()" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold">Reset</button>
-                      </div>
-                      <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-600">
-                        <label>Brightness (${activeFile.brightness}%)
-                          <input type="range" min="60" max="160" value="${activeFile.brightness}" onchange="SCANNER_MODULE.setFilter('brightness', this.value)" class="w-full accent-teal-700" />
-                        </label>
-                        <label>Contrast (${activeFile.contrast}%)
-                          <input type="range" min="60" max="200" value="${activeFile.contrast}" onchange="SCANNER_MODULE.setFilter('contrast', this.value)" class="w-full accent-teal-700" />
-                        </label>
-                      </div>
-                    </div>
-                  ` : activeFile ? `
-                    <div class="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-xs text-indigo-900 space-y-1">
-                      <div class="font-bold">Document Loaded: ${esc(activeFile.name)}</div>
-                      <div class="text-[11px]">${activeFile.extractedText ? `Extracted ${activeFile.extractedText.length.toLocaleString()} text characters locally.` : 'Native PDF attached for multimodal Vision reading.'}</div>
-                    </div>
-                  ` : ''}
-                ` : ''}
-
-                <!-- Category Selector (All 10 Categories + Auto) -->
-                <div class="space-y-1.5">
-                  <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-500">Step 2 — Clinical Material Category</label>
-                  <select onchange="SCANNER_MODULE.setCategory(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800">
-                    ${CATEGORIES.map(c => `<option value="${c.id}" ${state.category === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
-                  </select>
-                </div>
-
-                <!-- Optional Context / Pasted Text -->
-                <div class="space-y-1.5">
-                  <label class="block text-xs font-bold text-slate-600">De-Identified Clinical Context / Age / Notes (Optional)</label>
-                  <textarea rows="3" oninput="SCANNER_MODULE.setField('clinicalContext', this.value)" placeholder="e.g. 14-month-old, 10 kg, tachypnoea, SpO2 89% — OR paste de-identified blood gas / lab values here…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(state.clinicalContext)}</textarea>
-                </div>
-
-                <!-- Privacy Confirmation Guardrail -->
-                <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
-                  <input type="checkbox" ${state.privacyConfirmed ? 'checked' : ''} onchange="SCANNER_MODULE.setPrivacy(this.checked)" class="mt-0.5 accent-teal-700" />
-                  <span class="text-[11px] text-slate-700 leading-snug">
-                    <strong>Privacy Check:</strong> I confirm this material is de-identified (no patient name, ID/folder number, or DOB visible; use <em>Redact PII</em> above if needed).
-                  </span>
+            <div class="xl:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+              <div class="grid grid-cols-3 gap-2">
+                <label class="flex flex-col items-center justify-center gap-1 p-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white cursor-pointer text-center">
+                  <i data-lucide="camera" class="w-5 h-5"></i><span class="text-[11px] font-extrabold">Snap Photo</span>
+                  <input type="file" accept="image/*" capture="environment" class="hidden" onchange="SCANNER_MODULE.handleFiles(this.files)" />
                 </label>
+                <label class="flex flex-col items-center justify-center gap-1 p-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white cursor-pointer text-center">
+                  <i data-lucide="images" class="w-5 h-5"></i><span class="text-[11px] font-extrabold">Gallery</span>
+                  <input type="file" accept="image/*" multiple class="hidden" onchange="SCANNER_MODULE.handleFiles(this.files)" />
+                </label>
+                <label class="flex flex-col items-center justify-center gap-1 p-3 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer text-center">
+                  <i data-lucide="file-up" class="w-5 h-5"></i><span class="text-[11px] font-extrabold">PDF / Doc</span>
+                  <input type="file" accept="application/pdf,.txt,.md,image/*" multiple class="hidden" onchange="SCANNER_MODULE.handleFiles(this.files)" />
+                </label>
+              </div>
 
-                ${state.errorMsg ? `<div class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 font-semibold">${esc(state.errorMsg)}</div>` : ''}
-
-                <div class="flex gap-2">
-                  <button type="button" onclick="SCANNER_MODULE.analyze()" ${state.analyzing ? 'disabled' : ''} class="flex-1 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-extrabold shadow transition">
-                    ${state.analyzing ? 'Analyzing with SA Clinical Engine…' : (visionReady ? 'Analyze with Gemini Vision + SA STG' : 'Analyze Locally (SA STG + Calculators)')}
-                  </button>
-                  <button type="button" onclick="SCANNER_MODULE.clearAll()" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Clear</button>
+              ${activeFile && !activeFile.isPdf ? `
+                <div class="space-y-2">
+                  <div class="relative rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center min-h-[200px]">
+                    <img id="scannerPrepImage" src="${activeFile.editedDataUrl}" alt="Uploaded clinical image" class="max-h-72 w-auto object-contain ${state.redactMode ? 'cursor-crosshair' : 'cursor-zoom-in'}" onclick="${state.redactMode ? '' : 'SCANNER_MODULE.toggleLightbox(true)'}" />
+                    ${state.redactMode ? '<div class="absolute top-2 left-2 px-2 py-1 rounded bg-rose-600 text-white text-[10px] font-extrabold">Redaction ON — Paint over PII</div>' : ''}
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" onclick="SCANNER_MODULE.rotate(-90)" class="px-2 py-1 rounded bg-slate-100 text-[11px] font-bold">↺ L</button>
+                    <button type="button" onclick="SCANNER_MODULE.rotate(90)" class="px-2 py-1 rounded bg-slate-100 text-[11px] font-bold">↻ R</button>
+                    <button type="button" onclick="SCANNER_MODULE.cycleCrop()" class="px-2 py-1 rounded bg-slate-100 text-[11px] font-bold">✂ ${esc(activeFile.cropPreset)}</button>
+                    <button type="button" onclick="SCANNER_MODULE.toggleGrayscale()" class="px-2 py-1 rounded ${activeFile.grayscale ? 'bg-teal-700 text-white' : 'bg-slate-100'} text-[11px] font-bold">Crisp</button>
+                    <button type="button" onclick="SCANNER_MODULE.toggleRedact()" class="px-2 py-1 rounded ${state.redactMode ? 'bg-rose-600 text-white' : 'bg-rose-50 text-rose-800 border border-rose-200'} text-[11px] font-bold">■ Redact PII</button>
+                    <button type="button" onclick="SCANNER_MODULE.resetImageEdits()" class="px-2 py-1 rounded bg-slate-100 text-[11px]">Reset</button>
+                  </div>
                 </div>
+              ` : ''}
+
+              <select onchange="SCANNER_MODULE.setCategory(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold">
+                ${CATEGORIES.map(c => `<option value="${c.id}" ${state.category === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+              </select>
+
+              <textarea rows="3" oninput="SCANNER_MODULE.setField('clinicalContext', this.value)" placeholder="De-identified age/context or paste blood gas / lab values…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(state.clinicalContext)}</textarea>
+
+              <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                <input type="checkbox" ${state.privacyConfirmed ? 'checked' : ''} onchange="SCANNER_MODULE.setPrivacy(this.checked)" class="mt-0.5 accent-teal-700" />
+                <span class="text-[11px] text-slate-700"><strong>POPIA / Privacy Check:</strong> Confirmed de-identified (no patient name, DOB, or folder number visible).</span>
+              </label>
+
+              ${state.errorMsg ? `<div class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 font-semibold">${esc(state.errorMsg)}</div>` : ''}
+
+              <div class="flex gap-2">
+                <button type="button" onclick="SCANNER_MODULE.analyze()" ${state.analyzing ? 'disabled' : ''} class="flex-1 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-extrabold shadow">
+                  ${state.analyzing ? 'Analyzing…' : (visionReady ? 'Analyze with Gemini Vision + SA STG' : 'Analyze with Deterministic SA Engine')}
+                </button>
+                <button type="button" onclick="SCANNER_MODULE.clearAll()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Clear</button>
               </div>
             </div>
 
-            <!-- RIGHT COLUMN: Structured A-H Educational Analysis -->
-            <div class="xl:col-span-7">
-              ${renderResultPanel()}
-            </div>
+            <div class="xl:col-span-7">${renderResultPanel()}</div>
           </div>
         `}
 
-        ${state.lightboxOpen && activeFile && activeFile.editedDataUrl ? `
-          <div class="fixed inset-0 z-[80] bg-slate-950/90 flex items-center justify-center p-4" onclick="SCANNER_MODULE.toggleLightbox(false)">
-            <img src="${activeFile.editedDataUrl}" alt="Full clinical image" class="max-h-[92vh] max-w-[95vw] object-contain rounded-xl shadow-2xl" />
-          </div>
-        ` : ''}
+        ${state.lightboxOpen && activeFile && activeFile.editedDataUrl ? `<div class="fixed inset-0 z-[80] bg-slate-950/90 flex items-center justify-center p-4" onclick="SCANNER_MODULE.toggleLightbox(false)"><img src="${activeFile.editedDataUrl}" alt="Full view" class="max-h-[92vh] max-w-[95vw] object-contain rounded-xl" /></div>` : ''}
       </div>
     `;
   }
 
-  // ============================================================================
-  // PUBLIC API
-  // ============================================================================
   window.SCANNER_MODULE = {
-    renderView() {
-      return `<div id="scannerModuleRoot">${renderInner()}</div>`;
-    },
+    renderView() { return `<div id="scannerModuleRoot">${renderInner()}</div>`; },
     setTab(t) { state.tab = t; rerender(); },
     setCategory(c) { state.category = c; rerender(); },
     setField(k, v) { state[k] = v; },
     setPrivacy(v) { state.privacyConfirmed = !!v; state.errorMsg = ''; rerender(); },
     setApiKey(k) { apiKeyMemory = String(k || '').trim(); state.errorMsg = ''; rerender(); },
-    setProxyUrl(u) {
-      state.proxyUrl = String(u || '').trim();
-      try { localStorage.setItem(PROXY_URL_KEY, state.proxyUrl); } catch (e) {}
-      state.errorMsg = '';
-      rerender();
-    },
+    setProxyUrl(u) { state.proxyUrl = String(u || '').trim(); try { localStorage.setItem(PROXY_URL_KEY, state.proxyUrl); } catch (e) {} rerender(); },
     handleFiles: handleFilesSelected,
-    selectFile(idx) { state.activeFileIdx = idx; rerender(); },
-    removeFile(idx) {
-      state.files.splice(idx, 1);
-      state.activeFileIdx = Math.max(0, state.files.length - 1);
-      rerender();
-    },
-    rotate(deg) {
-      const f = state.files[state.activeFileIdx];
-      if (!f || f.isPdf) return;
-      f.rotation = (f.rotation || 0) + deg;
-      renderEditedCanvas(f, rerender);
-    },
-    cycleCrop() {
-      const f = state.files[state.activeFileIdx];
-      if (!f || f.isPdf) return;
-      const order = ['full', 'center80', 'top', 'bottom'];
-      f.cropPreset = order[(order.indexOf(f.cropPreset || 'full') + 1) % order.length];
-      renderEditedCanvas(f, rerender);
-    },
-    toggleGrayscale() {
-      const f = state.files[state.activeFileIdx];
-      if (!f || f.isPdf) return;
-      f.grayscale = !f.grayscale;
-      renderEditedCanvas(f, rerender);
-    },
-    setFilter(key, val) {
-      const f = state.files[state.activeFileIdx];
-      if (!f || f.isPdf) return;
-      f[key] = Number(val) || 100;
-      renderEditedCanvas(f, rerender);
-    },
+    selectFile(i) { state.activeFileIdx = i; rerender(); },
+    removeFile(i) { state.files.splice(i, 1); state.activeFileIdx = Math.max(0, state.files.length - 1); rerender(); },
+    rotate(d) { const f = state.files[state.activeFileIdx]; if (!f || f.isPdf) return; f.rotation = (f.rotation || 0) + d; renderEditedCanvas(f, rerender); },
+    cycleCrop() { const f = state.files[state.activeFileIdx]; if (!f || f.isPdf) return; const o = ['full', 'center80', 'top', 'bottom']; f.cropPreset = o[(o.indexOf(f.cropPreset || 'full') + 1) % o.length]; renderEditedCanvas(f, rerender); },
+    toggleGrayscale() { const f = state.files[state.activeFileIdx]; if (!f || f.isPdf) return; f.grayscale = !f.grayscale; renderEditedCanvas(f, rerender); },
     toggleRedact() { state.redactMode = !state.redactMode; rerender(); },
-    resetImageEdits() {
-      const f = state.files[state.activeFileIdx];
-      if (!f || f.isPdf) return;
-      f.rotation = 0; f.brightness = 100; f.contrast = 100; f.grayscale = false; f.cropPreset = 'full'; f.redactions = [];
-      renderEditedCanvas(f, rerender);
-    },
-    toggleLightbox(open) { state.lightboxOpen = !!open; rerender(); },
-    setBgValue(key, val) { state.bgValues[key] = String(val || '').trim(); },
+    resetImageEdits() { const f = state.files[state.activeFileIdx]; if (!f || f.isPdf) return; f.rotation = 0; f.brightness = 100; f.contrast = 100; f.grayscale = false; f.cropPreset = 'full'; f.redactions = []; renderEditedCanvas(f, rerender); },
+    toggleLightbox(o) { state.lightboxOpen = !!o; rerender(); },
+    setBgUnit(u) { state.bgUnit = u; rerender(); },
+    setBgValue(k, v) { state.bgValues[k] = String(v || '').trim(); },
     rerunBloodGas() {
-      state.bgCalcResult = runBloodGasEngine(state.bgValues);
-      if (state.result && state.result.modality === 'blood_gas') {
-        const kb = state.result.kb;
-        state.result = buildLocalHonestAnalysis('blood_gas', state.clinicalContext + '\n' + state.pastedText, kb);
-      }
+      const kb = (state.result && state.result.kb) || (window.SCANNER_KB ? window.SCANNER_KB.retrieve('blood gas', 'blood_gas') : { allowedReferences: [] });
+      state.result = buildSixCardsLocal('blood_gas', state.clinicalContext + '\n' + state.pastedText, kb);
       rerender();
     },
     openInBloodGas: openInBloodGasInterpreter,
+    copyWardNotes,
     analyze,
     setFollowUpInput(v) { state.followUpInput = v; },
     askFollowUp,
     loadSynthetic(key) {
       const ex = SYNTHETIC_EXAMPLES[key];
       if (!ex) return;
-      state.files = [];
-      state.category = ex.category;
-      state.clinicalContext = ex.clinicalContext;
-      state.pastedText = ex.rawText;
-      state.bgValues = {};
-      state.labRows = [];
-      state.privacyConfirmed = true;
-      state.errorMsg = '';
+      state.files = []; state.category = ex.category; state.clinicalContext = ex.clinicalContext;
+      state.pastedText = ex.rawText; state.bgValues = {}; state.labRows = []; state.labMeta = { age: '', date: '' };
+      state.privacyConfirmed = true; state.errorMsg = ''; state.copiedNote = false;
       analyze();
     },
     clearAll() {
-      state.files = []; state.activeFileIdx = 0; state.clinicalContext = ''; state.pastedText = '';
-      state.result = null; state.bgValues = {}; state.bgCalcResult = null; state.labRows = [];
-      state.followUps = []; state.errorMsg = ''; state.redactMode = false;
+      state.files = []; state.clinicalContext = ''; state.pastedText = ''; state.result = null;
+      state.bgValues = {}; state.bgDet = null; state.labRows = []; state.labDet = null; state.ecgDet = null; state.imagingDet = null; state.docDet = null;
+      state.followUps = []; state.errorMsg = ''; state.redactMode = false; state.copiedNote = false;
       rerender();
     },
-    // Resource Library UI methods
     setKbField(k, v) { state[k] = v; },
     handleKbFile: handleKbFileUpload,
     indexKbResource() {
       if (!window.SCANNER_KB) return;
-      const res = window.SCANNER_KB.addUserResource({
-        title: state.kbTitle,
-        filename: (state.kbTitle || 'custom-guide').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.txt',
-        category: state.kbCategory,
-        edition: state.kbEdition,
-        rawText: state.kbText
-      });
-      if (res.ok) {
-        state.kbTitle = ''; state.kbEdition = ''; state.kbText = '';
-        state.kbMsg = `Indexed "${res.resource.title}" (${res.resource.chunks.length} searchable chunks) into your Reference Library!`;
-      } else {
-        state.kbMsg = res.error;
-      }
+      const res = window.SCANNER_KB.addUserResource({ title: state.kbTitle, filename: (state.kbTitle || 'guide').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.txt', category: state.kbCategory, edition: state.kbEdition, rawText: state.kbText });
+      state.kbMsg = res.ok ? `Indexed "${res.resource.title}" (${res.resource.chunks.length} chunks).` : res.error;
+      if (res.ok) { state.kbTitle = ''; state.kbEdition = ''; state.kbText = ''; }
       rerender();
     },
-    removeKbResource(id) {
-      if (window.SCANNER_KB) window.SCANNER_KB.removeUserResource(id);
-      rerender();
-    },
-    // Exposed helpers for automated testing & validation
+    removeKbResource(id) { if (window.SCANNER_KB) window.SCANNER_KB.removeUserResource(id); rerender(); },
     _test: {
       autoDetectCategory,
       detectUnsupportedImaging,
       parseBloodGasText,
+      computeBloodGasDeterministic,
       parseLabTableText,
-      computeLabFlag,
-      runBloodGasEngine,
-      buildLocalHonestAnalysis,
+      parseLabMeta,
+      classifyLabStatus,
+      computeLabsDeterministic,
+      resolvePaediatricEcgAgeBand,
+      parseEcgText,
+      computeEcgDeterministic,
+      computeImagingDeterministic,
+      computeDocumentDeterministic,
+      buildSixCardsLocal,
       SYNTHETIC_EXAMPLES,
       CATEGORIES
     }

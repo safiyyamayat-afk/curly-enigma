@@ -26,7 +26,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       return p;
     };
 
-    const _hubVer = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '22.1';
+    const _hubVer = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '23.0';
     const LAZY_SCRIPTS = {
       curated: `./assets/data/hub-curated.js?v=${_hubVer}`,
       nelson: `./assets/data/hub-nelson-7e.js?v=${_hubVer}`,
@@ -1764,7 +1764,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
           </div>
 
-          <!-- Clinical Workbenches Quick-Launch Strip (v22.1) -->
+          <!-- Clinical Workbenches Quick-Launch Strip (v23.0) -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="text-left p-3.5 rounded-xl bg-white border border-cyan-200 hover:border-cyan-400 shadow-sm transition space-y-0.5">
               <div class="text-xs font-extrabold text-cyan-800">Neonatology Workbench</div>
@@ -6787,7 +6787,7 @@ create policy "Users manage own progress only"
         showToast('SQL schema copied to clipboard!');
       },
       exportBackupJson() {
-        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '22.1';
+        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '23.0';
         const payload = {
           app: 'MayatStudyHub',
           schemaVersion: 2,
