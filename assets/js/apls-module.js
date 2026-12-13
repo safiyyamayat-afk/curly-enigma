@@ -577,14 +577,27 @@
     handleTouchEnd() { this._touchState = null; },
     openAlgorithmByKey(keyword) {
       const algos = (window.HUB_APLS && window.HUB_APLS.algorithms) || [];
-      const rx = new RegExp(keyword, 'i');
-      const found = algos.find(a => rx.test((a.id || '') + ' ' + (a.title || '')));
+      const exactMap = {
+        'asystole|cardiac-arrest|vf-pvt': 'apls-cardiac-arrest',
+        'convulsing|status-epilepticus|seizure': 'apls-status-epilepticus',
+        'anaphylaxis': 'apls-anaphylaxis'
+      };
+      const exactId = exactMap[keyword] || keyword;
+      let found = algos.find(a => a.id === exactId);
+      if (!found) {
+        const rx = new RegExp(keyword, 'i');
+        found = algos.find(a => rx.test((a.id || '') + ' ' + (a.title || '')));
+      }
       if (found) {
-        ui.category = 'all';
+        ui.category = 'ALL';
         ui.selectedId = found.id;
         ui.imageIdx = 0;
       }
       if (window.HUB) window.HUB.navigate('apls');
+      setTimeout(() => {
+        const el = document.getElementById('aplsActiveChartPanel');
+        if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
     }
   };
 })();
