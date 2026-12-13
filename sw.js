@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'mayat-hub-v12.8.0';
+const CACHE_VERSION = 'mayat-hub-v15.0.0';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -7,7 +7,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys
+          .filter((k) => k.startsWith('mayat-hub-') && k !== CACHE_VERSION)
+          .map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });

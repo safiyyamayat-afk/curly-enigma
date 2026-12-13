@@ -320,3 +320,12 @@ html.dark .text-violet-800 {
   color: #0f172a !important;
   user-select: auto;
 }
+
+
+/* v12.9 Intelligent MCQ-to-Notes Highlight */
+.mcq-target-highlight {
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55) !important;
+  border-color: #f59e0b !important;
+  background-color: #fffbeb !important;
+  scroll-margin-top: 96px;
+}

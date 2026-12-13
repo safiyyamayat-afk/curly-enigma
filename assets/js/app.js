@@ -788,6 +788,345 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     function saveNelsonStudiedState() {
       try { localStorage.setItem('mayat_nelson_studied_v12_8', JSON.stringify(nelsonStudiedChaps)); } catch (e) {}
     }
+
+    // === v12.9 Intelligent MCQ-to-Study-Notes Integration ===
+    let mcqReturnContext = null;
+    let mcqHighlightTarget = null; // { type: 'nelson'|'lets-study'|'library', domId: '...' }
+
+    function ensureRevisionTelemetry() {
+      if (!state.revisionTelemetry || typeof state.revisionTelemetry !== 'object') {
+        state.revisionTelemetry = { notesOpened: [], sectionsReviewed: {}, sectionBookmarks: {} };
+      }
+      if (!Array.isArray(state.revisionTelemetry.notesOpened)) state.revisionTelemetry.notesOpened = [];
+      if (!state.revisionTelemetry.sectionsReviewed || typeof state.revisionTelemetry.sectionsReviewed !== 'object') state.revisionTelemetry.sectionsReviewed = {};
+      if (!state.revisionTelemetry.sectionBookmarks || typeof state.revisionTelemetry.sectionBookmarks !== 'object') state.revisionTelemetry.sectionBookmarks = {};
+      return state.revisionTelemetry;
+    }
+
+    function getRecommendedStudyLinks(qId) {
+      const M = window.HUB_MCQ_NOTE_MAP && window.HUB_MCQ_NOTE_MAP.map;
+      if (!M || !M[qId]) return [];
+      return Array.isArray(M[qId]) ? M[qId] : [];
+    }
+
+    function getRevisionActivitySummary() {
+      const tel = ensureRevisionTelemetry();
+      const allQs = (DB && DB.questions) || [];
+      let totalWrongEver = 0;
+      let stillWrong = 0;
+      let remediatedCorrect = 0;
+      allQs.forEach(q => {
+        const a = state.attempts && state.attempts[q.id];
+        if (a && a.wrongCount >= 1) {
+          totalWrongEver++;
+          if (a.correct) remediatedCorrect++;
+          else stillWrong++;
+        }
+      });
+      return {
+        totalWrongEver,
+        stillWrong,
+        remediatedCorrect,
+        notesOpenedCount: tel.notesOpened.length,
+        sectionsReviewedCount: Object.keys(tel.sectionsReviewed).length,
+        bookmarkedSectionsCount: Object.keys(tel.sectionBookmarks).length,
+        recentOpened: tel.notesOpened.slice(-8).reverse(),
+        bookmarkedList: Object.entries(tel.sectionBookmarks).map(([k, v]) => ({ key: k, ...v })).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))
+      };
+    }
+
+    function renderMcqReturnBanner() {
+      if (!mcqReturnContext) return '';
+      const tel = ensureRevisionTelemetry();
+      const isReviewed = !!(mcqReturnContext.bookmarkKey && tel.sectionsReviewed[mcqReturnContext.bookmarkKey]);
+      const isBookmarked = !!(mcqReturnContext.bookmarkKey && tel.sectionBookmarks[mcqReturnContext.bookmarkKey]);
+      const viewLabel = mcqReturnContext.fromView === 'quizzes' ? 'Interactive Quiz'
+        : (mcqReturnContext.fromView === 'mock-exam' ? '50-Q Mock Exam' : 'MCQ Question Bank');
+      return `
+        <div class="sticky top-2 z-30 mb-4 p-3.5 rounded-2xl bg-slate-900 text-white shadow-lg border border-amber-400/50 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-amber-300">
+              <span>Targeted Revision Active • Session Preserved</span>
+            </div>
+            <div class="text-xs sm:text-sm font-semibold text-white truncate mt-0.5">
+              Reviewing for ${esc(mcqReturnContext.specName)} MCQ — ${esc(mcqReturnContext.targetTitle)}
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="HUB.markCurrentRevisionReviewed()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${isReviewed ? 'bg-emerald-600 text-white' : 'bg-white/10 hover:bg-white/20 text-emerald-200 border border-emerald-400/40'}">
+              ${isReviewed ? '✓ Section Reviewed' : 'Mark Section Reviewed'}
+            </button>
+            <button type="button" onclick="HUB.toggleCurrentRevisionBookmark()" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${isBookmarked ? 'bg-amber-400 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-400/40'}">
+              ${isBookmarked ? '★ Saved' : '☆ Bookmark'}
+            </button>
+            <button type="button" onclick="HUB.returnToOriginMcq()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow">
+              ← Return to ${esc(viewLabel)}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function openMappedStudyTarget(target, originQId) {
+      if (!target) return;
+      const tel = ensureRevisionTelemetry();
+      if (originQId) {
+        const qObj = (DB.questions || []).find(x => x.id === originQId);
+        mcqReturnContext = {
+          fromView: currentView,
+          qId: originQId,
+          specName: qObj ? specName(qObj.specialty_id) : '',
+          scrollY: window.scrollY || 0,
+          targetTitle: target.title + (target.sectionLabel ? ' — ' + target.sectionLabel : ''),
+          bookmarkKey: target.bookmarkKey,
+          target: target,
+          openedAt: Date.now()
+        };
+        tel.notesOpened.push({
+          qId: originQId,
+          bookmarkKey: target.bookmarkKey,
+          source: target.source,
+          badge: target.badge,
+          title: target.title,
+          sectionLabel: target.sectionLabel,
+          target: target,
+          openedAt: Date.now()
+        });
+        if (tel.notesOpened.length > 200) tel.notesOpened = tel.notesOpened.slice(-200);
+        saveState();
+      }
+
+      if (target.source === 'nelson') {
+        nelsonSecNum = Number(target.secNum) || 1;
+        nelsonChapFilter = Number(target.chNum) || 'FIRST';
+        const cIdx = Number(target.cardIdx) || 0;
+        nelsonOpenCards[target.chNum + '_' + cIdx] = true;
+        mcqHighlightTarget = { type: 'nelson', domId: 'nelson-card-' + target.chNum + '-' + cIdx };
+        navigate('nelson-7e');
+      } else if (target.source === 'lets-study') {
+        activeLetsStudy.chNum = Number(target.ernCh) || 1;
+        activeLetsStudy.tab = 'reader';
+        if (!state.ernProgress) state.ernProgress = {};
+        if (!state.ernProgress[activeLetsStudy.chNum]) {
+          state.ernProgress[activeLetsStudy.chNum] = { status: 'in_progress', readSections: [], note: '', updatedAt: Date.now() };
+          saveState();
+        }
+        const sIdx = Number(target.ernSecIdx);
+        mcqHighlightTarget = {
+          type: 'lets-study',
+          domId: (sIdx >= 0) ? ('ern-sec-' + target.ernCh + '-' + sIdx) : ('ern-ch-top-' + target.ernCh)
+        };
+        navigate('lets-study');
+      } else if (target.source === 'library') {
+        activeSpecId = target.specId || activeSpecId;
+        mcqHighlightTarget = { type: 'library', domId: 'lib-note-' + target.noteId };
+        navigate('library');
+      }
+
+      // Smoothly scroll to the exact highlighted subsection after render
+      setTimeout(() => {
+        if (mcqHighlightTarget && mcqHighlightTarget.domId) {
+          const el = document.getElementById(mcqHighlightTarget.domId);
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 120);
+    }
+
+    function getEcosystemStudyLinksForSpecialty(specId) {
+      const links = [];
+      // 1. Existing Study Library compendium for this specialty
+      const libNote = (DB.study_notes || []).find(n => n.specialty_id === specId) ||
+                      (DB.study_notes || []).find(n => (n.cross_tags || []).includes(specId));
+      if (libNote) {
+        links.push({
+          badge: 'Study Library',
+          title: libNote.title,
+          onclick: `HUB.openMappedResource('library', '${specId}', '${libNote.id}', 0)`
+        });
+      }
+      // 2. Existing LET'S STUDY (ERN) chapter for this specialty
+      const ernCh = (CURATED.lets_study_ern && CURATED.lets_study_ern.chapters || []).find(c => c.mapped_specialty_id === specId);
+      if (ernCh) {
+        links.push({
+          badge: "LET'S STUDY",
+          title: `ERN Ch. ${ernCh.ch}: ${ernCh.title}`,
+          onclick: `HUB.openMappedResource('lets-study', '', '', ${ernCh.ch})`
+        });
+      }
+      // 3. Existing Nelson Essentials section for this specialty
+      const specToNel = {
+        'allergy-immunology': 14, 'cardiology': 19, 'endocrinology': 23, 'gastroenterology': 17,
+        'hiv-tb': 16, 'infectious-diseases': 16, 'nephrology': 22, 'neurodevelopment': 2,
+        'neurology': 24, 'picu': 8, 'emergency': 8, 'surgery': 17, 'haematology-oncology': 20,
+        'pulmonology': 18, 'rheumatology': 15, 'psychiatry': 4, 'social-community': 1, 'neonatology': 11, 'subspecialties': 9
+      };
+      const nelSecNum = specToNel[specId];
+      const nelSec = nelSecNum && window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections.find(s => s.secNum === nelSecNum);
+      if (nelSec) {
+        links.push({
+          badge: 'Nelson Essentials',
+          title: `Sec ${nelSec.secNum}: ${nelSec.title}`,
+          onclick: `HUB.openMappedResource('nelson', '', '', ${nelSec.secNum})`
+        });
+      }
+      return links;
+    }
+
+    function renderEcosystemStudyBar(specId, label) {
+      const links = getEcosystemStudyLinksForSpecialty(specId);
+      if (!links.length) return '';
+      return `
+        <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">${esc(label || 'Connected Study Notes & Revision Resources')}</div>
+          <div class="flex flex-wrap gap-2">
+            ${links.map(lk => `
+              <button type="button" onclick="${lk.onclick}" class="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 text-xs font-bold text-slate-800 shadow-sm transition">
+                <span class="text-indigo-700">${esc(lk.badge)}:</span> ${esc(lk.title)} →
+              </button>
+            `).join('')}
+            <button type="button" onclick="HUB.startQuiz('random20', '${esc(specId)}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition">
+              Practice ${esc(specName(specId))} MCQs →
+            </button>
+          </div>
+          ${window.STG_MODULE ? window.STG_MODULE.renderStgLinksForSpecialty(specId) : ''}
+        </div>
+      `;
+    }
+
+    function renderEvidenceBasedRevisionPanel() {
+      const rev = getRevisionActivitySummary();
+      const st = getStats();
+      const wrongBySpec = {};
+      (DB.questions || []).forEach(q => {
+        const a = state.attempts && state.attempts[q.id];
+        if (a && a.wrongCount >= 1) {
+          if (!wrongBySpec[q.specialty_id]) wrongBySpec[q.specialty_id] = { specId: q.specialty_id, misses: 0, stillWrong: 0, sampleQId: q.id };
+          wrongBySpec[q.specialty_id].misses += a.wrongCount;
+          if (!a.correct) wrongBySpec[q.specialty_id].stillWrong++;
+        }
+      });
+      const topGapSpecs = Object.values(wrongBySpec).sort((a, b) => b.stillWrong - a.stillWrong || b.misses - a.misses).slice(0, 3);
+      const hasActivity = st.attempted > 0 || rev.notesOpenedCount > 0 || rev.sectionsReviewedCount > 0;
+
+      return `
+        <div class="bg-white rounded-2xl border border-indigo-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">Unified Ecosystem • Real Recorded Activity Only</span>
+              <h3 class="text-base font-extrabold text-slate-900">Evidence-Based Revision Recommendations</h3>
+            </div>
+            <button type="button" onclick="HUB.navigate('tracker')" class="text-xs font-bold text-teal-700 hover:underline">Full Analytics →</button>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-lg font-extrabold text-slate-900">${st.attempted > 0 ? st.accuracy + '%' : '—'}</div>
+              <div class="text-[11px] font-semibold text-slate-600">MCQ Accuracy (${st.attempted} done)</div>
+            </div>
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+              <div class="text-lg font-extrabold text-rose-700">${rev.stillWrong}</div>
+              <div class="text-[11px] font-semibold text-rose-900">Active Missed MCQs</div>
+            </div>
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+              <div class="text-lg font-extrabold text-indigo-700">${rev.sectionsReviewedCount}</div>
+              <div class="text-[11px] font-semibold text-indigo-900">Study Sections Reviewed</div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <div class="text-lg font-extrabold text-emerald-700">${rev.remediatedCorrect}</div>
+              <div class="text-[11px] font-semibold text-emerald-900">Remediated (Wrong → Right)</div>
+            </div>
+          </div>
+
+          ${!hasActivity ? `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+              No simulated readiness score is shown here. Complete your first MCQ quiz or open a study section to generate personalised, evidence-based revision recommendations from your real performance.
+            </div>
+          ` : (topGapSpecs.length ? `
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wide text-slate-500">Priority Knowledge Gaps to Close Next</div>
+              ${topGapSpecs.map(g => {
+                const links = getRecommendedStudyLinks(g.sampleQId);
+                return `
+                  <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="text-xs text-slate-800">
+                      <span class="font-extrabold text-slate-900">${esc(specName(g.specId))}:</span>
+                      You have ${g.stillWrong} active missed question${g.stillWrong === 1 ? '' : 's'} (${g.misses} total misses). Review the linked study material and re-attempt to lock in mastery.
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 shrink-0">
+                      ${links.length ? `<button type="button" onclick="HUB.reviewStudySectionFromMcq('${g.sampleQId}', 0)" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold">Review Study Material →</button>` : ''}
+                      <button type="button" onclick="HUB.startQuiz('incorrect', '${g.specId}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Re-attempt Missed</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold">
+              Great work — you have no unresolved repeated mistakes right now. Try a Mixed-Specialty Registrar Quiz or a 50-Q Mock Exam to test new areas.
+            </div>
+          `)}
+        </div>
+      `;
+    }
+
+    function renderRecommendedStudyMaterial(q) {
+      const links = getRecommendedStudyLinks(q.id);
+      const tel = ensureRevisionTelemetry();
+
+      const stgMcqBlock = (window.STG_MODULE ? window.STG_MODULE.renderStgLinksForMcq(q.id) : '');
+      if (!links.length) {
+        return `
+          <div class="mt-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+            <div class="text-xs font-extrabold uppercase tracking-wide text-slate-700">Recommended Study Material</div>
+            <p class="text-xs text-slate-600">No directly linked study note available yet.</p>
+          </div>
+          ${stgMcqBlock}
+        `;
+      }
+
+      return `
+        <div class="mt-2.5 p-4 rounded-xl bg-indigo-50/80 border-2 border-indigo-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-900">Recommended Study Material</div>
+              <p class="text-[11px] text-indigo-900/80 mt-0.5">1. Review why your answer was wrong → 2. Open the exact study section below → 3. Consolidate → 4. Return to this MCQ with your session preserved.</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-indigo-700 text-white text-[10px] font-extrabold">${links.length} Verified ${links.length === 1 ? 'Link' : 'Links'}</span>
+          </div>
+          <div class="space-y-2">
+            ${links.map((lk, idx) => {
+              const isRev = !!(lk.bookmarkKey && tel.sectionsReviewed[lk.bookmarkKey]);
+              const isBm = !!(lk.bookmarkKey && tel.sectionBookmarks[lk.bookmarkKey]);
+              const badgeCls = lk.source === 'library'
+                ? 'bg-teal-100 text-teal-900 border-teal-300'
+                : (lk.source === 'lets-study' ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-indigo-100 text-indigo-900 border-indigo-300');
+              return `
+                <div class="p-3 rounded-xl bg-white border border-indigo-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded-md border text-[10px] font-extrabold uppercase tracking-wide ${badgeCls}">${esc(lk.badge)}</span>
+                      <span class="text-[11px] font-semibold text-slate-500">${esc(specName(q.specialty_id))}</span>
+                      ${isRev ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">✓ Reviewed</span>' : ''}
+                    </div>
+                    <div class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">${esc(lk.title)}</div>
+                    <div class="text-xs text-slate-600 leading-snug">Section: <span class="font-semibold text-slate-800">${esc(lk.sectionLabel)}</span></div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="HUB.reviewStudySectionFromMcq('${q.id}', ${idx})" class="px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-extrabold shadow-sm transition">
+                      Review This Section →
+                    </button>
+                    <button type="button" onclick="HUB.toggleSectionBookmark('${q.id}', ${idx})" class="px-2.5 py-2 rounded-xl border text-xs font-bold transition ${isBm ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}" title="Bookmark this study section for later revision">
+                      ${isBm ? '★ Saved' : '☆ Save'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+        ${stgMcqBlock}
+      `;
+    }
     let bmAgeCode = '3A';
     let bmSysCode = '4A';
     let bmDomain = 'ALL';
@@ -801,6 +1140,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let bmExpandedOsce = { 1: true };
 
     window.HUB = {
+      renderCurrentView() { render(); },
       setBmTab(t) { bmTab = t; render(); },
       setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'FIRST'; nelsonOpenCards = {}; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setNelsonChap(val) { nelsonChapFilter = val === 'ALL' ? 'ALL' : Number(val); render(); },
@@ -822,6 +1162,96 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       revealRecallTerm(el) { if (el && el.classList) el.classList.toggle('revealed'); },
       toggleNelsonStgMaster() { nelsonShowStgMaster = !nelsonShowStgMaster; render(); },
       scrollToNelsonQuiz() { const el = document.getElementById('nelsonSectionQuiz'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+      reviewStudySectionFromMcq(qId, linkIdx) {
+        const links = getRecommendedStudyLinks(qId);
+        const target = links[Number(linkIdx) || 0];
+        if (!target) return;
+        openMappedStudyTarget(target, qId);
+      },
+      openSavedStudySection(bookmarkKey) {
+        const tel = ensureRevisionTelemetry();
+        const item = tel.sectionBookmarks[bookmarkKey] || (tel.notesOpened.slice().reverse().find(x => x.bookmarkKey === bookmarkKey));
+        if (item && item.target) {
+          mcqReturnContext = null;
+          openMappedStudyTarget(item.target, null);
+        }
+      },
+      toggleSectionBookmark(qId, linkIdx) {
+        const links = getRecommendedStudyLinks(qId);
+        const lk = links[Number(linkIdx) || 0];
+        if (!lk || !lk.bookmarkKey) return;
+        const tel = ensureRevisionTelemetry();
+        if (tel.sectionBookmarks[lk.bookmarkKey]) {
+          delete tel.sectionBookmarks[lk.bookmarkKey];
+          showToast('Removed study section bookmark.');
+        } else {
+          tel.sectionBookmarks[lk.bookmarkKey] = {
+            title: lk.title,
+            sectionLabel: lk.sectionLabel,
+            badge: lk.badge,
+            source: lk.source,
+            target: lk,
+            savedAt: Date.now()
+          };
+          showToast('Study section bookmarked for revision!');
+        }
+        saveState();
+        render();
+      },
+      toggleCurrentRevisionBookmark() {
+        if (!mcqReturnContext || !mcqReturnContext.bookmarkKey || !mcqReturnContext.target) return;
+        const tel = ensureRevisionTelemetry();
+        const k = mcqReturnContext.bookmarkKey;
+        const t = mcqReturnContext.target;
+        if (tel.sectionBookmarks[k]) {
+          delete tel.sectionBookmarks[k];
+          showToast('Removed study section bookmark.');
+        } else {
+          tel.sectionBookmarks[k] = { title: t.title, sectionLabel: t.sectionLabel, badge: t.badge, source: t.source, target: t, savedAt: Date.now() };
+          showToast('Study section bookmarked for revision!');
+        }
+        saveState();
+        render();
+      },
+      markCurrentRevisionReviewed() {
+        if (!mcqReturnContext || !mcqReturnContext.bookmarkKey || !mcqReturnContext.target) return;
+        const tel = ensureRevisionTelemetry();
+        const k = mcqReturnContext.bookmarkKey;
+        const t = mcqReturnContext.target;
+        tel.sectionsReviewed[k] = { title: t.title, sectionLabel: t.sectionLabel, badge: t.badge, source: t.source, target: t, reviewedAt: Date.now() };
+        saveState();
+        showToast('Marked study section as reviewed ✓');
+        render();
+      },
+      openMappedResource(source, specId, noteId, num) {
+        mcqReturnContext = null;
+        if (source === 'library') {
+          activeSpecId = specId || activeSpecId;
+          mcqHighlightTarget = noteId ? { type: 'library', domId: 'lib-note-' + noteId } : null;
+          navigate('library');
+          if (noteId) setTimeout(() => { const el = document.getElementById('lib-note-' + noteId); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 120);
+        } else if (source === 'lets-study') {
+          activeLetsStudy.chNum = Number(num) || 1;
+          activeLetsStudy.tab = 'reader';
+          navigate('lets-study');
+        } else if (source === 'nelson') {
+          nelsonSecNum = Number(num) || 1;
+          nelsonChapFilter = 'FIRST';
+          navigate('nelson-7e');
+        }
+      },
+      returnToOriginMcq() {
+        if (!mcqReturnContext) return;
+        const ctx = mcqReturnContext;
+        mcqReturnContext = null;
+        mcqHighlightTarget = null;
+        navigate(ctx.fromView || 'mcq-bank');
+        setTimeout(() => {
+          const qCard = document.getElementById('mcq-card-' + ctx.qId);
+          if (qCard) qCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          else if (ctx.scrollY) window.scrollTo({ top: ctx.scrollY, behavior: 'smooth' });
+        }, 100);
+      },
       answerNelsonQuiz(secNum, qIdx, optIdx) {
         const key = secNum + '_' + qIdx;
         if (nelsonQuizAnswers[key] !== undefined) return;
@@ -1210,6 +1640,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
       return `
         <div class="space-y-6">
+          ${renderEvidenceBasedRevisionPanel()}
           <div class="bg-gradient-to-r from-slate-900 via-teal-900 to-teal-800 text-white rounded-2xl p-6 shadow-md">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
@@ -1226,6 +1657,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </button>
                 <button type="button" onclick="HUB.startMockExam('all', 60)" class="px-4 py-2.5 bg-teal-600/80 hover:bg-teal-500 text-white font-semibold text-sm rounded-xl border border-teal-400/40 transition">
                   50-Q Mock Exam
+                </button>
+                <button type="button" onclick="HUB.navigate('stg-eml')" class="px-4 py-2.5 bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
+                  SA Paediatric STG &amp; EML
                 </button>
               </div>
             </div>
@@ -1389,6 +1823,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
       return `
         <div class="space-y-5">
+          ${renderMcqReturnBanner()}
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-extrabold text-slate-900">Paediatric Study Library</h2>
@@ -1466,7 +1901,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             ${renderStructuredClinicalGuidesForSpec(spec.id)}
             <h4 class="font-bold text-sm text-slate-900">Detailed Study Notes &amp; Compendia (${allNotesForSpec.length})</h4>
             ${allNotesForSpec.length ? allNotesForSpec.map(n => `
-              <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div id="lib-note-${n.id}" class="bg-white rounded-2xl border border-slate-200 ${mcqHighlightTarget && mcqHighlightTarget.domId === ('lib-note-' + n.id) ? 'mcq-target-highlight' : ''} shadow-sm overflow-hidden">
                 <div class="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div class="flex items-center gap-2 mb-1">
@@ -1595,6 +2030,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               }).join('')}
             </div>
             ${selectedKey && !isUserCorrect ? `
+              ${renderRecommendedStudyMaterial(q)}
               <div class="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
                 <div class="text-xs font-bold text-amber-900 flex items-center justify-between gap-2">
                   <span>Auto-Remediation: Added to Error Notebook — Close This Gap Now</span>
@@ -1622,7 +2058,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       const qDiff = getQuestionDifficulty(q);
       const diffCls = qDiff === 'Fellowship' ? 'bg-rose-50 text-rose-800 border-rose-200' : (qDiff === 'Senior Registrar' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-800 border-sky-200');
       return `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+        <div id="mcq-card-${q.id}" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-semibold border border-teal-100">${esc(specName(q.specialty_id))}</span>
@@ -2085,6 +2521,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       return `
         <div class="space-y-5">
           ${ernFcBanner}
+          ${card && card.specialty_id && window.STG_MODULE ? `<div class="bg-white border border-teal-200 rounded-xl px-3.5 py-2">${window.STG_MODULE.renderStgLinksForSpecialty(card.specialty_id)}</div>` : ''}
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-extrabold text-slate-900">Spaced Repetition Flashcards (SM&#8209;2)</h2>
@@ -2231,6 +2668,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
             <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">Educational Synthesis (Source-Grounded)</span>
           </div>
+
+          ${renderEcosystemStudyBar(c.specialty_id, 'Connected Study Notes for This Clinical Case')}
 
           <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
             <div class="space-y-2">
@@ -2471,6 +2910,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       }
       return `
         <div class="space-y-5">
+          ${renderEcosystemStudyBar(s.specialty_id, 'Connected Study Notes for Active OSCE Station (' + s.title + ')')}
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-extrabold text-slate-900">OSCE &amp; Viva Preparation (${CURATED.osce_stations.length} Stations)</h2>
@@ -2886,6 +3326,30 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <button type="button" onclick="HUB.resetProgress()" class="px-3.5 py-2 rounded-xl border border-rose-300 text-rose-700 hover:bg-rose-50 text-xs font-semibold">Reset Progress</button>
             </div>
           </div>
+          ${(() => {
+            const rev = getRevisionActivitySummary();
+            if (!rev.bookmarkedList.length) return '';
+            return `
+              <div class="bg-white rounded-2xl border border-indigo-200 p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold text-slate-900">Bookmarked Study Sections (${rev.bookmarkedList.length})</h3>
+                  <span class="text-[11px] font-semibold text-indigo-700">Saved from Incorrect MCQs</span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  ${rev.bookmarkedList.map(item => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <span class="text-[10px] font-extrabold uppercase text-indigo-700">${esc(item.badge)}</span>
+                        <div class="text-xs font-bold text-slate-900 truncate">${esc(item.title)}</div>
+                        <div class="text-[11px] text-slate-600 truncate">${esc(item.sectionLabel)}</div>
+                      </div>
+                      <button type="button" onclick="HUB.openSavedStudySection('${esc(item.key)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shrink-0">Open →</button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          })()}
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
             <h3 class="font-bold text-sm text-slate-900">Bookmarked MCQs (${bmQuestions.length}) &amp; Compendia (${bmNotes.length})</h3>
@@ -6367,16 +6831,24 @@ create policy "Users manage own progress only"
       inp.addEventListener('input', () => {
         const q = inp.value.trim().toLowerCase();
         if (q.length < 2) { box.classList.add('hidden'); return; }
+        const stgRes = window.STG_MODULE ? window.STG_MODULE.searchUnified(q) : { sections: [], drugs: [], pathways: [] };
+        const bgRes = window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.searchUnified(q) : [];
+        const matchedNelson = (window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections ? window.HUB_NELSON_7E.sections : []).flatMap(sec => (sec.chapters || []).filter(ch => (ch.title + ' ' + sec.title).toLowerCase().includes(q)).map(ch => ({ secNum: sec.secNum, secTitle: sec.title, chNum: ch.num, chTitle: ch.title }))).slice(0, 4);
         const matchedSpecs = DB.specialties.filter(s => s.name.toLowerCase().includes(q)).slice(0, 4);
         const matchedMcqs = getAllQuestions().filter(m => (m.stem + ' ' + m.section + ' ' + m.explanation_correct).toLowerCase().includes(q)).slice(0, 4);
         const matchedCases = (CURATED.clinical_cases || []).filter(c => (c.title + ' ' + c.source).toLowerCase().includes(q)).slice(0, 3);
         const matchedDdx = (CURATED.v9_extensions?.ddx_frameworks || []).filter(d => d.complaint.toLowerCase().includes(q)).slice(0, 3);
         const matchedGloss = (CURATED.v9_extensions?.paed_glossary || []).filter(g => (g.term + ' ' + g.def).toLowerCase().includes(q)).slice(0, 3);
         let htmlRes = '';
-        if (matchedSpecs.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-teal-700 mb-1">Topic Study Notes</div>${matchedSpecs.map(s => `<button type="button" onclick="HUB.openTopicRevisionNote('${s.id}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-teal-50 text-xs font-semibold">${esc(s.name)} — Generate Revision Note</button>`).join('')}</div>`;
+        if (stgRes.sections.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-teal-800 mb-1">Guideline Section (SA Paediatric STG &amp; EML)</div>${stgRes.sections.map(s => `<button type="button" onclick="STG_MODULE.openDrawer('section','${esc(s.id)}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-teal-50 text-xs font-semibold"><b>Sec ${esc(s.sectionNum)}:</b> ${esc(s.title)} <span class="text-[10px] text-slate-500">(p.${esc(s.stgPageStart)})</span></button>`).join('')}</div>`;
+        if (stgRes.drugs.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-emerald-800 mb-1">Drug Entry (STG &amp; EML Directory)</div>${stgRes.drugs.map(dr => `<button type="button" onclick="STG_MODULE.openDrawer('drug','${esc(dr.id)}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-xs font-semibold"><b>${esc(dr.genericName)}</b> — <span class="text-slate-600">${esc(dr.drugClass)}</span></button>`).join('')}</div>`;
+        if (bgRes.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-cyan-800 mb-1">Blood Gas Lab (SA Highveld Guide)</div>${bgRes.map(b => `<button type="button" onclick="BLOOD_GAS_MODULE.openFromSearch('${esc(b.type)}','${esc(b.id || '')}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 text-xs font-semibold"><b>${esc(b.title)}</b> <span class="text-[10px] text-slate-500">(${esc(b.sub)})</span></button>`).join('')}</div>`;
+        if (stgRes.pathways.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-rose-800 mb-1">Treatment Pathway (STG Algorithm)</div>${stgRes.pathways.map(pw => `<button type="button" onclick="STG_MODULE.openDrawer('pathway','${esc(pw.id)}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-xs font-semibold"><b>Sec ${esc(pw.stgSection)}:</b> ${esc(pw.title)}</button>`).join('')}</div>`;
+        if (matchedSpecs.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-teal-700 mb-1">Related Study Note</div>${matchedSpecs.map(s => `<button type="button" onclick="HUB.openTopicRevisionNote('${s.id}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-teal-50 text-xs font-semibold">${esc(s.name)} — Revision Note</button>`).join('')}</div>`;
+        if (matchedNelson.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-indigo-700 mb-1">Related Nelson Chapter</div>${matchedNelson.map(n => `<button type="button" onclick="HUB.setNelsonSec(${n.secNum});HUB.setNelsonChap(${n.chNum});HUB.jumpFromGlobalSearch('nelson-7e')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 text-xs font-semibold"><b>Ch ${n.chNum}:</b> ${esc(n.chTitle)} <span class="text-[10px] text-slate-500">(${esc(n.secTitle)})</span></button>`).join('')}</div>`;
+        if (matchedCases.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-indigo-700 mb-1">Related Clinical Case</div>${matchedCases.map(c => `<button type="button" onclick="HUB.jumpFromGlobalSearch('cases')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 text-xs font-semibold">${esc(c.title)}</button>`).join('')}</div>`;
+        if (matchedMcqs.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-slate-500 mb-1">Related MCQ (${matchedMcqs.length}+ matches)</div>${matchedMcqs.map(m => `<button type="button" onclick="HUB.practiceSpecialty('${m.specialty_id}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-xs truncate"><b>${esc(specName(m.specialty_id))}:</b> ${esc(m.stem.slice(0, 95))}...</button>`).join('')}</div>`;
         if (matchedDdx.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-amber-700 mb-1">DDx Frameworks</div>${matchedDdx.map(d => `<button type="button" onclick="HUB.setDdx('${d.id}');HUB.jumpFromGlobalSearch('ddx-framework')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-50 text-xs font-semibold">${esc(d.complaint)}</button>`).join('')}</div>`;
-        if (matchedCases.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-indigo-700 mb-1">Clinical Cases</div>${matchedCases.map(c => `<button type="button" onclick="HUB.jumpFromGlobalSearch('cases')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 text-xs font-semibold">${esc(c.title)}</button>`).join('')}</div>`;
-        if (matchedMcqs.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-slate-500 mb-1">MCQs (${matchedMcqs.length}+ matches)</div>${matchedMcqs.map(m => `<button type="button" onclick="HUB.practiceSpecialty('${m.specialty_id}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-xs truncate"><b>${esc(specName(m.specialty_id))}:</b> ${esc(m.stem.slice(0, 95))}...</button>`).join('')}</div>`;
         if (matchedGloss.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-violet-700 mb-1">Glossary</div>${matchedGloss.map(g => `<button type="button" onclick="HUB.setToolkitTab('glossary');HUB.jumpFromGlobalSearch('toolkit')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-xs"><b>${esc(g.term)}:</b> ${esc(g.def.slice(0, 80))}...</button>`).join('')}</div>`;
         box.innerHTML = htmlRes || '<div class="text-xs text-slate-500 py-2 text-center">No matching topics, MCQs, cases, or guidelines found.</div>';
         box.classList.remove('hidden');
@@ -6436,7 +6908,8 @@ create policy "Users manage own progress only"
         ['dosing', '4. SA EML Dosing Rapid-Fire'],
         ['deltas', '5. SA Guideline Deltas (2023–26)'],
         ['spotter', '6. 60-Sec Visual Spotter (15)'],
-        ['serial-labs', '7. Dynamic Serial Labs (48h)']
+        ['serial-labs', '7. Dynamic Serial Labs (48h)'],
+        ['blood-gas', '8. Interactive Blood Gas Lab']
       ];
 
       let body = '';
@@ -6610,6 +7083,8 @@ create policy "Users manage own progress only"
         body = renderSpotterLab();
       } else if (tab === 'serial-labs') {
         body = renderSerialLabInterpreter();
+      } else if (tab === 'blood-gas') {
+        body = window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.renderView() : '';
       }
       return `
         <div class="space-y-5">
@@ -7085,6 +7560,7 @@ create policy "Users manage own progress only"
 
       return `
         <div class="space-y-5 ${nelsonRecallMode ? 'nelson-recall-active' : ''}" onclick="if(event.target && event.target.classList && event.target.classList.contains('nelson-key')) HUB.revealRecallTerm(event.target)">
+          ${renderMcqReturnBanner()}
           <!-- Hero Header -->
           <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-teal-950 text-white rounded-2xl p-5 sm:p-6 shadow-md space-y-3.5">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -7219,7 +7695,7 @@ create policy "Users manage own progress only"
                       // Open first 2 cards by default for zero visual overwhelm; user clicks any card to toggle!
                       const isOpen = (nelsonOpenCards[cKey] !== undefined) ? nelsonOpenCards[cKey] : (ci < 2);
                       return `
-                        <div class="rounded-xl border ${isOpen ? 'border-teal-300 bg-white' : 'border-slate-200 bg-slate-50/70'} overflow-hidden transition">
+                        <div id="nelson-card-${ch.num}-${ci}" class="rounded-xl border ${isOpen ? 'border-teal-300 bg-white' : 'border-slate-200 bg-slate-50/70'} ${mcqHighlightTarget && mcqHighlightTarget.domId === ('nelson-card-' + ch.num + '-' + ci) ? 'mcq-target-highlight' : ''} overflow-hidden transition">
                           <button type="button" onclick="HUB.toggleNelsonCard('${cKey}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
                             <div class="flex items-center gap-2 min-w-0">
                               <span class="w-5 h-5 rounded-md ${isOpen ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
@@ -7981,7 +8457,8 @@ create policy "Users manage own progress only"
         const linkedGuides = (ch.guideline_refs || []).map(idx => guidelinesReg[idx]).filter(Boolean);
 
         bodyHtml += `
-          <div class="grid grid-cols-1 xl:grid-cols-4 gap-5">
+          ${renderMcqReturnBanner()}
+          <div id="ern-ch-top-${ch.ch}" class="grid grid-cols-1 xl:grid-cols-4 gap-5">
             <!-- Left Chapter Switcher Sidebar (Desktop) -->
             <div class="xl:col-span-1 space-y-3">
               <div class="bg-white border border-slate-200 rounded-2xl p-3 max-h-[75vh] overflow-y-auto">
@@ -8077,7 +8554,7 @@ create policy "Users manage own progress only"
                 ${(ch.sections || []).map((sec, idx) => {
                   const isRead = readSet.has(idx);
                   return `
-                    <div class="bg-white border ${isRead ? 'border-emerald-300' : 'border-slate-200'} rounded-2xl p-5 space-y-3 shadow-sm">
+                    <div id="ern-sec-${ch.ch}-${idx}" class="bg-white border ${isRead ? 'border-emerald-300' : 'border-slate-200'} ${mcqHighlightTarget && mcqHighlightTarget.domId === ('ern-sec-' + ch.ch + '-' + idx) ? 'mcq-target-highlight' : ''} rounded-2xl p-5 space-y-3 shadow-sm">
                       <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                         <h3 class="font-extrabold text-slate-900 text-base">${esc(sec.heading)}</h3>
                         <button type="button" onclick="HUB.toggleErnSection(${ch.ch}, ${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${isRead ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${isRead ? '✓ Studied' : 'Mark Studied'}</button>
@@ -9690,6 +10167,8 @@ create policy "Users manage own progress only"
       else if (currentView === 'neonatal-imaging') root.innerHTML = renderNeonatalImaging();
       else if (currentView === 'bedside-manual') root.innerHTML = renderBedsideManual();
       else if (currentView === 'nelson-7e') root.innerHTML = renderNelson7e();
+      else if (currentView === 'stg-eml') root.innerHTML = (window.STG_MODULE ? window.STG_MODULE.renderView() : '');
+      else if (currentView === 'blood-gas') root.innerHTML = (window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.renderView() : '');
 
       if (window.lucide) window.lucide.createIcons();
       bindDynamicEvents();
@@ -10135,7 +10614,7 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=12.8', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=13.0', { updateViaCache: 'none' })
           .then((reg) => { try { reg.update(); } catch (e) {} })
           .catch(() => {});
       });

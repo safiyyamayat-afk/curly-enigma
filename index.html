@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mayat Study Hub v12.8 — FCPaed (SA) Part II + Nelson 7e (26 Sections)</title>
+  <title>Mayat Study Hub v13.0 — FCPaed (SA) Part II + Nelson 7e (26 Sections)</title>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
@@ -16,7 +16,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   
-  <link rel="stylesheet" href="./assets/css/styles.css?v=12.7" />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=15.0" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -71,6 +71,10 @@
           <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="book-open-check" class="w-4 h-4 shrink-0 text-indigo-400"></i><span class="truncate font-semibold">Nelson Essentials</span></span>
           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500 text-white shrink-0">26 Sec • NEW</span>
         </button>
+                <button type="button" data-view="stg-eml" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+          <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="file-check-2" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">Paediatric STG &amp; EML</span></span>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 shrink-0">Mar 2026</span>
+        </button>
         <button type="button" data-view="library" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
           <i data-lucide="book-open" class="w-4 h-4 shrink-0 text-teal-400"></i><span>Study Library (19)</span>
         </button>
@@ -106,6 +110,10 @@
         <button type="button" data-view="ecg" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
           <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="activity" class="w-4 h-4 shrink-0 text-rose-400"></i><span class="truncate">ECG Mastery</span></span>
           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 shrink-0">0→Pro</span>
+        </button>
+        <button type="button" data-view="blood-gas" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+          <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">Blood Gas Lab</span></span>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 shrink-0">ABG • SA</span>
         </button>
         <button type="button" data-view="neonatal-imaging" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
           <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="scan-eye" class="w-4 h-4 shrink-0 text-sky-400"></i><span class="truncate font-semibold">NEONATAL IMAGING</span></span>
@@ -160,7 +168,7 @@
         </div>
         <div class="flex items-center justify-between text-[11px]">
           <span id="sidebarDbStat">Loading counts…</span>
-          <span class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v12.8 • Nelson</span>
+          <span class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v13.0 • SA</span>
         </div>
       </div>
     </aside>
@@ -172,7 +180,7 @@
       <div id="v9TopBar" class="no-print mb-5 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
         <div class="relative flex-1 min-w-[200px]">
           <label for="globalSearchInput" class="sr-only">Search study hub</label>
-          <input id="globalSearchInput" aria-label="Search study hub" type="search" placeholder="Search condition, MCQ, note, flashcard, case, DDx or guideline..." class="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
+          <input id="globalSearchInput" aria-label="Search study hub" type="search" placeholder="Search STG guideline, drug, pathway, Nelson chapter, study note, MCQ or case..." class="w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
           <div id="globalSearchResults" class="hidden absolute left-0 right-0 top-full mt-1.5 z-40 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-96 overflow-y-auto p-3 space-y-2"></div>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -192,20 +200,16 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
-              <!-- TODO: Replace with verified editorial board / author credentials -->
-              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub</span>
+              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v13.0)</span>
               <span class="mx-1.5">•</span>
-              <span>Editorial Review: Postgraduate Paediatrics Revision Project (TODO: verify named editor credentials)</span>
+              <span>Postgraduate Paediatrics Revision Project • Original, SA STG-annotated &amp; AI-assisted content clearly labelled</span>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-              <!-- TODO: Link to published Privacy Policy, Terms of Use, and verified contact email -->
               <a href="#reference" class="hover:underline text-teal-700 font-semibold">Guidelines &amp; Sources</a>
               <span>•</span>
-              <span>Privacy: Local-first browser storage (optional encrypted cloud sync)</span>
+              <span>Storage: Local-first device profile (optional user-configured cloud sync)</span>
               <span>•</span>
-              <span>Terms: Non-commercial educational use</span>
-              <span>•</span>
-              <span>Contact: TODO (add verified contact email)</span>
+              <span>Use: Non-commercial postgraduate medical education</span>
             </div>
           </div>
         </div>
@@ -244,10 +248,14 @@
     <script defer src="./assets/data/hub-db.js"></script>
   <script defer src="./assets/data/hub-curated.js"></script>
   <script defer src="./assets/data/hub-images.js"></script>
-  <script defer src="./assets/data/hub-registrar-manual.js?v=12.7"></script>
-  <script defer src="./assets/data/hub-clinical-guides.js?v=12.7"></script>
-  <script defer src="./assets/data/hub-nelson-7e.js?v=12.7"></script>
+  <script defer src="./assets/data/hub-registrar-manual.js?v=15.0"></script>
+  <script defer src="./assets/data/hub-clinical-guides.js?v=15.0"></script>
+  <script defer src="./assets/data/hub-nelson-7e.js?v=15.0"></script>
 
-    <script defer src="./assets/js/app.js?v=12.7"></script>
+    <script defer src="./assets/data/hub-stg-eml.js?v=15.0"></script>
+  <script defer src="./assets/js/stg-module.js?v=15.0"></script>
+  <script defer src="./assets/data/hub-blood-gas.js?v=15.0"></script>
+  <script defer src="./assets/js/blood-gas-module.js?v=15.0"></script>
+  <script defer src="./assets/js/app.js?v=15.0"></script>
 </body>
 </html>
