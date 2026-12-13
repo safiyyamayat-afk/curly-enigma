@@ -729,18 +729,193 @@
                 </button>
               </div>
 
-              <div class="rounded-xl border-2 border-slate-200 overflow-hidden">
-                <div class="px-3.5 py-2 bg-slate-900 text-slate-100 text-[11px] font-bold flex items-center justify-between">
-                  <span>OFFICIAL VERBATIM GUIDELINE TEXT (Unmodified Source Extract)</span>
-                  <span class="text-teal-300">March 2026 Edition</span>
-                </div>
-                <pre class="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800 bg-slate-50/70 p-4 max-h-[420px] overflow-y-auto">${esc(activeSec.verbatimText)}</pre>
-              </div>
+              ${renderStgNelsonCards(activeSec, false)}
 
               ${renderRelatedHubLinksForSection(activeSec)}
             ` : '<div class="text-xs text-slate-500">Select a section from the index.</div>')}
           </div>
         </div>
+      </div>
+    `;
+  }
+
+
+  const stgOpenCards = {};
+
+  function formatStgBulletHtml(text) {
+    const clean = String(text || '').trim();
+    if (!clean) return '';
+    // Highlight clinical lead-in before colon (e.g. "Parenteral nutrition (PN): ...")
+    const m = clean.match(/^([^:]{2,52}):\s+(.+)$/);
+    if (m) {
+      return `<strong class="text-slate-900 font-bold">${esc(m[1])}:</strong> ${esc(m[2])}`;
+    }
+    // Highlight leading drug line (e.g. "Amoxicillin, oral, 45 mg/kg/dose...")
+    const dm = clean.match(/^([A-Z][A-Za-z0-9\s\-\/()+]{2,40},\s+(?:IV|IM|PO|oral|SC|SL|PR|nebulised|topical|inhaled|intranasal|rectal|buccal)\b[^.]*)(.*)$/i);
+    if (dm) {
+      return `<strong class="text-emerald-900 font-bold">${esc(dm[1])}</strong>${esc(dm[2])}`;
+    }
+    return esc(clean);
+  }
+
+  function parseStgToNelsonCards(sec) {
+    const raw = String((sec && sec.verbatimText) || '');
+    const rawLines = raw.replace(/\r\n/g, '\n').split('\n');
+
+    // Clean noisy PDF running headers, page markers, and bare page numbers
+    const lines = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      let ln = rawLines[i].trim();
+      if (!ln) { lines.push(''); continue; }
+      if (/^\[STG p\./i.test(ln)) continue;
+      if (/^CHAPTER\s+\d+\b/i.test(ln) && ln === ln.toUpperCase()) continue;
+      if (/^\d+\.\d+$/.test(ln)) continue; // bare STG running page num e.g. "23.7"
+      if (/^Page\s+\d+\s+of\s+\d+/i.test(ln)) continue;
+      if (sec && sec.sectionNum && ln === String(sec.sectionNum)) continue;
+      if (sec && sec.title && ln.toLowerCase() === String(sec.title).toLowerCase()) continue;
+      lines.push(ln);
+    }
+
+    const HEADING_RE = /^(DESCRIPTION|DIAGNOSTIC CRITERIA|DIAGNOSIS|CLINICAL FEATURES|CLINICAL PRESENTATION|INVESTIGATIONS|GENERAL AND SUPPORTIVE MEASURES|GENERAL MEASURES|SUPPORTIVE MEASURES|FLUID MANAGEMENT|FLUID THERAPY|NUTRITION|MEDICINE TREATMENT|ANTIBIOTIC TREATMENT|ANTIMICROBIAL TREATMENT|DRUG TREATMENT|PHARMACOLOGICAL TREATMENT|PROPHYLAXIS|MONITORING|FOLLOW[- ]UP|COMPLICATIONS|PREVENTION|REFERRAL|REFERRAL CRITERIA|CAUTION|WARNING|NOTE|INDICATIONS|CONTRAINDICATIONS|MANAGEMENT|TREATMENT|EMERGENCY MANAGEMENT|INITIAL MANAGEMENT|MAINTENANCE|DISCHARGE CRITERIA|IMMUNISATION|COUNSELLING|EDUCATION)\b/i;
+
+    const isHeadingLine = (ln) => {
+      if (!ln || ln.length > 78) return false;
+      if (/^[»•\-o]\s/.test(ln)) return false;
+      if (HEADING_RE.test(ln) && !/[.!?]$/.test(ln)) return true;
+      if (ln.length >= 4 && ln.length <= 64 && ln === ln.toUpperCase() && /[A-Z]{4,}/.test(ln) && !/^\d/.test(ln) && !/[=<>]/.test(ln)) return true;
+      return false;
+    };
+
+    const cards = [];
+    let cur = { heading: 'Overview & Key Points', items: [] };
+
+    const pushCurrentItem = (buf) => {
+      const s = buf.trim().replace(/\s{2,}/g, ' ');
+      if (!s) return;
+      // Skip bare LoE tags or tiny stray fragments
+      if (/^LoE[:\s]*[IVX0-9a-z\s,.\[\]-]{0,16}$/i.test(s)) return;
+      cur.items.push(s);
+    };
+
+    let buf = '';
+    for (let i = 0; i < lines.length; i++) {
+      const ln = lines[i];
+      if (!ln) {
+        if (buf) { pushCurrentItem(buf); buf = ''; }
+        continue;
+      }
+      if (isHeadingLine(ln)) {
+        if (buf) { pushCurrentItem(buf); buf = ''; }
+        if (cur.items.length) cards.push(cur);
+        // Title-case ALL-CAPS headings neatly
+        const niceH = ln === ln.toUpperCase()
+          ? ln.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\b(Iv|Im|Po|Hiv|Tb|Dka|Sam|Cpap|Ncpap|Pn|Tpn|Ppn|Rtb|Icd|Loe)\b/g, m => m.toUpperCase())
+          : ln;
+        cur = { heading: niceH, items: [] };
+        continue;
+      }
+
+      const isBulletStart = /^[»•▪►●\-\*]\s+/.test(ln) || /^o\s+[A-Z]/.test(ln) || /^\d+\.\s+[A-Z]/.test(ln);
+      if (isBulletStart) {
+        if (buf) { pushCurrentItem(buf); buf = ''; }
+        buf = ln.replace(/^[»•▪►●\-\*o]\s+/, '').trim();
+      } else {
+        // Unwrap wrapped continuation lines cleanly; break on short table/label rows
+        if (!buf) {
+          buf = ln;
+        } else if (buf.endsWith('-')) {
+          buf = buf.slice(0, -1) + ln;
+        } else if (/[.:;?!]$/.test(buf) && ln.length < 48 && /^[A-Z>]/.test(ln)) {
+          pushCurrentItem(buf);
+          buf = ln;
+        } else {
+          buf = buf + ' ' + ln;
+        }
+      }
+    }
+    if (buf) pushCurrentItem(buf);
+    if (cur.items.length) cards.push(cur);
+
+    // Further split any overly long paragraph item (>280 chars with multiple sentences) into clean vertical bullets
+    cards.forEach(c => {
+      const expanded = [];
+      c.items.forEach(item => {
+        if (item.length > 280 && /\.\s+[A-Z]/.test(item)) {
+          const sents = item.split(/(?<=[.!?])\s+(?=[A-Z])/).map(x => x.trim()).filter(Boolean);
+          if (sents.length >= 2) {
+            sents.forEach(st => expanded.push(st));
+            return;
+          }
+        }
+        expanded.push(item);
+      });
+      c.items = expanded;
+    });
+
+    if (!cards.length) {
+      cards.push({ heading: 'Guideline Summary', items: [raw.trim().slice(0, 600)] });
+    }
+    return cards;
+  }
+
+  function renderStgNelsonCards(sec, compact) {
+    const cards = parseStgToNelsonCards(sec);
+    const totalPts = cards.reduce((a, c) => a + c.items.length, 0);
+    const secKey = String(sec.id || sec.sectionNum || 'sec');
+
+    const cardAccent = (h) => {
+      const hu = h.toUpperCase();
+      if (hu.includes('MEDICINE') || hu.includes('ANTIBIOTIC') || hu.includes('DRUG') || hu.includes('TREATMENT')) return { border: 'border-emerald-300', badge: 'bg-emerald-700 text-white' };
+      if (hu.includes('REFERRAL') || hu.includes('CAUTION') || hu.includes('WARNING') || hu.includes('COMPLICATION')) return { border: 'border-rose-300', badge: 'bg-rose-700 text-white' };
+      if (hu.includes('DIAGNOS') || hu.includes('INVESTIGAT')) return { border: 'border-indigo-300', badge: 'bg-indigo-700 text-white' };
+      return { border: 'border-teal-300', badge: 'bg-teal-700 text-white' };
+    };
+
+    return `
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 rounded-xl px-3.5 py-2.5 border border-slate-200">
+          <div class="text-xs font-extrabold text-slate-800">
+            Structured Study View <span class="text-teal-700">• ${cards.length} Topic Cards • ${totalPts} Key Bullets</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="STG_MODULE.setAllStgCards('${esc(secKey)}', true)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
+            <button type="button" onclick="STG_MODULE.setAllStgCards('${esc(secKey)}', false)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
+          </div>
+        </div>
+
+        <div class="space-y-2.5 ${compact ? 'max-h-[52vh] overflow-y-auto pr-1' : ''}">
+          ${cards.map((card, ci) => {
+            const cKey = secKey + '_' + ci;
+            const isOpen = (stgOpenCards[cKey] !== undefined) ? stgOpenCards[cKey] : (ci < 3);
+            const acc = cardAccent(card.heading);
+            return `
+              <div class="rounded-xl border ${isOpen ? acc.border + ' bg-white shadow-sm' : 'border-slate-200 bg-slate-50/70'} overflow-hidden transition">
+                <button type="button" onclick="STG_MODULE.toggleStgCard('${esc(secKey)}', ${ci})" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-5 h-5 rounded-md ${isOpen ? acc.badge : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
+                    <span class="text-sm font-extrabold text-slate-900 truncate">${esc(card.heading)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-[11px] font-semibold text-slate-500">${card.items.length} pts</span>
+                    <span class="text-xs font-extrabold text-teal-700">${isOpen ? '▾' : '▸'}</span>
+                  </div>
+                </button>
+                ${isOpen ? `
+                  <div class="px-4 pb-4 pt-2 border-t border-slate-100">
+                    <ul class="list-disc pl-5 space-y-2 text-sm text-slate-700 leading-relaxed">
+                      ${card.items.map(it => `<li>${formatStgBulletHtml(it)}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <details class="rounded-xl border border-slate-200 bg-slate-50/70">
+          <summary class="px-3.5 py-2 text-[11px] font-bold text-slate-600 cursor-pointer hover:text-slate-900">View Original Unmodified STG Extract (for exact citation)</summary>
+          <pre class="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700 bg-white p-3.5 border-t border-slate-200 max-h-72 overflow-y-auto">${esc(sec.verbatimText)}</pre>
+        </details>
       </div>
     `;
   }
@@ -1229,10 +1404,7 @@
         content = `
           <div class="space-y-3">
             ${renderGovernanceBanner(true)}
-            <div class="rounded-xl border border-slate-200 overflow-hidden">
-              <div class="px-3 py-1.5 bg-slate-900 text-white text-[10px] font-bold">OFFICIAL VERBATIM STG TEXT • Ch ${s.chapterNum}: ${esc(s.chapterTitle)}</div>
-              <pre class="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800 bg-slate-50 p-3.5 max-h-[55vh] overflow-y-auto">${esc(s.verbatimText)}</pre>
-            </div>
+            ${renderStgNelsonCards(s, true)}
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="STG_MODULE.openFullFromDrawer('section','${esc(s.id)}')" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open in Full STG Module →</button>
               <button type="button" onclick="STG_MODULE.toggleBookmark('section','${esc(s.id)}','Sec ${esc(s.sectionNum)}: ${esc(s.title)}','STG p. ${esc(s.stgPageStart)}')" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">${isBookmarked('section', s.id) ? '★ Saved' : '☆ Bookmark'}</button>

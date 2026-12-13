@@ -555,9 +555,16 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           continue;
         }
 
-        // Regular prose paragraph
-        closeLists();
-        out.push(`<p>${formatInlineLead(esc(ln))}</p>`);
+        // Regular prose paragraph: convert dense/multi-sentence/semicolon blocks into clean vertical bullets
+        const denseBullets = ln.length > 150 ? splitToCleanBullets(ln) : [ln];
+        if (denseBullets.length >= 2) {
+          if (inOl) { out.push('</ol>'); inOl = false; }
+          if (!inUl) { out.push('<ul class="sr-list">'); inUl = true; }
+          denseBullets.forEach(b => out.push(`<li>${formatInlineLead(esc(b))}</li>`));
+        } else {
+          closeLists();
+          out.push(`<p>${formatInlineLead(esc(ln))}</p>`);
+        }
       }
       closeLists();
       const sz = state.readerSize || 'md';
@@ -7401,20 +7408,64 @@ create policy "Users manage own progress only"
 
     // ================= MASTER RENDER & EVENT BINDING =================
 
+
+    function splitToCleanBullets(rawText) {
+      if (!rawText) return [];
+      let s = String(rawText)
+        .replace(/\s*Page\s+\d+\s+of\s+\d+(?:South African Paediatric Registrar's Clinical Examination & Reasoning Manual|Mayat Study Notes[^\n.]*)?/gi, ' ')
+        .replace(/\r\n/g, '\n')
+        .trim();
+      if (!s) return [];
+
+      // Split on explicit newlines or inline numbered markers (1) ... (2) ...
+      s = s.replace(/\s+\((\d+)\)\s+/g, '\n$1. ');
+      // Split on inline bullets
+      s = s.replace(/\s+[•▪►●»]\s+/g, '\n• ');
+
+      const rawParts = s.split('\n').map(x => x.trim()).filter(Boolean);
+      const out = [];
+      for (const part of rawParts) {
+        // If a single block is long and has multiple sentences or semicolon-separated items, split vertically
+        const cleaned = part.replace(/^[•▪►●»\-]\s+/, '').trim();
+        if (cleaned.length > 140) {
+          // Prefer sentence breaks first
+          const sents = cleaned.split(/(?<=[.!?])\s+(?=[A-Z0-9“"'(]|pH\b|mEq\b|mmol\b)/).map(x => x.trim()).filter(Boolean);
+          if (sents.length >= 2) {
+            sents.forEach(st => {
+              if (st.length > 180 && (st.match(/;\s+/g) || []).length >= 2) {
+                st.split(/;\s+/).map(x => x.trim()).filter(Boolean).forEach(sub => out.push(sub));
+              } else {
+                out.push(st);
+              }
+            });
+            continue;
+          }
+          // Otherwise split semicolon enumerations of 3+ items
+          if ((cleaned.match(/;\s+/g) || []).length >= 2) {
+            cleaned.split(/;\s+/).map(x => x.trim()).filter(Boolean).forEach(sub => out.push(sub));
+            continue;
+          }
+        }
+        out.push(cleaned);
+      }
+      return out;
+    }
+
+    function renderVerticalBulletList(rawText, textCls) {
+      const items = splitToCleanBullets(rawText);
+      if (!items.length) return '';
+      const cls = textCls || 'text-xs text-slate-700 leading-relaxed';
+      return '<ul class="list-disc pl-4 space-y-1.5 ' + cls + '">' +
+        items.map(it => {
+          const m = it.match(/^([^:]{2,46}):\s+(.+)$/);
+          if (m) return '<li><strong class="text-slate-900 font-bold">' + esc(m[1]) + ':</strong> ' + esc(m[2]) + '</li>';
+          return '<li>' + esc(it) + '</li>';
+        }).join('') + '</ul>';
+    }
+
     function formatBmParagraphs(text) {
       if (!text) return '';
-      return String(text)
-        .split(/\n\n+/)
-        .map(block => {
-          const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
-          if (!lines.length) return '';
-          if (lines.every(l => l.startsWith('•') || l.startsWith('- '))) {
-            return '<ul class="list-disc pl-5 space-y-1 text-sm text-slate-700">' +
-              lines.map(l => '<li>' + esc(l.replace(/^[•-]\s*/, '')) + '</li>').join('') + '</ul>';
-          }
-          return '<p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">' + esc(lines.join('\n')) + '</p>';
-        })
-        .join('');
+      return renderVerticalBulletList(text, 'text-sm text-slate-700 leading-relaxed');
     }
 
 
@@ -7917,7 +7968,7 @@ create policy "Users manage own progress only"
                         <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">${it.num}</span>
                         <span class="text-xs font-bold text-slate-900">${esc(it.label)}</span>
                       </div>
-                      <p class="text-xs text-slate-700 leading-relaxed">${esc(it.content)}</p>
+                      ${renderVerticalBulletList(it.content, "text-xs text-slate-700 leading-relaxed")}
                     </div>
                   `).join('')}
                 </div>
@@ -8047,7 +8098,7 @@ create policy "Users manage own progress only"
                         ${secLabels.map(([k, lbl]) => p.sections && p.sections[k] ? `
                           <div class="p-3 rounded-xl ${k === 'red_flags' ? 'bg-rose-50 border border-rose-200' : (k === 'qa_traps' ? 'bg-amber-50 border border-amber-200' : 'bg-slate-50 border border-slate-200')} space-y-1">
                             <div class="text-xs font-bold ${k === 'red_flags' ? 'text-rose-800' : (k === 'qa_traps' ? 'text-amber-800' : 'text-teal-800')}">${esc(lbl)}</div>
-                            <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(p.sections[k])}</p>
+                            ${renderVerticalBulletList(p.sections[k], "text-xs text-slate-800 leading-relaxed")}
                           </div>
                         ` : '').join('')}
                       </div>
@@ -8091,15 +8142,15 @@ create policy "Users manage own progress only"
                           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                               <div class="text-xs font-bold text-teal-800 mb-1">Step-by-Step Execution</div>
-                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.execution)}</p>
+                              ${renderVerticalBulletList(st.execution, "text-xs text-slate-800 leading-relaxed")}
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                               <div class="text-xs font-bold text-teal-800 mb-1">Expected Findings</div>
-                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.findings)}</p>
+                              ${renderVerticalBulletList(st.findings, "text-xs text-slate-800 leading-relaxed")}
                             </div>
                             <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
                               <div class="text-xs font-bold text-emerald-800 mb-1">CMSA Marking Rubric</div>
-                              <p class="text-xs text-slate-800 leading-relaxed whitespace-pre-line">${esc(st.rubric)}</p>
+                              ${renderVerticalBulletList(st.rubric, "text-xs text-slate-800 leading-relaxed")}
                             </div>
                             <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200">
                               <div class="text-xs font-bold text-teal-800 mb-1">Model Verbal Presentation</div>
