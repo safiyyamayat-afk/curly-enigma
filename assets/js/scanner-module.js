@@ -151,6 +151,7 @@
     bgSampleType: 'arterial',
     bgAltitude: 'highveld',
     bgFio2: '21',
+    bgMap: '',
     bgRespSupport: 'room_air',
     bgWeight: '',
     bgAge: '',
@@ -1496,6 +1497,42 @@
         wardNote
       ].join('\n');
 
+      // Single-source-of-truth Ventilator Engine integration (OI, OSI, P/F, S/F, PALICC-2 PARDS, Bedside Adjuster)
+      let ventMetrics = null;
+      let pards = null;
+      let ventAdj = null;
+      if (window.VENTILATOR_MODULE) {
+        const vmMode = (state.bgRespSupport === 'conventional' || state.bgRespSupport === 'hfov') ? 'imv' : 'niv';
+        ventMetrics = window.VENTILATOR_MODULE.calcVentMetrics({
+          map: state.bgMap,
+          fio2: state.bgFio2,
+          pao2: state.bgSampleType === 'arterial' ? (state.bgValues && state.bgValues.po2) : null,
+          pao2Unit: state.bgUnit,
+          paco2: state.bgValues && state.bgValues.pco2,
+          altitude: state.bgAltitude,
+          weightKg: state.bgWeight
+        });
+        if (state.bgSampleType === 'arterial' && (ventMetrics.oi != null || ventMetrics.pf != null)) {
+          pards = window.VENTILATOR_MODULE.classifyPards({
+            mode: vmMode,
+            oi: ventMetrics.oi,
+            osi: ventMetrics.osi,
+            pf: ventMetrics.pf,
+            sf: ventMetrics.sf,
+            peep: vmMode === 'niv' ? 5 : null
+          });
+        }
+        const adjMode = state.bgRespSupport === 'hfov' ? 'hfov' : (state.bgRespSupport === 'conventional' ? 'conventional' : 'niv');
+        const pco2MmHg = ventMetrics.paco2MmHg;
+        const pao2MmHg = ventMetrics.pao2MmHg;
+        let adjProblem = 'on_target';
+        if (state.bgSampleType === 'arterial' && pao2MmHg != null && pao2MmHg < 60) adjProblem = 'low_pao2';
+        else if (pco2MmHg != null && pco2MmHg > 50) adjProblem = 'high_pco2';
+        else if (pco2MmHg != null && pco2MmHg < 32) adjProblem = 'low_pco2';
+        else if (state.bgSampleType === 'arterial' && pao2MmHg != null && pao2MmHg > 150) adjProblem = 'high_pao2';
+        ventAdj = window.VENTILATOR_MODULE.getBedsideAdjustment({ mode: adjMode, problem: adjProblem });
+      }
+
       return {
         mode: 'local',
         modality,
@@ -1506,6 +1543,9 @@
         shockTriggered,
         shockText,
         trend,
+        ventMetrics,
+        pards,
+        ventAdj,
         qualityNote: `${Object.keys(state.bgValues).filter(k => state.bgValues[k]).length} parameters extracted (${state.bgUnit}, ${state.bgSampleType.toUpperCase()})${det.missing.length ? ' • Not supplied: ' + det.missing.slice(0, 4).join(', ') : ''}.`,
         tableRows: rowsWithTrend,
         calculations: det.calculations,
@@ -1690,10 +1730,15 @@
         'MONITORING: Continuous SpO₂ & RR/work of breathing; escalate if O₂ requirement rises or distress worsens.'
       ].join('\n');
 
+      const cxrVentFindings = window.VENTILATOR_MODULE
+        ? window.VENTILATOR_MODULE.evaluateCxrForVent(combinedText + ' ' + (det.findings || []).join(' ') + ' ' + (det.differentials || []).join(' '))
+        : [];
+
       return {
         mode: 'local',
         modality,
         isUnsupportedImaging: false,
+        cxrVentFindings,
         qualityNote: hasImg ? 'Paediatric CXR 14-point framework active.' : 'No radiograph attached — worksheet/text review only (OCR alone is never sufficient for X-ray reading).',
         tableRows: det.rows,
         calculations: [],
@@ -2244,9 +2289,22 @@
               `).join('')}
             </div>
           ` : '<div class="text-xs text-slate-600">No critical electrolyte, glucose, lactate, or pH drug triggers fired on this blood gas.</div>'}
+          ${(res.pards && res.pards.severity !== 'Insufficient Data') || (res.ventMetrics && (res.ventMetrics.pf != null || res.ventMetrics.oi != null)) ? `
+            <div class="rounded-xl border ${res.pards && res.pards.tone === 'red' ? 'bg-rose-50 border-rose-300 text-rose-950' : res.pards && res.pards.tone === 'amber' ? 'bg-amber-50 border-amber-300 text-amber-950' : 'bg-teal-50 border-teal-200 text-teal-950'} p-3 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase">Ventilator &amp; PALICC-2 PARDS Synthesis (Single Source of Truth)</span>
+                ${res.pards ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${res.pards.tone === 'red' ? 'bg-rose-100 border-rose-300 text-rose-900' : res.pards.tone === 'amber' ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-teal-300 text-teal-900'}">${esc(res.pards.badge)}</span>` : ''}
+              </div>
+              <div class="text-xs font-semibold">
+                ${res.ventMetrics && res.ventMetrics.oi != null ? `OI: <strong>${esc(res.ventMetrics.oi)}</strong> • ` : ''}${res.ventMetrics && res.ventMetrics.pf != null ? `P/F: <strong>${esc(res.ventMetrics.pf)}</strong> • ` : ''}${res.pards ? esc(res.pards.summary) : ''}
+              </div>
+              ${res.ventAdj ? `<div class="text-[11px]"><strong>Ventilator Dial Guidance:</strong> ${esc(res.ventAdj.dial)}</div>` : ''}
+            </div>
+          ` : ''}
           <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" id="openVentWorkbenchBtn" onclick="SCANNER_MODULE.openInVentilatorWorkbench('calc')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-extrabold shadow-sm">Open in Ventilator Workbench (Pre-Filled) &rarr;</button>
             <button type="button" onclick="HUB.navigate('fluids-dka')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Fluids &amp; DKA Engine &rarr;</button>
-            <button type="button" onclick="HUB.navigate('dosing-calc')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Formulary &rarr;</button>
+            <button type="button" onclick="HUB.navigate('dosing-calculator')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Formulary &rarr;</button>
             <button type="button" onclick="HUB.navigate('apls')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open APLS Chart &rarr;</button>
             <button type="button" onclick="SCANNER_MODULE.openInBloodGas()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Blood Gas Interpreter &rarr;</button>
           </div>
@@ -2399,6 +2457,27 @@
                   ${san().renderHtml(a.text)}
                 </div>
               `).join('')}
+            </div>
+          ` : ''}
+
+          ${res.modality === 'cxr' && res.cxrVentFindings && res.cxrVentFindings.length ? `
+            <div class="rounded-2xl border-2 border-teal-300 bg-teal-50/70 p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-extrabold text-teal-950 uppercase tracking-wide">Ventilator Implication &amp; Action (CXR → Workbench)</h4>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-teal-700 text-white">${res.cxrVentFindings.length} DETECTED</span>
+              </div>
+              <div class="space-y-2">
+                ${res.cxrVentFindings.map((vf, idx) => `
+                  <div class="p-3 rounded-xl border ${vf.tone === 'red' ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-300 text-amber-950'} space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-xs font-extrabold">${esc(vf.title)}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${vf.tone === 'red' ? 'bg-rose-600 text-white' : 'bg-amber-200 text-amber-950'}">${esc(vf.badge)}</span>
+                    </div>
+                    <p class="text-xs leading-relaxed">${esc(vf.action)}</p>
+                    <button type="button" onclick="SCANNER_MODULE.openCxrInVentilator(${idx})" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold">${esc(vf.ctaLabel)}</button>
+                  </div>
+                `).join('')}
+              </div>
             </div>
           ` : ''}
 
@@ -2678,7 +2757,7 @@
                     `).join('')}
                   </div>
                 </div>
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">Weight (kg)</span>
                     <input type="number" step="0.1" min="0.4" value="${esc(state.bgWeight)}" placeholder="e.g. 3.5" oninput="SCANNER_MODULE.setBgWeight(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
@@ -2686,6 +2765,10 @@
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">FiO₂ (%)</span>
                     <input type="number" min="21" max="100" value="${esc(state.bgFio2)}" placeholder="21" oninput="SCANNER_MODULE.setBgFio2(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
+                  </label>
+                  <label class="block">
+                    <span class="block text-[10px] font-bold text-slate-600">MAP (cmH₂O, opt)</span>
+                    <input type="number" step="0.5" min="2" max="40" value="${esc(state.bgMap)}" placeholder="for OI" oninput="SCANNER_MODULE.setBgMap(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
                   </label>
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">Age (opt)</span>
@@ -2743,6 +2826,37 @@
     toggleBgModifier(m) { state.bgModifiers[m] = !state.bgModifiers[m]; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
     setBgWeight(w) { state.bgWeight = String(w || '').trim(); if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } },
     setBgFio2(f) { state.bgFio2 = String(f || '').trim(); if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } },
+    setBgMap(m) { state.bgMap = String(m || '').trim(); if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } },
+    openInVentilatorWorkbench(targetTab) {
+      if (!window.HUB_VENT_BRIDGE) return;
+      const vmMode = (state.bgRespSupport === 'conventional' || state.bgRespSupport === 'hfov') ? 'imv' : 'niv';
+      const adjMode = state.bgRespSupport === 'hfov' ? 'hfov' : (state.bgRespSupport === 'conventional' ? 'conventional' : 'niv');
+      window.HUB_VENT_BRIDGE.openFromScanner({
+        source: 'scanner_bg',
+        weightKg: state.bgWeight,
+        fio2: state.bgFio2,
+        map: state.bgMap,
+        pao2: state.bgSampleType === 'arterial' ? (state.bgValues && state.bgValues.po2) : '',
+        pao2Unit: state.bgUnit,
+        paco2: state.bgValues && state.bgValues.pco2,
+        altitude: state.bgAltitude,
+        calcMode: vmMode,
+        adjMode: adjMode,
+        note: `Pre-filled from Scanner Blood Gas (${state.bgSampleType.toUpperCase()}, FiO₂ ${state.bgFio2 || '21'}%${state.bgMap ? ', MAP ' + state.bgMap + ' cmH₂O' : ''}) — sessionStorage only.`
+      }, targetTab || 'calc');
+    },
+    openCxrInVentilator(idx) {
+      if (!window.HUB_VENT_BRIDGE || !state.result || !Array.isArray(state.result.cxrVentFindings)) return;
+      const vf = state.result.cxrVentFindings[idx];
+      if (!vf) return;
+      window.HUB_VENT_BRIDGE.openFromScanner({
+        source: 'scanner_cxr',
+        adjMode: vf.targetMode === 'imv' ? 'conventional' : (vf.targetMode || 'conventional'),
+        adjProblem: vf.targetProblem || 'high_pressure',
+        calcMode: 'imv',
+        note: `Pre-filled from Scanner CXR finding: ${vf.title} — sessionStorage only.`
+      }, vf.targetTab || 'adjust');
+    },
     pinCurrentGas: pinCurrentGasSession,
     clearPinnedGas: clearPinnedGasSession,
     setBgValue(k, v) { state.bgValues[k] = String(v || '').trim(); },

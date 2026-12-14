@@ -1770,6 +1770,10 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="text-xs font-extrabold text-cyan-800">Neonatology Workbench</div>
               <div class="text-[11px] text-slate-500">Bilirubin PT/ET • GIR • Lines • Sarnat</div>
             </button>
+            <button type="button" onclick="HUB.navigate('ventilators')" class="text-left p-3.5 rounded-xl bg-white border border-cyan-200 hover:border-cyan-400 shadow-sm transition space-y-0.5">
+              <div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-cyan-900">SA Ventilator Workbench</span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800">PICU • NICU</span></div>
+              <p class="text-[11px] text-slate-600">Initial Settings, Bubble CPAP/HFNC, HFOV, DOPES &amp; PALICC-2 PARDS</p>
+            </button>
             <button type="button" onclick="HUB.navigate('fluids-dka')" class="text-left p-3.5 rounded-xl bg-white border border-sky-200 hover:border-sky-400 shadow-sm transition space-y-0.5">
               <div class="text-xs font-extrabold text-sky-800">Fluids, SAM &amp; DKA Engine</div>
               <div class="text-[11px] text-slate-500">Holliday-Segar • SAM Lockout • 2-Bag</div>
@@ -6938,6 +6942,7 @@ create policy "Users manage own progress only"
         { view: 'scanner', title: 'Multimodal Clinical Image Analysis Scanner (Snap, Upload & Analyze)', kw: 'scanner snap camera photo upload analyze cxr chest x-ray ecg blood gas lab fbc ue lft crp pdf document vision' },
         { view: 'neonatal-workbench', title: 'Neonatology Workbench (Bilirubin PT/ET, TPN/GIR, ETT/UVC/UAC, Sarnat HIE)', kw: 'neonatal bilirubin phototherapy exchange gir tpn dextrose sarnat hie uvc uac ett' },
         { view: 'fluids-dka', title: 'Fluids, SAM Safety & DKA Two-Bag Engine (SA STG Sec 2.4.1 & 7.5.2.2)', kw: 'fluids maintenance holliday segar deficit sam malnutrition resomal f75 f100 dka diabetic ketoacidosis two bag insulin potassium kcl sodium' },
+        { view: 'ventilators', title: 'SA Paediatric & Neonatal Ventilator Mastery & Bedside Workbench (SA STG Ch. 23)', kw: 'ventilator ventilation cpap bubble cpap hfnc hfov oscillator pards palicc oi osi peep pip driving pressure compliance dopes extubation intubation rsi' },
         { view: 'growth-bp', title: 'Growth Z-Scores (WHO LMS), Paediatric BP Centiles & Schwartz eGFR / KDIGO AKI', kw: 'growth z score waz haz baz muac stunting bp blood pressure hypertension egfr schwartz aki kdigo renal creatinine urine' },
         { view: 'hiv-tb', title: 'SA Paediatric HIV/ART (2026 ALD/TLD) & TB/TBM/TPT Prescriber', kw: 'hiv art ald tld pdtg dolutegravir rifampicin tb tuberculosis ds-tb tbm meningitis tpt 3hp 3rh pmtct cotrimoxazole' }
       ];
@@ -10432,6 +10437,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'blood-gas') root.innerHTML = (window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.renderView() : '');
       else if (currentView === 'neonatal-workbench') root.innerHTML = (window.NEONATAL_MODULE ? window.NEONATAL_MODULE.renderView() : '');
       else if (currentView === 'fluids-dka') root.innerHTML = (window.FLUIDS_DKA_MODULE ? window.FLUIDS_DKA_MODULE.renderView() : '');
+      else if (currentView === 'ventilators') root.innerHTML = (window.VENTILATOR_MODULE ? window.VENTILATOR_MODULE.renderView() : '');
       else if (currentView === 'growth-bp') root.innerHTML = (window.GROWTH_BP_MODULE ? window.GROWTH_BP_MODULE.renderView() : '');
       else if (currentView === 'hiv-tb') root.innerHTML = (window.HIV_TB_MODULE ? window.HIV_TB_MODULE.renderView() : '');
       else if (currentView === 'scanner') root.innerHTML = (window.SCANNER_MODULE ? window.SCANNER_MODULE.renderView() : '');

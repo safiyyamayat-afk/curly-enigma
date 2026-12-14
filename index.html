@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mayat Study Hub v23.0 — FCPaed (SA) Part II + SA Clinical Workbenches</title>
+  <title>Mayat Study Hub v23.1 — FCPaed (SA) Part II + SA Clinical Workbenches</title>
   <script>
     window.HUB_CONFIG = Object.freeze({
       appName: 'Mayat Study Hub',
       version: '23.0',
-      cacheVersion: 'mayat-hub-v23.0',
+      cacheVersion: 'mayat-hub-v23.1',
       edition: 'FCPaed (SA) Part II • SA STG 5th Ed (Mar 2026)',
       released: '2026-12-13'
     });
@@ -25,7 +25,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   
-  <link rel="stylesheet" href="./assets/css/styles.css?v=23.0" />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=23.1" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -152,6 +152,10 @@
           <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="flask-conical" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">Blood Gas Lab</span></span>
           <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 shrink-0">ABG • SA</span>
         </button>
+        <button type="button" data-view="ventilators" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+          <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="wind" class="w-4 h-4 shrink-0 text-cyan-400"></i><span class="truncate font-semibold">Ventilators</span></span>
+          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/25 text-cyan-200 shrink-0">PICU • NICU</span>
+        </button>
         <button type="button" data-view="neonatal-imaging" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
           <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="scan-eye" class="w-4 h-4 shrink-0 text-sky-400"></i><span class="truncate font-semibold">NEONATAL IMAGING</span></span>
           <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 font-bold shrink-0">17 Ch</span>
@@ -205,7 +209,7 @@
         </div>
         <div class="flex items-center justify-between text-[11px]">
           <span id="sidebarDbStat">Loading counts…</span>
-          <span id="sidebarVersionBadge" class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v23.0 • SA</span>
+          <span id="sidebarVersionBadge" class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v23.1 • SA</span>
         </div>
       </div>
     </aside>
@@ -247,7 +251,7 @@
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
-              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v23.0)</span>
+              <span class="font-semibold text-slate-800">Mayat Study Notes — FCPaed (SA) Part II Revision Hub (v23.1)</span>
               <span class="mx-1.5">•</span>
               <span>Postgraduate Paediatrics Revision Project • Original, SA STG-annotated &amp; AI-assisted content clearly labelled</span>
             </div>
@@ -291,28 +295,30 @@
     </div>
   </div>
 
-  <!-- Embedded Verified Grounded Datasets (Consolidated v23.0) -->
-  <script defer src="./assets/data/hub-db.js?v=23.0"></script>
-  <script defer src="./assets/data/hub-images.js?v=23.0"></script>
-  <script defer src="./assets/data/hub-registrar-manual.js?v=23.0"></script>
-  <script defer src="./assets/data/hub-clinical-guides.js?v=23.0"></script>
-  <script defer src="./assets/data/hub-dosing-formulary.js?v=23.0"></script>
-  <script defer src="./assets/js/stock-converter.js?v=23.0"></script>
-  <script defer src="./assets/js/dosing-calculator-module.js?v=23.0"></script>
-  <script defer src="./assets/js/neonatal-module.js?v=23.0"></script>
-  <script defer src="./assets/js/fluids-dka-module.js?v=23.0"></script>
-  <script defer src="./assets/js/growth-bp-module.js?v=23.0"></script>
-  <script defer src="./assets/js/hiv-tb-module.js?v=23.0"></script>
-  <script defer src="./assets/data/hub-apls.js?v=23.0"></script>
-  <script defer src="./assets/js/apls-module.js?v=23.0"></script>
-  <script defer src="./assets/js/stg-module.js?v=23.0"></script>
-  <script defer src="./assets/data/hub-blood-gas.js?v=23.0"></script>
-  <script defer src="./assets/js/blood-gas-module.js?v=23.0"></script>
-  <script defer src="./assets/js/mindmap-module.js?v=23.0"></script>
-  <script defer src="./assets/js/scanner-sanitiser.js?v=23.0"></script>
-  <script defer src="./assets/js/scanner-kb.js?v=23.0"></script>
-  <script defer src="./assets/js/scanner-module.js?v=23.0"></script>
-  <script defer src="./assets/js/app.js?v=23.0"></script>
+  <!-- Embedded Verified Grounded Datasets (Consolidated v23.1) -->
+  <script defer src="./assets/data/hub-db.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-images.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-registrar-manual.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-clinical-guides.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-dosing-formulary.js?v=23.1"></script>
+  <script defer src="./assets/js/stock-converter.js?v=23.1"></script>
+  <script defer src="./assets/js/dosing-calculator-module.js?v=23.1"></script>
+  <script defer src="./assets/js/neonatal-module.js?v=23.1"></script>
+  <script defer src="./assets/js/fluids-dka-module.js?v=23.1"></script>
+  <script defer src="./assets/js/growth-bp-module.js?v=23.1"></script>
+  <script defer src="./assets/js/hiv-tb-module.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-apls.js?v=23.1"></script>
+  <script defer src="./assets/js/apls-module.js?v=23.1"></script>
+  <script defer src="./assets/js/stg-module.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-blood-gas.js?v=23.1"></script>
+  <script defer src="./assets/js/blood-gas-module.js?v=23.1"></script>
+  <script defer src="./assets/js/mindmap-module.js?v=23.1"></script>
+  <script defer src="./assets/js/scanner-sanitiser.js?v=23.1"></script>
+  <script defer src="./assets/js/scanner-kb.js?v=23.1"></script>
+  <script defer src="./assets/data/hub-ventilators.js?v=23.1"></script>
+  <script defer src="./assets/js/ventilator-module.js?v=23.1"></script>
+  <script defer src="./assets/js/scanner-module.js?v=23.1"></script>
+  <script defer src="./assets/js/app.js?v=23.1"></script>
 
   <!-- Personalised Launch Welcome Popup ("To my N.") -->
   <div id="welcomeNoteModal" class="fixed inset-0 z-[70] hidden bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300">

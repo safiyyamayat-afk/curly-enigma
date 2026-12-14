@@ -48,7 +48,7 @@ const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
 assert(indexHtml.includes("version: '23.0'"), 'HUB_CONFIG version 23.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v23.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v23.0');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v23.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v23.1');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -151,6 +151,8 @@ sandbox.globalThis = sandbox.window;
   'assets/js/blood-gas-module.js',
   'assets/js/scanner-sanitiser.js',
   'assets/js/scanner-kb.js',
+  'assets/data/hub-ventilators.js',
+  'assets/js/ventilator-module.js',
   'assets/js/scanner-module.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
@@ -622,7 +624,92 @@ assert(SC.renderView().includes('Upload New Resource to Shared Knowledge Base'),
 SC.setTab('scanner');
 assert(SC.renderView().includes('gemini-3.5-flash-lite') || scannerJs.includes('gemini-3.5-flash-lite'), 'Scanner uses live Gemini 3.5 Flash-Lite model with POPIA privacy gate');
 
-console.log(`\n=== MAYAT STUDY HUB v23.0 PRE-DEPLOY VALIDATION ===`);
+
+// ============================================================================
+// v23.1 SA PAEDIATRIC & NEONATAL VENTILATOR WORKBENCH & BRIDGE VALIDATION
+// ============================================================================
+
+const VM = W.VENTILATOR_MODULE;
+const VB = W.HUB_VENT_BRIDGE;
+assert(VM && VB && W.HUB_VENTILATORS, 'Ventilator module, dataset, and POPIA-safe bridge load cleanly');
+
+// V-Test 1: SA Initial Settings (1.5 kg Preterm RDS, 3.5 kg Term MAS/PPHN, 10 kg Asthma, 25 kg PARDS & Raised ICP)
+const initPreterm = VM.calcInitialSettings({ ageGroup: 'preterm', weightKg: 1.5, pathology: 'restrictive' });
+assert(initPreterm.vtMinMl === 6 && initPreterm.vtMaxMl === 9 && !Number.isNaN(initPreterm.rrNum), 'Vent Initial (1.5 kg Preterm RDS): Vₜ 6–9 mL (4–6 mL/kg) with zero NaN');
+
+const initTermMas = VM.calcInitialSettings({ ageGroup: 'term', weightKg: 3.5, pathology: 'mas_pphn' });
+assert(initTermMas.vtMinMl === 14 && initTermMas.vtMaxMl === 21 && initTermMas.co2Tone === 'red' && initTermMas.spo2Target.includes('95–98%'), 'Vent Initial (3.5 kg Term MAS/PPHN): Vₜ 14–21 mL and strict PPHN targets');
+
+const initAsthma = VM.calcInitialSettings({ ageGroup: 'toddler', weightKg: 10, pathology: 'obstructive' });
+assert(initAsthma.vtMinMl === 50 && initAsthma.vtMaxMl === 80 && initAsthma.ieTarget.includes('1:4') && initAsthma.co2Rule.includes('NEVER increase RR'), 'Vent Initial (10 kg Asthma): SA Vₜ 50–80 mL, I:E 1:3–1:4, auto-PEEP guard');
+
+const initIcp = VM.calcInitialSettings({ ageGroup: 'child', weightKg: 25, pathology: 'raised_icp' });
+assert(initIcp.vtMinMl === 150 && initIcp.vtMaxMl === 200 && initIcp.co2Rule.includes('35–40 mmHg') && initIcp.peep.includes('< 10'), 'Vent Initial (25 kg Raised ICP): Enforces SA STG Ch. 23.7 PaCO₂ 35–40 mmHg & PEEP < 10');
+
+const initPards = VM.calcInitialSettings({ ageGroup: 'child', weightKg: 25, pathology: 'restrictive' });
+assert(initPards.vtMinMl === 100 && initPards.vtMaxMl === 150 && initPards.pipCap.includes('15'), 'Vent Initial (25 kg PARDS): Lung-protective Vₜ 100–150 mL (4–6 mL/kg) & ΔP ≤ 15 cap');
+
+// V-Test 2: SA Paediatric HFNC Flow Calculator (Duke et al. / Cheema & Rossouw 2017)
+assert(VM.calcHfncFlow(8).flowLpm === 16, 'HFNC Flow: 8 kg → 16 L/min (2 L/kg/min)');
+assert(VM.calcHfncFlow(14).flowLpm === 22, 'HFNC Flow: 14 kg → 22 L/min (20 + 4×0.5)');
+assert(VM.calcHfncFlow(25).flowLpm === 27.5, 'HFNC Flow: 25 kg → 27.5 L/min (20 + 15×0.5)');
+assert(VM.calcHfncFlow(100).flowLpm === 60 && VM.calcHfncFlow(100).capped === true, 'HFNC Flow: Caps safely at 60 L/min');
+
+// V-Test 3: Deterministic OI, OSI (SpO₂ ≤ 97% guardrail), P/F, S/F, ΔP, Cstat, A–a Gradient
+const mValid = VM.calcVentMetrics({ map: 16, fio2: 80, pao2: 64, pao2Unit: 'mmHg', spo2: 92, pplat: 28, peep: 10, vtMl: 90, paco2: 48, rr: 25, weightKg: 15, altitude: 'highveld' });
+assert(mValid.oi === 20 && mValid.osi === 13.9 && mValid.pf === 80 && mValid.sf === 115, 'Vent Calc: Exact OI (20), OSI (13.9), P/F (80), S/F (115)');
+assert(mValid.drivingPressure === 18 && mValid.drivingPressureFlag.tone === 'red', 'Vent Calc: Driving Pressure 18 cmH₂O triggers CRITICAL >15 VILI warning');
+assert(mValid.cstat === 5 && mValid.aaGradient !== null && mValid.minuteVentLpm === 2.25, 'Vent Calc: Computes Cstat (5 mL/cmH₂O), Highveld A–a gradient, and V̇E (2.25 L/min)');
+
+const mKpa = VM.calcVentMetrics({ map: 14, fio2: 60, pao2: 10, pao2Unit: 'kPa', spo2: 99, pplat: 20, peep: 8, vtMl: 100 });
+assert(mKpa.pao2MmHg === 75 && mKpa.oi === 11.2, 'Vent Calc: Auto-converts PaO₂ kPa → mmHg for OI (11.2)');
+assert(mKpa.osi === null && mKpa.sf === null && mKpa.osiInvalidReason && mKpa.osiInvalidReason.includes('97%'), 'Vent Calc: Rejects OSI & S/F when SpO₂ > 97% with explicit warning');
+
+// V-Test 4: PALICC-2 PARDS Classifier (IMV & NIV)
+assert(VM.classifyPards({ mode: 'imv', oi: 11.2 }).severity === 'Mild / Moderate PARDS', 'PALICC-2 IMV: OI 11.2 → Mild / Moderate PARDS');
+assert(VM.classifyPards({ mode: 'imv', oi: 20 }).severity === 'Severe PARDS', 'PALICC-2 IMV: OI 20 → Severe PARDS');
+assert(VM.classifyPards({ mode: 'imv', osi: 13.9 }).severity === 'Severe PARDS', 'PALICC-2 IMV: OSI 13.9 → Severe PARDS');
+assert(VM.classifyPards({ mode: 'niv', pf: 180, peep: 6 }).severity === 'Mild / Moderate NIV-PARDS', 'PALICC-2 NIV: P/F 180 → Mild / Moderate NIV-PARDS');
+assert(VM.classifyPards({ mode: 'niv', sf: 140, peep: 6 }).severity === 'Severe NIV-PARDS', 'PALICC-2 NIV: S/F 140 → Severe NIV-PARDS');
+
+// V-Test 5: HFOV Decoupled Adjuster & CXR Evaluator
+const hfovCo2 = VM.getBedsideAdjustment({ mode: 'hfov', problem: 'high_pco2' });
+assert(hfovCo2.dial.includes('↓ Frequency (Hz)') && hfovCo2.why.includes('Vₜ²'), 'HFOV Adjuster: Explains ↑ ΔP and ↓ Hz (Vₜ² effect) for high PaCO₂');
+
+const cxrHyper = VM.evaluateCxrForVent('Chest X-ray shows hyperinflation with 10 posterior ribs and flattened diaphragms');
+const cxrPtx = VM.evaluateCxrForVent('Right tension pneumothorax with absent lung markings');
+assert(cxrHyper.some(f => f.id === 'hyperinflation') && cxrPtx.some(f => f.id === 'pneumothorax' && f.targetTab === 'adjust'), 'CXR→Vent Evaluator: Detects hyperinflation & pneumothorax with Tab 5 deep links');
+
+// V-Test 6: POPIA-Safe HUB_VENT_BRIDGE (sessionStorage ONLY — never touches localStorage)
+const lsBefore = JSON.stringify(sandbox.localStorage);
+VB.openFromScanner({ weightKg: 12, fio2: 70, map: 15, pao2: 60, pao2Unit: 'mmHg', calcMode: 'imv' }, 'calc');
+assert(VB.loadPayload() && VB.loadPayload().map === 15 && VM.getState().calcMap === '15', 'HUB_VENT_BRIDGE: Transfers Scanner blood gas payload into Ventilator Workbench via sessionStorage');
+assert(JSON.stringify(sandbox.localStorage) === lsBefore, 'POPIA Guard: HUB_VENT_BRIDGE never writes patient values to localStorage');
+VB.clearPayload();
+
+// V-Test 7: Zero Raw LaTeX Across All 6 Rendered Tabs
+const ventTabs = ['understand', 'initial', 'niv', 'hfov', 'adjust', 'calc'];
+for (const tabId of ventTabs) {
+  VM.setTab(tabId);
+  const tabHtml = VM.renderView();
+  assert(tabHtml.length > 500 && !rawLatexRe.test(tabHtml.replace(/<[^>]+>/g, ' ')), `Ventilator Tab '${tabId}': Renders clean mobile UI with zero raw LaTeX`);
+}
+
+// V-Test 8: Scanner Cross-Linking & Navigation / Service Worker v23.1 Checks
+const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=23.1') && idxHtml2.includes('ventilator-module.js?v=23.1'), 'index.html wires Ventilators into Ward + Study nav and loads v23.1 scripts');
+assert(swJs2.includes('mayat-hub-v23.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v23.1 and app.js routes ventilators view');
+
+SC.setBgRespSupport('conventional');
+SC.setBgFio2('80');
+SC.setBgMap('16');
+SC.loadSynthetic('neonatal_cah_abg');
+const bgVentHtml = SC.renderView();
+assert(bgVentHtml.includes('Open in Ventilator Workbench (Pre-Filled)'), 'Scanner ABG/VBG renders 1-tap Open in Ventilator Workbench CTA');
+
+console.log(`\n=== MAYAT STUDY HUB v23.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
