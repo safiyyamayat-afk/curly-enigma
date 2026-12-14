@@ -592,9 +592,9 @@ assert(noAgeEcg.ageBand === null && noAgeEcg.rows.find(r => r.parameter === 'Hea
 SC.loadSynthetic('ecg_paed_svt');
 const ecgHtml = SC.renderView();
 assert(
-  ecgHtml.includes('Results Snapshot') && ecgHtml.includes('What This Means') &&
-  ecgHtml.includes('Immediate Actions') && ecgHtml.includes('What Treatment Aims To Do') &&
-  ecgHtml.includes('Ward Notes To Make') && ecgHtml.includes('Verified Local References') &&
+  ecgHtml.includes('Diagnosis &amp; Senior Impression') && ecgHtml.includes('1. Systematic Analysis') &&
+  ecgHtml.includes('2. Abnormal Findings') && ecgHtml.includes('4. What To Do') &&
+  ecgHtml.includes('5. Overall Impression') && ecgHtml.includes('Senior ECG Note') && ecgHtml.includes('Verified Local References') &&
   ecgHtml.includes('Adenosine') && ecgHtml.includes('420 ms') &&
   !rawLatexRe.test(ecgHtml.replace(/<[^>]+>/g, ' ')),
   'CP2 ECG: Rendered 6-card view displays SVT protocol, QTc calculations, and zero raw LaTeX'
@@ -641,7 +641,7 @@ assert(baseHtml.includes('capture="environment"') && baseHtml.includes('accept="
 SC.setTab('library');
 assert(SC.renderView().includes('Upload New Resource to Shared Knowledge Base'), 'Reference Library tab renders cleanly');
 SC.setTab('scanner');
-assert(SC.renderView().includes('gemini-3.5-flash-lite') || scannerJs.includes('gemini-3.5-flash-lite'), 'Scanner uses live Gemini 3.5 Flash-Lite model with POPIA privacy gate');
+assert(SC.renderView().includes('gemini-3.8-flash') || scannerJs.includes('gemini-3.8-flash'), 'Scanner uses live Gemini 3.8 Flash model with POPIA privacy gate');
 
 
 // ============================================================================
@@ -944,6 +944,12 @@ assert(TR_M.renderView().includes('7.05') && TR_M.renderView().includes('7.19'),
 assert(typeof SC.setProvider === 'function' && typeof SC.pinT1ToActiveBed === 'function' && typeof SC.compareWithPinnedT1 === 'function', 'Scanner module exposes Claude Vision selector & T1->T2 Trajectory handoff');
 assert(typeof sandbox.window.DOSING_CALC.copyWardOrder === 'function' && typeof sandbox.window.ABX_STEWARDSHIP_MODULE.copyWardOrder === 'function', '1-tap Copy Ward Order wired in Dosing Calculator & Empiric Sepsis');
 
+assert(!/call\s+senior|refer\s+to\s+senior|secure\s+senior|senior\s+review/i.test(fs.readFileSync(path.join(ROOT, 'assets/js/scanner-module.js'), 'utf8')), 'Scanner removes junior-level "refer to senior" phrasing');
+assert(fs.readFileSync(path.join(ROOT, 'assets/js/scanner-module.js'), 'utf8').includes('Diagnosis &amp; Senior Impression') && fs.readFileSync(path.join(ROOT, 'assets/js/scanner-module.js'), 'utf8').includes('3. Differential Diagnosis'), 'ECG layout leads with Diagnosis & Senior Impression, Systematic Analysis, Abnormal Findings, Differential Diagnosis, What To Do, and Overall Impression');
+const abgRecipes = SC._test.buildAbgCorrectionRecipes({ glucose: 1.8, k: 6.8, ca: 0.8, na: 119, hb: 5.5, lac: 5.2 }, 12);
+assert(abgRecipes.length >= 6 && abgRecipes.some(r => r.key === 'hypoglycaemia' && r.chip.includes('24 mL 10% Dex')) && abgRecipes.some(r => r.key === 'hyperkalaemia' && r.chip.includes('6 mL CaGlu')), 'ABG clickable weight-based correction recipes compute exact 2 mL/kg Dextrose (24 mL) & 0.5 mL/kg CaGlu (6 mL) for 12 kg');
+const rtDkaRefs = RT_M.retrieveLocalReferences('presented with hyperglycaemia and decreased level of consciousness, polyuria and polydipsia for 3 weeks and loss of weight', ['endo'], { glucose: 28.2 });
+assert(rtDkaRefs.length >= 1 && rtDkaRefs[0].title.includes('Diabetic Ketoacidosis') && !rtDkaRefs.some(r => /Tumour Lysis/i.test(r.title)), 'Real Time PT grounds DKA story in SA STG 7.5.2.2 DKA (and never invents Tumour Lysis)');
 console.log(`\n=== MAYAT STUDY HUB v26.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {

@@ -26,13 +26,24 @@
   ];
 
   const AI_MODELS = [
-    { id: 'gemini-2.5-pro', provider: 'gemini', label: 'Google Gemini 2.5 Pro (Recommended Paid — Deep Clinical Reasoning)' },
+    { id: 'claude-sonnet-4-6', provider: 'anthropic', label: 'Anthropic Claude Sonnet 4.6 (Recommended — Deep Clinical Reasoning)' },
+    { id: 'gemini-3.8-flash', provider: 'gemini', label: 'Google Gemini 3.8 Flash (Latest Gemini)' },
     { id: 'gemini-3.5-flash-lite', provider: 'gemini', label: 'Google Gemini 3.5 Flash Lite (Fast & Low-Cost)' },
-    { id: 'gpt-4o', provider: 'openai', label: 'OpenAI GPT-4o (Paid OpenAI API Key)' },
-    { id: 'claude-sonnet-4-20250514', provider: 'anthropic', label: 'Anthropic Claude Sonnet 4 (Paid Anthropic API Key)' }
+    { id: 'gpt-4o', provider: 'openai', label: 'OpenAI GPT-4o (Paid OpenAI API Key)' }
   ];
 
-  let apiKeyMemory = ''; // RAM only — never written to localStorage
+  let apiKeyMemory = '';
+  let defaultModelId = 'gemini-3.8-flash';
+  try {
+    const savedKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+    if (savedKeys && savedKeys.gemini && String(savedKeys.gemini).trim().length > 10) {
+      apiKeyMemory = String(savedKeys.gemini).trim();
+      defaultModelId = 'gemini-3.8-flash';
+    } else if (savedKeys && savedKeys.claude && String(savedKeys.claude).trim().length > 10) {
+      apiKeyMemory = String(savedKeys.claude).trim();
+      defaultModelId = 'claude-sonnet-4-6';
+    }
+  } catch (e) {}
 
   const state = {
     weightKg: '12',
@@ -48,7 +59,7 @@
     sbp: '',
     glucose: '',
     avpu: 'A',
-    selectedModel: 'gemini-2.5-pro',
+    selectedModel: defaultModelId,
     offlineResult: null,
     aiResultHtml: '',
     aiLoading: false,
@@ -178,14 +189,19 @@
    * Strict Local Reference Retrieval (ALLOWED_REFERENCES)
    * Pulls only genuine matched entries from loaded hub datasets.
    */
-  function retrieveLocalReferences(queryText, domainIds) {
-    const tokens = (queryText + ' ' + domainIds.map(id => {
+  function retrieveLocalReferences(queryText, domainIds, vitals) {
+    const rawComplaint = String(queryText || '').toLowerCase();
+    const glu = vitals ? parseFloat(vitals.glucose) : parseFloat(state.glucose);
+    const isDkaLikely = (Number.isFinite(glu) && glu > 11.0) || /\b(dka|ketoacid|hyperglyc|polyuria|polydipsia|kussmaul|ketone)\b/i.test(rawComplaint);
+    const STOPWORDS = new Set(['with', 'for', 'and', 'the', 'that', 'this', 'from', 'presented', 'level', 'loss', 'week', 'weeks', 'days', 'month', 'months', 'year', 'years', 'history', 'patient', 'child', 'poor', 'decreased', 'reduced', 'high', 'low']);
+
+    const tokens = (rawComplaint + ' ' + domainIds.map(id => {
       const p = DOMAIN_PILLS.find(x => x.id === id);
       return p ? p.kw : '';
     }).join(' '))
       .toLowerCase()
       .split(/[^a-z0-9]+/)
-      .filter(t => t.length >= 3);
+      .filter(t => t.length >= 4 && !STOPWORDS.has(t));
     const tokenSet = new Set(tokens);
 
     const refs = [];
@@ -210,14 +226,37 @@
       pushRef('SA NDoH Jan 2026 HIV & Sep 2024 TB', 'TB & HIV Corner Guidelines', 'Check TB Symptom Score (≥11), SHINE 4-mo eligibility, TBM 6/9-mo HRZEth + Prednisone, HEI ≥50 c/mL dual prophylaxis, DTG 12-hourly with rifampicin.', 'tb-hiv-corner');
     }
 
-    // 3. Check Haem-Onc / Endocrine / Renal Emergencies
+    // 0. Priority Check: Paediatric DKA (SA STG 7.5.2.2) — when hyperglycaemia or DKA symptoms present
+    if (isDkaLikely) {
+      const wt = Math.max(0.5, parseFloat(state.weightKg) || 10);
+      const initFluid = Math.round(wt * 10);
+      const insLow = Math.round(wt * 0.05 * 100) / 100;
+      const insHigh = Math.round(wt * 0.1 * 100) / 100;
+      pushRef(
+        'SA Paediatric STG Sec 7.5.2.2 (DKA)',
+        'Paediatric Diabetic Ketoacidosis (DKA) — 2-Bag Protocol',
+        `Check venous blood gas (pH, HCO₃⁻), blood ketones, U&E, and osmolality immediately. Hour 1: 0.9% NaCl ${initFluid} mL (10 mL/kg) over 1 h (NO bolus unless shocked). Hour 2: Actrapid ${insLow}–${insHigh} U/h (0.05–0.1 U/kg/h, NO insulin bolus) + 2-bag fluids with 40 mmol/L KCl. Monitor neuro obs q1h for cerebral oedema (AVPU P requires urgent mannitol 0.5–1 g/kg or 3% NaCl 3 mL/kg if cerebral oedema suspected).`,
+        'fluids-dka'
+      );
+    }
+
+    // 3. Check Haem-Onc / Endocrine / Renal Emergencies (strictly gated by domain or explicit syndrome keywords)
     if (window.HUB_SPECIALTY_EMERGENCIES) {
       const se = window.HUB_SPECIALTY_EMERGENCIES;
-      const allSe = [...(se.haemOnc || []), ...(se.endocrine || []), ...(se.renalHtn || [])];
-      const rankedSe = allSe.map(item => ({
+      const pool = [];
+      if (domainIds.includes('haem') || /\b(tumour|tumor|leukaem|leukem|blast|mediastin|sickle|vaso[- ]occlusive|priapism|petechia|purpura|bleed)\b/i.test(rawComplaint)) {
+        pool.push(...(se.haemOnc || []));
+      }
+      if (domainIds.includes('endo') || /\b(adrenal|cah|hypoglyc|thyroid|storm|hypocalcaem|tetany)\b/i.test(rawComplaint)) {
+        pool.push(...(se.endocrine || []));
+      }
+      if (domainIds.includes('renal') || /\b(hypertens|nephrotic|oedema|oliguria|anuria|creatinine|hus|haematuria|agn)\b/i.test(rawComplaint)) {
+        pool.push(...(se.renalHtn || []));
+      }
+      const rankedSe = pool.map(item => ({
         item,
         sc: scoreText(item.name + ' ' + item.recognition + ' ' + (item.immediateActions || []).join(' '))
-      })).filter(x => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 2);
+      })).filter(x => x.sc >= 2).sort((a, b) => b.sc - a.sc).slice(0, 2);
       rankedSe.forEach(({ item }) => {
         pushRef(item.source, item.name, item.immediateActions[0], 'specialty-emergencies');
       });
@@ -250,6 +289,19 @@
       })).filter(x => x.sc >= 1).sort((a, b) => b.sc - a.sc).slice(0, 1);
       scoredApls.forEach(({ a }) => {
         pushRef('SA APLS 7th Edition', a.title, String(a.summary || '').slice(0, 220), 'apls');
+      });
+    }
+
+    // 7. Check Nelson’s Essentials (7th Ed)
+    if (window.HUB_NELSON_7E && Array.isArray(window.HUB_NELSON_7E.sections)) {
+      const scoredNelson = [];
+      window.HUB_NELSON_7E.sections.forEach(sec => {
+        const txtPool = (sec.title || '') + ' ' + JSON.stringify(sec.highYieldPearls || sec.keyPoints || '').slice(0, 500);
+        const sc = scoreText(txtPool);
+        if (sc >= 2) scoredNelson.push({ sec, sc });
+      });
+      scoredNelson.sort((a, b) => b.sc - a.sc).slice(0, 1).forEach(({ sec }) => {
+        pushRef('Nelson’s Essentials of Paediatrics (7th Ed)', sec.title, String((sec.highYieldPearls && sec.highYieldPearls[0]) || sec.summary || '').slice(0, 240), 'nelson-7e');
       });
     }
 
@@ -291,7 +343,7 @@
   function runOfflineAssessment() {
     const base = computePatientBaseline(state);
     const domainIds = Object.keys(state.selectedDomains).filter(k => state.selectedDomains[k]);
-    const refs = retrieveLocalReferences(state.complaint, domainIds);
+    const refs = retrieveLocalReferences(state.complaint, domainIds, state);
     const sbar = buildSbarNote(base, refs);
     state.offlineResult = { base, refs, sbar, domainIds };
     state.aiError = '';
@@ -306,7 +358,7 @@
     }
     const base = computePatientBaseline(state);
     const domainIds = Object.keys(state.selectedDomains).filter(k => state.selectedDomains[k]);
-    const refs = retrieveLocalReferences(state.complaint, domainIds);
+    const refs = retrieveLocalReferences(state.complaint, domainIds, state);
     const sbar = buildSbarNote(base, refs);
     state.offlineResult = { base, refs, sbar, domainIds };
     state.aiLoading = true;
@@ -317,17 +369,19 @@
     const modelCfg = AI_MODELS.find(m => m.id === state.selectedModel) || AI_MODELS[0];
     const allowedRefsText = refs.map((r, i) => `[REF ${i + 1}] ${r.source} — ${r.title}: ${r.summary}`).join('\n');
     const systemPrompt = [
-      'You are a senior South African Paediatric Registrar Bedside Co-Pilot inside Mayat Study Hub.',
-      'STRICT RULES:',
-      '1. Ground every recommendation strictly in South African Paediatric Hospital Level STG & EML, SA APLS 7th Ed, SA NDoH 2026 HIV / 2024 TB guidelines, and the ALLOWED_REFERENCES provided below.',
-      '2. NEVER invent drug doses, section numbers, page numbers, or guidelines. Use clean Unicode (cmH₂O, SpO₂, Na⁺, K⁺, µmol/L) — ZERO raw LaTeX.',
-      '3. Be direct, practical, bedside-ready, and concise. Structure your response under these exact 6 short headings:',
-      '   ## 1. Immediate Actions (First 15 Minutes — ABCDE)',
-      '   ## 2. Leading South African Differentials',
-      '   ## 3. Investigations To Order Now',
-      '   ## 4. SA STG Management & Weight-Calculated Doses',
-      '   ## 5. Monitoring & Escalation Triggers',
-      '   ## 6. Verified Local References (cite ONLY from ALLOWED_REFERENCES)'
+      'MASTER PERSONA ("YOU ARE ME"): You ARE the senior South African Paediatrician (FCPaed / Consultant level) running the ward. You have memorised Nelson’s Essentials of Paediatrics (7th Ed), SA Paediatric Hospital Level STG & EML (5th Ed), SA APLS (7th Ed), Bara PICU Protocols, SA NDoH 2026 HIV / 2024 TB guidelines, and the registrar flashcards/MCQs.',
+      'GROUNDING RULES:',
+      '1. SENIOR SPECIALIST VOICE (ZERO UPWARD ESCALATION): You are the senior clinician making the call. NEVER say "refer to senior", "call senior registrar", or "seek senior review". State exact bedside decisions, investigations, or subspecialty consults (echocardiography, paediatric surgery, PICU bed) directly.',
+      '2. STRICT DATA DISCIPLINE (ZERO INVENTED STORIES): Reason strictly from the vitals, weight, age, labs, and history entered. NEVER invent unmentioned diagnoses, tumour stories, or textbook tangents. If critical context is missing, state the exact assumption or ask 1–2 sharp bedside questions.',
+      '3. CRITIQUE ARTEFACTS & MACHINE ERRORS: Call out adult-calibrated false alarms or sample artefacts immediately if present.',
+      '4. Ground every dose in SA Paediatric STG & EML, SA APLS 7e, Nelson’s, and ALLOWED_REFERENCES with automatic SAM/Renal lockouts. Use clean Unicode (cmH₂O, SpO₂, Na⁺, K⁺, µmol/L) — ZERO raw LaTeX.',
+      '5. UNIVERSAL OUTPUT STRUCTURE (EXACT 6 HEADINGS):',
+      '   ## 1. Diagnosis & Clinical Impression',
+      '   ## 2. Systematic Data & Vital-Sign Breakdown (Age-Adjusted SA Norms)',
+      '   ## 3. Interpretive Clinical Reasoning (Connecting the Dots)',
+      '   ## 4. Focused Differential Diagnosis (Diagnosis | Mechanism — Only What Fits)',
+      '   ## 5. Exact Bedside Action Plan & Weight-Based Recipes (mL, mg, U/h + Ward Dilutions)',
+      '   ## 6. Targeted Bedside Questions, Copyable Ward Note & Verified Local References'
     ].join('\n');
 
     const userPrompt = [
@@ -466,7 +520,7 @@
             <div>
               <div class="text-[11px] font-bold uppercase tracking-wider text-teal-300">See The Patient With Me • SA STG Grounded • POPIA-Safe</div>
               <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">Real Time PT</h2>
-              <p class="text-xs sm:text-sm text-slate-300 mt-1">Enter weight, age, height, vitals &amp; symptoms for instant offline SA STG guidance — or link a paid AI model (Gemini 2.5 Pro / GPT-4o / Claude Sonnet 4) strictly grounded in your local hub books.</p>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Enter weight, age, height, vitals &amp; symptoms for instant offline SA STG guidance — or link a paid AI model (Claude Sonnet 4.6 / Gemini 3.8 Flash / GPT-4o) strictly grounded in your local hub books.</p>
             </div>
             <button type="button" onclick="REALTIME_PT_MODULE.clearPatient()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 text-xs font-bold transition">
               Clear Patient
@@ -571,7 +625,7 @@
 
           <!-- Optional Paid AI Model & Key Drawer -->
           <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
-            <summary class="font-bold text-teal-900 cursor-pointer">Link a Smarter Paid AI Model (Gemini 2.5 Pro • GPT-4o • Claude Sonnet 4 — RAM-Only Key)</summary>
+            <summary class="font-bold text-teal-900 cursor-pointer">Link a Smarter Paid AI Model (Claude Sonnet 4.6 • Gemini 3.8 Flash • GPT-4o — RAM-Only Key)</summary>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-3">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">AI Provider &amp; Model</label>
@@ -656,7 +710,17 @@
     runAiCoPilot,
     copySbar,
     clearPatient,
-    setField(k, v) { state[k] = String(v); rerender(); },
+    setField(k, v) {
+      state[k] = String(v);
+      if (k === 'selectedModel') {
+        try {
+          const savedKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+          if (state.selectedModel.startsWith('claude') && savedKeys.claude) apiKeyMemory = savedKeys.claude;
+          else if (state.selectedModel.startsWith('gemini') && savedKeys.gemini) apiKeyMemory = savedKeys.gemini;
+        } catch (e) {}
+      }
+      rerender();
+    },
     syncFromBed(bed) {
       if (!bed) return;
       if (bed.weightKg != null) state.weightKg = String(bed.weightKg);
@@ -665,6 +729,14 @@
       if (bed.heightCm != null) state.heightCm = String(bed.heightCm);
     },
     toggleDomain(id) { state.selectedDomains[id] = !state.selectedDomains[id]; rerender(); },
-    setApiKey(k) { apiKeyMemory = String(k || '').trim(); }
+    setApiKey(k) {
+      apiKeyMemory = String(k || '').trim();
+      try {
+        const cur = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+        if (apiKeyMemory.startsWith('sk-ant-')) cur.claude = apiKeyMemory;
+        else if (apiKeyMemory.startsWith('AIza')) cur.gemini = apiKeyMemory;
+        localStorage.setItem('mayat_rtpt_keys_v1', JSON.stringify(cur));
+      } catch (e) {}
+    }
   };
 })();
