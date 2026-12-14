@@ -1,5 +1,5 @@
-/* Mayat Study Hub v26.1 — 100% Offline Ward Service Worker */
-const CACHE_VERSION = 'mayat-hub-v26.1';
+/* Mayat Study Hub v26.2 — 100% Offline Ward Service Worker */
+const CACHE_VERSION = 'mayat-hub-v26.2';
 
 const CORE_PRECACHE = [
   './',
@@ -15,7 +15,7 @@ const CORE_PRECACHE = [
   './assets/img/naushad-family-hero.webp?v=25.0',
   './assets/img/mode-home.webp',
   './assets/img/mode-work.webp',
-  './assets/js/ward-beds-module.js?v=26.1'
+  './assets/js/ward-beds-module.js?v=26.2'
 ];
 
 self.addEventListener('install', (event) => {

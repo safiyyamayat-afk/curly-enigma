@@ -398,7 +398,7 @@
     try {
       let rawText = '';
       if (modelCfg.provider === 'gemini') {
-        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite']));
+        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']));
         let lastGemErr = null;
         for (const mId of tryIds) {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;

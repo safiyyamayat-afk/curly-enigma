@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mayat Study Hub v26.1 — SA Paediatrics Bedside & Study Companion</title>
+  <title>Mayat Study Hub v26.2 — SA Paediatrics Bedside & Study Companion</title>
   <script>
     window.HUB_CONFIG = Object.freeze({
       appName: 'Mayat Study Hub',
-      version: '26.1',
-      cacheVersion: 'mayat-hub-v26.1',
+      version: '26.2',
+      cacheVersion: 'mayat-hub-v26.2',
       edition: 'SA Paediatrics • SA STG 5th Ed',
       released: '2026-12-14'
     });
@@ -27,7 +27,7 @@
   <script src="./assets/vendor/chart.umd.min.js"></script>
   <script src="./assets/vendor/lucide.min.js"></script>
   <script src="./assets/vendor/supabase.min.js"></script>
-  <link rel="stylesheet" href="./assets/css/styles.css?v=26.1" />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=26.2" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -282,7 +282,7 @@
         </div>
         <div class="flex items-center justify-between text-[11px]">
           <span id="sidebarDbStat">Loading counts…</span>
-          <span id="sidebarVersionBadge" class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v26.1 • SA</span>
+          <span id="sidebarVersionBadge" class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v26.2 • SA</span>
         </div>
       </div>
     </aside>
@@ -320,7 +320,7 @@
         </div>
       </div>
       <div id="swUpdateBanner" class="hidden no-print mb-4 px-4 py-2.5 rounded-2xl bg-teal-900 text-white flex flex-wrap items-center justify-between gap-2 text-xs shadow-md">
-        <span><strong>New Version Ready (v26.1)</strong> — Tap Refresh to load the latest offline ward tools.</span>
+        <span><strong>New Version Ready (v26.2)</strong> — Tap Refresh to load the latest offline ward tools.</span>
         <button type="button" onclick="window.location.reload()" class="px-3 py-1 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold">Tap to Refresh</button>
       </div>
       <div id="wardBedStripRoot"></div>
@@ -331,7 +331,7 @@
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
-              <span class="font-semibold text-slate-800">Mayat Study Hub — South African Paediatrics Companion (v26.1)</span>
+              <span class="font-semibold text-slate-800">Mayat Study Hub — South African Paediatrics Companion (v26.2)</span>
               <span class="mx-1.5">•</span>
               <span>Postgraduate Paediatrics Revision Project • Original, SA STG-annotated &amp; AI-assisted content clearly labelled</span>
             </div>
@@ -374,54 +374,54 @@
   </div>
 
   <!-- Embedded Verified Grounded Datasets (Consolidated v24.0) -->
-  <script defer src="./assets/data/hub-db.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-images.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-registrar-manual.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-clinical-guides.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-dosing-formulary.js?v=26.1"></script>
-  <script defer src="./assets/js/stock-converter.js?v=26.1"></script>
-  <script defer src="./assets/js/dosing-calculator-module.js?v=26.1"></script>
-  <script defer src="./assets/js/neonatal-module.js?v=26.1"></script>
-  <script defer src="./assets/js/fluids-dka-module.js?v=26.1"></script>
-  <script defer src="./assets/js/growth-bp-module.js?v=26.1"></script>
-  <script defer src="./assets/js/hiv-tb-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-apls.js?v=26.1"></script>
-  <script defer src="./assets/js/apls-module.js?v=26.1"></script>
-  <script defer src="./assets/js/stg-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-blood-gas.js?v=26.1"></script>
-  <script defer src="./assets/js/blood-gas-module.js?v=26.1"></script>
-  <script defer src="./assets/js/mindmap-module.js?v=26.1"></script>
-  <script defer src="./assets/js/scanner-sanitiser.js?v=26.1"></script>
-  <script defer src="./assets/js/scanner-kb.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-ventilators.js?v=26.1"></script>
-  <script defer src="./assets/js/ventilator-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-crash-tox-abx.js?v=26.1"></script>
-  <script defer src="./assets/js/crash-card-module.js?v=26.1"></script>
-  <script defer src="./assets/js/tox-blood-module.js?v=26.1"></script>
-  <script defer src="./assets/js/abx-stewardship-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-palf.js?v=26.1"></script>
-  <script defer src="./assets/js/palf-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-tb-hiv-corner.js?v=26.1"></script>
-  <script defer src="./assets/js/tb-hiv-corner-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-specialty-emergencies.js?v=26.1"></script>
-  <script defer src="./assets/js/specialty-emergencies-module.js?v=26.1"></script>
-  <script defer src="./assets/data/hub-paed-protocols.js?v=26.1"></script>
-  <script defer src="./assets/js/paed-protocols-module.js?v=26.1"></script>
-  <script defer src="./assets/js/sound-lab-module.js?v=26.1"></script>
-  <script defer src="./assets/js/safety-triage-module.js?v=26.1"></script>
-  <script defer src="./assets/js/iv-clash-guard-module.js?v=26.1"></script>
-  <script defer src="./assets/js/trajectory-engine-module.js?v=26.1"></script>
-  <script defer src="./assets/js/growth-detective-module.js?v=26.1"></script>
-  <script defer src="./assets/js/realtime-pt-module.js?v=26.1"></script>
-  <script defer src="./assets/js/scanner-module.js?v=26.1"></script>
-  <script defer src="./assets/js/ward-beds-module.js?v=26.1"></script>
-  <script defer src="./assets/js/app.js?v=26.1"></script>
+  <script defer src="./assets/data/hub-db.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-images.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-registrar-manual.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-clinical-guides.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-dosing-formulary.js?v=26.2"></script>
+  <script defer src="./assets/js/stock-converter.js?v=26.2"></script>
+  <script defer src="./assets/js/dosing-calculator-module.js?v=26.2"></script>
+  <script defer src="./assets/js/neonatal-module.js?v=26.2"></script>
+  <script defer src="./assets/js/fluids-dka-module.js?v=26.2"></script>
+  <script defer src="./assets/js/growth-bp-module.js?v=26.2"></script>
+  <script defer src="./assets/js/hiv-tb-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-apls.js?v=26.2"></script>
+  <script defer src="./assets/js/apls-module.js?v=26.2"></script>
+  <script defer src="./assets/js/stg-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-blood-gas.js?v=26.2"></script>
+  <script defer src="./assets/js/blood-gas-module.js?v=26.2"></script>
+  <script defer src="./assets/js/mindmap-module.js?v=26.2"></script>
+  <script defer src="./assets/js/scanner-sanitiser.js?v=26.2"></script>
+  <script defer src="./assets/js/scanner-kb.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-ventilators.js?v=26.2"></script>
+  <script defer src="./assets/js/ventilator-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-crash-tox-abx.js?v=26.2"></script>
+  <script defer src="./assets/js/crash-card-module.js?v=26.2"></script>
+  <script defer src="./assets/js/tox-blood-module.js?v=26.2"></script>
+  <script defer src="./assets/js/abx-stewardship-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-palf.js?v=26.2"></script>
+  <script defer src="./assets/js/palf-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-tb-hiv-corner.js?v=26.2"></script>
+  <script defer src="./assets/js/tb-hiv-corner-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-specialty-emergencies.js?v=26.2"></script>
+  <script defer src="./assets/js/specialty-emergencies-module.js?v=26.2"></script>
+  <script defer src="./assets/data/hub-paed-protocols.js?v=26.2"></script>
+  <script defer src="./assets/js/paed-protocols-module.js?v=26.2"></script>
+  <script defer src="./assets/js/sound-lab-module.js?v=26.2"></script>
+  <script defer src="./assets/js/safety-triage-module.js?v=26.2"></script>
+  <script defer src="./assets/js/iv-clash-guard-module.js?v=26.2"></script>
+  <script defer src="./assets/js/trajectory-engine-module.js?v=26.2"></script>
+  <script defer src="./assets/js/growth-detective-module.js?v=26.2"></script>
+  <script defer src="./assets/js/realtime-pt-module.js?v=26.2"></script>
+  <script defer src="./assets/js/scanner-module.js?v=26.2"></script>
+  <script defer src="./assets/js/ward-beds-module.js?v=26.2"></script>
+  <script defer src="./assets/js/app.js?v=26.2"></script>
 
   <!-- @Home | @Work Entry Gate Modal -->
   <div id="modeGateModal" class="fixed inset-0 z-[70] hidden bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="relative max-w-xl w-full bg-white rounded-3xl shadow-2xl border border-teal-100 p-6 sm:p-8 space-y-6">
       <div class="text-center space-y-1.5">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-extrabold uppercase tracking-wider">Mayat Paediatric Hub v26.1</div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-extrabold uppercase tracking-wider">Mayat Paediatric Hub v26.2</div>
         <h2 class="text-2xl font-extrabold text-slate-900 tracking-tight">Where are you right now?</h2>
         <p class="text-xs text-slate-600">Pick your workspace — you can switch anytime from the top bar.</p>
       </div>

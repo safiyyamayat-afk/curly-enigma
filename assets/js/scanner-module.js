@@ -133,6 +133,8 @@
   let apiKeyMemory = '';
   let claudeKeyMemory = '';
   let visionProvider = 'gemini';
+  let activeAbortCtrl = null;
+  let userCancelled = false;
   try {
     const rtKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
     if (rtKeys && rtKeys.claude) claudeKeyMemory = String(rtKeys.claude).trim();
@@ -150,6 +152,7 @@
     redactMode: false,
     proxyUrl: '',
     analyzing: false,
+    analyzingStatus: '',
     errorMsg: '',
     copiedNote: false,
     result: null,
@@ -2073,7 +2076,26 @@
   // ============================================================================
   // LIVE GEMINI 3.5 FLASH-LITE VISION API (DETERMINISTIC-FIRST + REFERENCE LOCK)
   // ============================================================================
+  function setAnalyzingStatus(msg) {
+    state.analyzingStatus = msg || '';
+    if (typeof document !== 'undefined') {
+      const btn = document.getElementById('scannerAnalyzeBtnText');
+      if (btn && state.analyzing) btn.textContent = state.analyzingStatus || 'Analyzing…';
+    }
+  }
+
+  function cancelAnalyze() {
+    userCancelled = true;
+    try { if (activeAbortCtrl) activeAbortCtrl.abort(); } catch (e) {}
+    activeAbortCtrl = null;
+    state.analyzing = false;
+    state.analyzingStatus = '';
+    state.errorMsg = 'Analysis cancelled.';
+    rerender();
+  }
+
   async function callVisionApi(contents) {
+    userCancelled = false;
     if (visionProvider === 'claude') {
       const key = (claudeKeyMemory || '').trim();
       if (key.length <= 10 && !(state.proxyUrl && state.proxyUrl.trim().startsWith('http'))) {
@@ -2107,8 +2129,10 @@
             'anthropic-version': '2023-06-01',
             'anthropic-dangerous-direct-browser-access': 'true'
           };
+      setAnalyzingStatus('Calling Claude Sonnet 4.6…');
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+      activeAbortCtrl = ctrl;
+      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 30000) : null;
       let resp;
       try {
         resp = await fetch(url, {
@@ -2118,10 +2142,12 @@
           body: JSON.stringify(useProxy ? { provider: 'claude', model: 'claude-sonnet-4-6', body: claudeBody } : claudeBody)
         });
       } catch (e) {
-        if (e && e.name === 'AbortError') throw new Error('Claude Vision timed out after 45 s — check signal/Wi-Fi and try again.');
+        if (userCancelled) throw new Error('Analysis cancelled.');
+        if (e && e.name === 'AbortError') throw new Error('Claude Vision timed out after 30 s — check signal/Wi-Fi and try again.');
         throw e;
       } finally {
         if (tmr) clearTimeout(tmr);
+        if (activeAbortCtrl === ctrl) activeAbortCtrl = null;
       }
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
@@ -2135,21 +2161,25 @@
 
     const body = {
       contents,
-      generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
+      generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
     };
     const useProxy = Boolean(state.proxyUrl && state.proxyUrl.trim().startsWith('http'));
     if (!useProxy && !(apiKeyMemory && apiKeyMemory.trim().length > 10)) {
       throw new Error('No live multimodal vision connection configured.');
     }
-    const candidateModels = [MODEL_ID, 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+    const candidateModels = [MODEL_ID, 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
     let lastErr = null;
-    for (const mId of candidateModels) {
+    for (let idx = 0; idx < candidateModels.length; idx++) {
+      if (userCancelled) throw new Error('Analysis cancelled.');
+      const mId = candidateModels[idx];
+      setAnalyzingStatus(`Calling ${mId} (${idx + 1}/${candidateModels.length})…`);
       const url = useProxy
         ? state.proxyUrl.trim()
         : `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
       const fetchBody = useProxy ? { model: mId, body } : body;
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+      activeAbortCtrl = ctrl;
+      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
       try {
         const resp = await fetch(url, {
           method: 'POST',
@@ -2161,22 +2191,30 @@
         if (!resp.ok) {
           const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
           lastErr = new Error(`Vision API error (${mId}): ${msg}`);
-          if (resp.status === 404 || /no longer available|not found|not supported/i.test(String(msg))) continue;
+          if (resp.status === 404 || resp.status === 429 || resp.status === 500 || resp.status === 503 || /no longer available|not found|not supported|overloaded|quota/i.test(String(msg))) continue;
           throw lastErr;
         }
         const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
           data.candidates[0].content.parts ? data.candidates[0].content.parts.map(p => p.text || '').join('\n') : '';
-        if (!text.trim()) throw new Error('Vision API returned an empty response.');
+        if (!text.trim()) {
+          lastErr = new Error(`Vision API (${mId}) returned an empty response.`);
+          continue;
+        }
         return text.trim();
       } catch (e) {
-        if (e && e.name === 'AbortError') throw new Error('Gemini Vision timed out after 45 s — check signal/Wi-Fi and try again.');
+        if (userCancelled) throw new Error('Analysis cancelled.');
+        if (e && e.name === 'AbortError') {
+          lastErr = new Error(`Gemini Vision (${mId}) timed out after 25 s.`);
+          continue;
+        }
         lastErr = e;
-        if (!/404|no longer available|not found/i.test(String(e.message || ''))) throw e;
+        if (!/404|429|500|503|no longer available|not found|overloaded|timed out|empty response/i.test(String(e.message || ''))) throw e;
       } finally {
         if (tmr) clearTimeout(tmr);
+        if (activeAbortCtrl === ctrl) activeAbortCtrl = null;
       }
     }
-    throw lastErr || new Error('Gemini Vision failed on all fallback models.');
+    throw lastErr || new Error('Gemini Vision failed on all fallback models — check your API key or signal and try again.');
   }
 
   function extractJsonBlock(text, tag) {
@@ -2203,6 +2241,26 @@
   async function analyze() {
     state.errorMsg = '';
     state.copiedNote = false;
+    if (typeof document !== 'undefined') {
+      const gEl = document.getElementById('scannerApiKeyInput');
+      if (gEl && gEl.value && gEl.value.trim().length > 10 && gEl.value.trim() !== apiKeyMemory) {
+        apiKeyMemory = gEl.value.trim();
+        try {
+          const cur = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+          cur.gemini = apiKeyMemory;
+          localStorage.setItem('mayat_rtpt_keys_v1', JSON.stringify(cur));
+        } catch (e) {}
+      }
+      const cEl = document.getElementById('scannerClaudeKeyInput');
+      if (cEl && cEl.value && cEl.value.trim().length > 10 && cEl.value.trim() !== claudeKeyMemory) {
+        claudeKeyMemory = cEl.value.trim();
+        try {
+          const cur = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+          cur.claude = claudeKeyMemory;
+          localStorage.setItem('mayat_rtpt_keys_v1', JSON.stringify(cur));
+        } catch (e) {}
+      }
+    }
     const extractedTexts = state.files.map(f => f.extractedText || '').filter(Boolean).join('\n\n');
     const combinedText = [state.clinicalContext, state.pastedText, extractedTexts].filter(Boolean).join('\n\n').trim();
 
@@ -2245,8 +2303,16 @@
     try {
       const parts = [];
       for (const f of state.files) {
-        if (f.isPdf && f.pdfBase64) parts.push({ inline_data: { mime_type: 'application/pdf', data: f.pdfBase64 } });
-        else if (f.editedDataUrl) parts.push({ inline_data: { mime_type: 'image/jpeg', data: f.editedDataUrl.split(',')[1] } });
+        if (f.isPdf && f.pdfBase64) {
+          parts.push({ inline_data: { mime_type: 'application/pdf', data: f.pdfBase64 } });
+        } else {
+          const srcUrl = (f.editedDataUrl && f.editedDataUrl.length > 64) ? f.editedDataUrl : (f.rawDataUrl || '');
+          const b64 = srcUrl.includes(',') ? srcUrl.split(',')[1] : '';
+          if (b64 && b64.length > 20) {
+            const mtMatch = srcUrl.match(/^data:([^;]+);base64,/i);
+            parts.push({ inline_data: { mime_type: mtMatch ? mtMatch[1] : 'image/jpeg', data: b64 } });
+          }
+        }
       }
 
       const detJson = effectiveCat === 'blood_gas' && state.bgDet && state.bgDet.valid
@@ -2378,6 +2444,8 @@
       state.errorMsg = String(err && err.message ? err.message : err);
     } finally {
       state.analyzing = false;
+      state.analyzingStatus = '';
+      activeAbortCtrl = null;
       rerender();
     }
   }
@@ -2388,34 +2456,48 @@
   function renderEditedCanvas(fileObj, cb) {
     if (!fileObj || fileObj.isPdf || !fileObj.rawDataUrl) { if (cb) cb(); return; }
     const img = new Image();
+    img.onerror = () => {
+      fileObj.editedDataUrl = fileObj.rawDataUrl;
+      if (cb) cb();
+    };
     img.onload = () => {
-      const rot = ((fileObj.rotation || 0) % 360 + 360) % 360;
-      const swap = rot === 90 || rot === 270;
-      const fullW = swap ? img.height : img.width;
-      const fullH = swap ? img.width : img.height;
-      let sx = 0, sy = 0, sw = fullW, sh = fullH;
-      if (fileObj.cropPreset === 'center80') { sx = Math.round(fullW * 0.1); sy = Math.round(fullH * 0.1); sw = Math.round(fullW * 0.8); sh = Math.round(fullH * 0.8); }
-      else if (fileObj.cropPreset === 'top') { sh = Math.round(fullH * 0.55); }
-      else if (fileObj.cropPreset === 'bottom') { sy = Math.round(fullH * 0.45); sh = Math.round(fullH * 0.55); }
-      const scale = Math.min(1, 1400 / Math.max(sw, sh));
-      const outW = Math.max(1, Math.round(sw * scale));
-      const outH = Math.max(1, Math.round(sh * scale));
+      try {
+        const rot = ((fileObj.rotation || 0) % 360 + 360) % 360;
+        const swap = rot === 90 || rot === 270;
+        const preScale = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1));
+        const drawW = Math.max(1, Math.round((img.width || 1) * preScale));
+        const drawH = Math.max(1, Math.round((img.height || 1) * preScale));
+        const fullW = swap ? drawH : drawW;
+        const fullH = swap ? drawW : drawH;
 
-      const tmp = document.createElement('canvas');
-      tmp.width = fullW; tmp.height = fullH;
-      const tctx = tmp.getContext('2d');
-      tctx.filter = `brightness(${fileObj.brightness || 100}%) contrast(${fileObj.contrast || 100}%)${fileObj.grayscale ? ' grayscale(100%)' : ''}`;
-      tctx.translate(fullW / 2, fullH / 2);
-      tctx.rotate((rot * Math.PI) / 180);
-      tctx.drawImage(img, -img.width / 2, -img.height / 2);
+        let sx = 0, sy = 0, sw = fullW, sh = fullH;
+        if (fileObj.cropPreset === 'center80') { sx = Math.round(fullW * 0.1); sy = Math.round(fullH * 0.1); sw = Math.round(fullW * 0.8); sh = Math.round(fullH * 0.8); }
+        else if (fileObj.cropPreset === 'top') { sh = Math.round(fullH * 0.55); }
+        else if (fileObj.cropPreset === 'bottom') { sy = Math.round(fullH * 0.45); sh = Math.round(fullH * 0.55); }
 
-      const out = document.createElement('canvas');
-      out.width = outW; out.height = outH;
-      const octx = out.getContext('2d');
-      octx.drawImage(tmp, sx, sy, sw, sh, 0, 0, outW, outH);
-      octx.fillStyle = '#000000';
-      (fileObj.redactions || []).forEach(r => octx.fillRect(r.x * outW, r.y * outH, r.w * outW, r.h * outH));
-      fileObj.editedDataUrl = out.toDataURL('image/jpeg', 0.88);
+        const tmp = document.createElement('canvas');
+        tmp.width = fullW; tmp.height = fullH;
+        const tctx = tmp.getContext('2d');
+        if (tctx) {
+          try { tctx.filter = `brightness(${fileObj.brightness || 100}%) contrast(${fileObj.contrast || 100}%)${fileObj.grayscale ? ' grayscale(100%)' : ''}`; } catch (_) {}
+          tctx.translate(fullW / 2, fullH / 2);
+          tctx.rotate((rot * Math.PI) / 180);
+          tctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+        }
+
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, sw); out.height = Math.max(1, sh);
+        const octx = out.getContext('2d');
+        if (octx) {
+          octx.drawImage(tmp, sx, sy, sw, sh, 0, 0, out.width, out.height);
+          octx.fillStyle = '#000000';
+          (fileObj.redactions || []).forEach(r => octx.fillRect(r.x * out.width, r.y * out.height, r.w * out.width, r.h * out.height));
+        }
+        const url = out.toDataURL('image/jpeg', 0.85);
+        fileObj.editedDataUrl = (url && url.length > 64) ? url : fileObj.rawDataUrl;
+      } catch (e) {
+        fileObj.editedDataUrl = fileObj.rawDataUrl;
+      }
       if (cb) cb();
     };
     img.src = fileObj.rawDataUrl;
@@ -3645,10 +3727,12 @@
               ${state.errorMsg ? `<div class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-800 font-semibold">${esc(state.errorMsg)}</div>` : ''}
 
               <div class="flex gap-2">
-                <button type="button" onclick="SCANNER_MODULE.analyze()" ${state.analyzing ? 'disabled' : ''} class="flex-1 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-extrabold shadow">
-                  ${state.analyzing ? 'Analyzing…' : (visionReady ? (visionProvider === 'claude' ? 'Analyze with Claude Sonnet + SA STG' : 'Analyze with Gemini 3.8 Flash + SA STG') : 'Analyze with Deterministic SA Engine')}
+                <button type="button" onclick="SCANNER_MODULE.analyze()" ${state.analyzing ? 'disabled' : ''} class="flex-1 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-extrabold shadow">
+                  <span id="scannerAnalyzeBtnText">${state.analyzing ? esc(state.analyzingStatus || 'Analyzing…') : (visionReady ? (visionProvider === 'claude' ? 'Analyze with Claude Sonnet + SA STG' : 'Analyze with Gemini 3.8 Flash + SA STG') : 'Analyze with Deterministic SA Engine')}</span>
                 </button>
-                <button type="button" onclick="SCANNER_MODULE.clearAll()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Clear</button>
+                ${state.analyzing
+                  ? `<button type="button" onclick="SCANNER_MODULE.cancelAnalyze()" class="px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Cancel</button>`
+                  : `<button type="button" onclick="SCANNER_MODULE.clearAll()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Clear</button>`}
               </div>
             </div>
 
@@ -3808,6 +3892,7 @@
     openInBloodGas: openInBloodGasInterpreter,
     copyWardNotes,
     analyze,
+    cancelAnalyze,
     setFollowUpInput(v) { state.followUpInput = v; },
     askFollowUp,
     loadSynthetic(key) {
@@ -3819,6 +3904,10 @@
       analyze();
     },
     clearAll() {
+      userCancelled = true;
+      try { if (activeAbortCtrl) activeAbortCtrl.abort(); } catch (e) {}
+      activeAbortCtrl = null;
+      state.analyzing = false; state.analyzingStatus = '';
       state.files = []; state.clinicalContext = ''; state.pastedText = ''; state.result = null;
       state.bgValues = {}; state.bgDet = null; state.ecgValues = {}; state.imagingValues = { studyType: 'cxr' }; state.labRows = []; state.labDet = null; state.ecgDet = null; state.imagingDet = null; state.docDet = null;
       state.followUps = []; state.errorMsg = ''; state.redactMode = false; state.copiedNote = false;
