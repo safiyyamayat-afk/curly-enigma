@@ -1,8 +1,26 @@
-/* Mayat Study Hub v25.1 — Hardened Offline Service Worker */
-const CACHE_VERSION = 'mayat-hub-v25.1';
+/* Mayat Study Hub v26.0 — 100% Offline Ward Service Worker */
+const CACHE_VERSION = 'mayat-hub-v26.0';
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+const CORE_PRECACHE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/css/styles.css?v=26.0',
+  './assets/vendor/tailwind.min.js',
+  './assets/vendor/chart.umd.min.js',
+  './assets/vendor/lucide.min.js',
+  './assets/vendor/supabase.min.js',
+  './assets/img/icon-192.png',
+  './assets/img/icon-512.png',
+  './assets/img/naushad-family-hero.webp?v=25.0'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_VERSION)
+      .then((cache) => Promise.allSettled(CORE_PRECACHE.map((u) => cache.add(u))))
+      .finally(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -17,15 +35,36 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (!event.data || event.data.type !== 'CACHE_ALL_OFFLINE') return;
+  const urls = Array.isArray(event.data.urls) ? event.data.urls : [];
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then(async (cache) => {
+      let cachedCount = 0;
+      for (const u of urls) {
+        try {
+          const resp = await fetch(u, { cache: 'no-cache' });
+          if (resp && resp.ok) {
+            await cache.put(u, resp.clone());
+            cachedCount++;
+          }
+        } catch (_) {}
+      }
+      const clients = await self.clients.matchAll();
+      clients.forEach((c) => c.postMessage({ type: 'CACHE_ALL_DONE', count: cachedCount, total: urls.length }));
+    })
+  );
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-First for static image assets (assets/img/)
-  if (url.pathname.includes('/assets/img/')) {
+  // Cache-First for static images and vendored libraries
+  if (url.pathname.includes('/assets/img/') || url.pathname.includes('/assets/vendor/')) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
+      caches.match(event.request, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
@@ -39,7 +78,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-First for HTML / CSS / JS / Data so clinical updates always load fresh
+  // Network-First for HTML / CSS / JS / Data — NEVER fall back to index.html for JS/CSS assets!
+  const isNav = event.request.mode === 'navigate' || (event.request.headers.get('accept') || '').includes('text/html');
   event.respondWith(
     fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
@@ -49,6 +89,10 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+      .catch(() => caches.match(event.request, { ignoreSearch: true }).then((c) => {
+        if (c) return c;
+        if (isNav) return caches.match('./index.html');
+        return new Response('', { status: 503, statusText: 'Offline asset unavailable' });
+      }))
   );
 });

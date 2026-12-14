@@ -161,6 +161,7 @@
     const data = window.HUB_TB_HIV_CORNER;
     if (!data || !data.mcqs) return [];
     if (state.mcqFilter === 'all') return data.mcqs;
+    if (state.mcqFilter === 'missed') return data.mcqs.filter(q => state.mcqAnswers[q.id] !== undefined && state.mcqAnswers[q.id] !== q.correct);
     return data.mcqs.filter(q => q.topic === state.mcqFilter);
   }
 
@@ -168,6 +169,7 @@
     const data = window.HUB_TB_HIV_CORNER;
     if (!data || !data.flashcards) return [];
     if (state.fcFilter === 'all') return data.flashcards;
+    if (state.fcFilter === 'due') return data.flashcards.filter(f => !state.fcMastered[f.id]);
     return data.flashcards.filter(f => f.topic === state.fcFilter);
   }
 
@@ -175,11 +177,12 @@
     const data = window.HUB_TB_HIV_CORNER;
     const mcqs = (data && data.mcqs) || [];
     const fcs = (data && data.flashcards) || [];
-    let attempted = 0, correct = 0;
+    let attempted = 0, correct = 0, missed = 0;
     mcqs.forEach(q => {
       if (state.mcqAnswers[q.id] !== undefined) {
         attempted++;
         if (state.mcqAnswers[q.id] === q.correct) correct++;
+        else missed++;
       }
     });
     const mastered = fcs.filter(f => state.fcMastered[f.id]).length;
@@ -187,9 +190,11 @@
       mcqTotal: mcqs.length,
       mcqAttempted: attempted,
       mcqCorrect: correct,
+      mcqMissed: missed,
       mcqAccuracy: attempted ? Math.round((correct / attempted) * 100) : 0,
       fcTotal: fcs.length,
-      fcMastered: mastered
+      fcMastered: mastered,
+      fcDue: Math.max(0, fcs.length - mastered)
     };
   }
 
@@ -429,7 +434,7 @@
               ${[
                 { id: 'all', label: 'All (50)' },
                 { id: 'hiv', label: 'HIV / AIDS (25)' },
-                { id: 'tb', label: 'Paediatric TB (25)' }
+                { id: 'tb', label: 'Paediatric TB (25)' }, { id: 'due', label: 'Due / Unmastered (' + stats.fcDue + ')' }, { id: 'missed', label: 'Missed (' + stats.mcqMissed + ')' }
               ].map(f => `
                 <button type="button" onclick="TB_HIV_CORNER_MODULE.setMcqFilter('${f.id}')"
                   class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${state.mcqFilter === f.id ? 'bg-teal-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
@@ -632,6 +637,21 @@
       state.fcFlipped = false;
       rerender();
     },
-    toggleMastered(id) { state.fcMastered[id] = !state.fcMastered[id]; saveProgress(); rerender(); }
+    toggleMastered(id) { state.fcMastered[id] = !state.fcMastered[id]; saveProgress(); rerender(); },
+    openMissedQueue() {
+      state.activeTab = 'mcqs';
+      state.mcqFilter = 'missed';
+      state.mcqIndex = 0;
+      if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('tb-hiv-corner');
+      else rerender();
+    },
+    openDueFlashcards() {
+      state.activeTab = 'flashcards';
+      state.fcFilter = 'due';
+      state.fcIndex = 0;
+      state.fcFlipped = false;
+      if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('tb-hiv-corner');
+      else rerender();
+    }
   };
 })();

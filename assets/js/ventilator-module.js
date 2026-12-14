@@ -84,8 +84,58 @@
     calcWeightKg: '15',
     calcAltitude: 'highveld', // highveld (PB 625 mmHg) | sea_level (PB 760 mmHg)
     // Bridge banner state
-    bridgeNote: ''
+    bridgeNote: '',
+    // Tab 7: Dial the Vent Simulator
+    dialScenarioIdx: 0,
+    dialPip: 22,
+    dialPeep: 5,
+    dialRate: 18,
+    dialTi: 0.65,
+    dialFio2: 45
   };
+
+  const DIAL_SCENARIOS = [
+    {
+      id: 'pards_hypovent',
+      unit: 'PICU • 14 kg Toddler (Severe Bronchiolitis / PARDS)',
+      alarm: 'ALARM: Low Minute Ventilation & Hypoxaemia (pH 7.18, pCO₂ 68 mmHg, SpO₂ 86%)',
+      init: { pip: 22, peep: 5, rate: 18, ti: 0.65, fio2: 45 },
+      basePh: 7.18, basePco2: 68, baseSpo2: 86,
+      complianceNote: 'Stiff, derecruited lung — needs PEEP recruitment + safe ΔP (≤ 15 cmH₂O) and higher Rate to clear CO₂ without barotrauma.',
+      targets: { phMin: 7.25, phMax: 7.40, pco2Max: 55, spo2Min: 90, dpMax: 15, ieMax: 0.5 },
+      pearl: 'To drop pCO₂ from 68 → <55 mmHg safely, raise Rate and/or keep ΔP (PIP − PEEP) ≤ 15 cmH₂O. To lift SpO₂ from 86% → ≥90%, recruit with PEEP (8–10) and titrate FiO₂ rather than pushing PIP > 30.'
+    },
+    {
+      id: 'status_asthmaticus',
+      unit: 'PICU • 24 kg Child (Status Asthmaticus — Dynamic Hyperinflation)',
+      alarm: 'ALARM: High Peak Pressure 38 cmH₂O • Auto-PEEP / Air-Trapping (pH 7.19, pCO₂ 66 mmHg, SpO₂ 89%)',
+      init: { pip: 34, peep: 8, rate: 28, ti: 0.90, fio2: 55 },
+      basePh: 7.19, basePco2: 66, baseSpo2: 89,
+      complianceNote: 'Severe expiratory flow limitation — high Rate + long Tᵢ leaves too little expiratory time (Tₑ), causing breath-stacking and auto-PEEP!',
+      targets: { phMin: 7.22, phMax: 7.38, pco2Max: 60, spo2Min: 90, dpMax: 15, ieMax: 0.34 },
+      pearl: 'In asthma, DROP the Rate (12–16/min) and SHORTEN Tᵢ (0.6–0.7 s) so I:E ≤ 1:2 (Tᵢ/Ttot ≤ 0.33). Accept permissive hypercapnia (pH ≥ 7.22) while keeping ΔP ≤ 15 cmH₂O.'
+    },
+    {
+      id: 'nicu_rds',
+      unit: 'NICU • 1.2 kg Preterm (29 wk RDS post-surfactant)',
+      alarm: 'ALARM: Over-distension Risk & Hypocarbia (pH 7.51, pCO₂ 27 mmHg, SpO₂ 99%)',
+      init: { pip: 24, peep: 6, rate: 52, ti: 0.45, fio2: 65 },
+      basePh: 7.51, basePco2: 27, baseSpo2: 99,
+      complianceNote: 'Compliance just improved sharply after surfactant! Current ΔP (18 cmH₂O) and Rate 52 are blowing off CO₂ (cerebral vasoconstriction / PVL risk) and causing hyperoxia (ROP risk).',
+      targets: { phMin: 7.25, phMax: 7.38, pco2Max: 52, spo2Min: 90, dpMax: 14, ieMax: 0.45 },
+      pearl: 'Wean PIP promptly (keep ΔP ≤ 12–14 cmH₂O), reduce Rate (35–42/min) to let pCO₂ rise to 38–50 mmHg, and wean FiO₂ to target preterm SpO₂ 90–95%.'
+    },
+    {
+      id: 'septic_ards',
+      unit: 'PICU • 18 kg Child (Septic Shock + Pulmonary Oedema)',
+      alarm: 'ALARM: Refractory Hypoxaemia & Acidosis (pH 7.20, pCO₂ 58 mmHg, SpO₂ 84%)',
+      init: { pip: 21, peep: 4, rate: 20, ti: 0.65, fio2: 50 },
+      basePh: 7.20, basePco2: 58, baseSpo2: 84,
+      complianceNote: 'PEEP 4 is far too low for alveolar oedema — alveoli collapse on every expiration.',
+      targets: { phMin: 7.25, phMax: 7.40, pco2Max: 52, spo2Min: 92, dpMax: 15, ieMax: 0.5 },
+      pearl: 'Increase PEEP (8–10 cmH₂O) to raise Mean Airway Pressure and recruit alveoli, adjust PIP in tandem so ΔP = PIP − PEEP stays ≤ 15 cmH₂O, and raise FiO₂ + Rate.'
+    }
+  ];
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -1572,6 +1622,137 @@
     `;
   }
 
+  function computeDialOutcome(sc) {
+    const dp = Math.round((state.dialPip - state.dialPeep) * 10) / 10;
+    const tTot = 60 / Math.max(8, state.dialRate);
+    const tExp = Math.max(0.1, tTot - state.dialTi);
+    const ieFrac = state.dialTi / tTot;
+    const ieRatioStr = state.dialTi <= tExp
+      ? '1 : ' + (tExp / Math.max(0.1, state.dialTi)).toFixed(1)
+      : (state.dialTi / tExp).toFixed(1) + ' : 1 (Inverse!)';
+
+    const initDp = Math.max(4, sc.init.pip - sc.init.peep);
+    const initMv = initDp * sc.init.rate;
+    const curMv = Math.max(20, dp * state.dialRate);
+
+    // Physiological model: alveolar ventilation scales with (ΔP * Rate), penalised if severe air-trapping (ieFrac > sc.targets.ieMax)
+    const trapPenalty = ieFrac > sc.targets.ieMax ? 1 + (ieFrac - sc.targets.ieMax) * 1.4 : 1;
+    let simPco2 = Math.round((sc.basePco2 * (initMv / curMv) * trapPenalty) * 10) / 10;
+    simPco2 = Math.max(20, Math.min(95, simPco2));
+
+    // Henderson-Hasselbalch approximation around scenario baseline
+    const simPh = Math.round((sc.basePh + 0.008 * (sc.basePco2 - simPco2)) * 100) / 100;
+
+    // Oxygenation scales with PEEP recruitment + FiO2
+    const peepDelta = state.dialPeep - sc.init.peep;
+    const fio2Delta = state.dialFio2 - sc.init.fio2;
+    let simSpo2 = Math.round(sc.baseSpo2 + peepDelta * 1.9 + fio2Delta * 0.24 - (dp < 8 ? (8 - dp) * 1.2 : 0));
+    simSpo2 = Math.max(65, Math.min(100, simSpo2));
+
+    const dpSafe = dp >= 6 && dp <= sc.targets.dpMax;
+    const phSafe = simPh >= sc.targets.phMin && simPh <= sc.targets.phMax;
+    const pco2Safe = simPco2 <= sc.targets.pco2Max && simPco2 >= 32;
+    const spo2Safe = simSpo2 >= sc.targets.spo2Min && (sc.id !== 'nicu_rds' || simSpo2 <= 95);
+    const ieSafe = ieFrac <= sc.targets.ieMax;
+    const allSafe = dpSafe && phSafe && pco2Safe && spo2Safe && ieSafe;
+
+    return { dp, tTot, tExp, ieFrac, ieRatioStr, simPco2, simPh, simSpo2, dpSafe, phSafe, pco2Safe, spo2Safe, ieSafe, allSafe };
+  }
+
+  function renderTab7DialSim() {
+    const sc = DIAL_SCENARIOS[state.dialScenarioIdx] || DIAL_SCENARIOS[0];
+    const out = computeDialOutcome(sc);
+
+    return `
+      <div class="space-y-4">
+        <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-500/25 text-teal-200 border border-teal-400/30">${esc(sc.unit)}</span>
+              <h3 class="text-base sm:text-lg font-extrabold mt-1">“Dial the Vent” Live Gas &amp; Lung-Protective Simulator</h3>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${DIAL_SCENARIOS.map((s, idx) => `
+                <button type="button" onclick="VENTILATOR_MODULE.setDialScenario(${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${idx === state.dialScenarioIdx ? 'bg-teal-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">Case ${idx + 1}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs font-bold text-rose-200">${esc(sc.alarm)}</div>
+          <p class="text-xs text-slate-300">${esc(sc.complianceNote)}</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Left: Interactive Vent Dials -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <h4 class="text-sm font-extrabold text-slate-900">Adjust Ventilator Controls</h4>
+              <button type="button" onclick="VENTILATOR_MODULE.resetDialScenario()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Reset to Baseline</button>
+            </div>
+
+            ${[
+              { key: 'dialPip', label: 'PIP (Peak Inspiratory Pressure)', unit: 'cmH₂O', min: 12, max: 38, step: 1, val: state.dialPip },
+              { key: 'dialPeep', label: 'PEEP (Positive End-Expiratory Pressure)', unit: 'cmH₂O', min: 4, max: 14, step: 1, val: state.dialPeep },
+              { key: 'dialRate', label: 'Ventilator Rate (f)', unit: '/min', min: 10, max: 60, step: 1, val: state.dialRate },
+              { key: 'dialTi', label: 'Inspiratory Time (Tᵢ)', unit: 'sec', min: 0.30, max: 1.20, step: 0.05, val: state.dialTi },
+              { key: 'dialFio2', label: 'FiO₂', unit: '%', min: 21, max: 100, step: 5, val: state.dialFio2 }
+            ].map((ctrl) => `
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-800">${esc(ctrl.label)}</span>
+                  <span class="font-mono font-extrabold text-teal-800">${ctrl.key === 'dialTi' ? Number(ctrl.val).toFixed(2) : ctrl.val} ${esc(ctrl.unit)}</span>
+                </div>
+                <input type="range" min="${ctrl.min}" max="${ctrl.max}" step="${ctrl.step}" value="${ctrl.val}" oninput="VENTILATOR_MODULE.setDialParam('${ctrl.key}', this.value)" class="w-full accent-teal-700 cursor-pointer" />
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Right: Live Simulated Monitor & Lung-Protective Check -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-slate-950 text-white rounded-2xl p-4 sm:p-5 space-y-3 border ${out.allSafe ? 'border-emerald-500' : 'border-slate-800'}">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-teal-300">Live ABG &amp; Mechanics</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${out.allSafe ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'}">${out.allSafe ? 'TARGETS MET (SAFE)' : 'ADJUST SETTINGS'}</span>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div class="p-3 rounded-xl bg-slate-900 border ${out.phSafe ? 'border-emerald-500/50' : 'border-rose-500/50'}">
+                  <div class="text-[10px] text-slate-400 font-bold">Simulated pH</div>
+                  <div class="text-xl font-mono font-extrabold ${out.phSafe ? 'text-emerald-300' : 'text-rose-300'}">${out.simPh.toFixed(2)}</div>
+                  <div class="text-[10px] text-slate-400">Target ${sc.targets.phMin}–${sc.targets.phMax}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900 border ${out.pco2Safe ? 'border-emerald-500/50' : 'border-rose-500/50'}">
+                  <div class="text-[10px] text-slate-400 font-bold">Simulated pCO₂</div>
+                  <div class="text-xl font-mono font-extrabold ${out.pco2Safe ? 'text-emerald-300' : 'text-rose-300'}">${out.simPco2} <span class="text-xs">mmHg</span></div>
+                  <div class="text-[10px] text-slate-400">Target 32–${sc.targets.pco2Max}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900 border ${out.spo2Safe ? 'border-emerald-500/50' : 'border-rose-500/50'}">
+                  <div class="text-[10px] text-slate-400 font-bold">Simulated SpO₂</div>
+                  <div class="text-xl font-mono font-extrabold ${out.spo2Safe ? 'text-emerald-300' : 'text-rose-300'}">${out.simSpo2}%</div>
+                  <div class="text-[10px] text-slate-400">${sc.id === 'nicu_rds' ? 'Preterm 90–95%' : 'Target ≥ ' + sc.targets.spo2Min + '%'}</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900 border ${out.dpSafe ? 'border-emerald-500/50' : 'border-rose-500/50'}">
+                  <div class="text-[10px] text-slate-400 font-bold">Driving Pressure (ΔP)</div>
+                  <div class="text-xl font-mono font-extrabold ${out.dpSafe ? 'text-emerald-300' : 'text-rose-300'}">${out.dp} <span class="text-xs">cmH₂O</span></div>
+                  <div class="text-[10px] text-slate-400">Safe ≤ ${sc.targets.dpMax} cmH₂O</div>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl bg-slate-900 border ${out.ieSafe ? 'border-slate-700' : 'border-rose-500'} flex items-center justify-between text-xs">
+                <span class="text-slate-300">I:E Ratio (Tₑ ${out.tExp.toFixed(2)}s)</span>
+                <span class="font-mono font-extrabold ${out.ieSafe ? 'text-teal-300' : 'text-rose-300'}">${esc(out.ieRatioStr)}</span>
+              </div>
+            </div>
+
+            <div class="bg-teal-50 border border-teal-200 rounded-2xl p-4 text-xs text-teal-950 space-y-1">
+              <div class="font-extrabold text-teal-900">Consultant Bedside Pearl</div>
+              <p class="leading-relaxed">${esc(sc.pearl)}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderView() {
     const data = window.HUB_VENTILATORS;
     if (!data) {
@@ -1584,7 +1765,8 @@
       { id: 'niv',        label: '3. CPAP & HFNC' },
       { id: 'hfov',       label: '4. HFOV (Oscillator)' },
       { id: 'adjust',     label: '5. Adjust, DOPES & Wean' },
-      { id: 'calc',       label: '6. OI / PARDS Calc' }
+      { id: 'calc',       label: '6. OI / PARDS Calc' },
+      { id: 'dial-sim',   label: '7. Dial the Vent Sim' }
     ];
 
     let body = '';
@@ -1593,6 +1775,7 @@
     else if (state.activeTab === 'niv') body = renderTab3Niv(data);
     else if (state.activeTab === 'hfov') body = renderTab4Hfov(data);
     else if (state.activeTab === 'adjust') body = renderTab5Adjust(data);
+    else if (state.activeTab === 'dial-sim') body = renderTab7DialSim();
     else body = renderTab6Calc(data);
 
     return `
@@ -1679,6 +1862,24 @@
       state.bridgeNote = '';
       rerender();
     },
+    setDialScenario(idx) {
+      const i = Math.max(0, Math.min(DIAL_SCENARIOS.length - 1, Number(idx) || 0));
+      state.dialScenarioIdx = i;
+      const sc = DIAL_SCENARIOS[i];
+      state.dialPip = sc.init.pip;
+      state.dialPeep = sc.init.peep;
+      state.dialRate = sc.init.rate;
+      state.dialTi = sc.init.ti;
+      state.dialFio2 = sc.init.fio2;
+      rerender();
+    },
+    setDialParam(key, val) {
+      if (['dialPip', 'dialPeep', 'dialRate', 'dialTi', 'dialFio2'].includes(key)) {
+        state[key] = parseFloat(val);
+        rerender();
+      }
+    },
+    resetDialScenario() { this.setDialScenario(state.dialScenarioIdx); },
     getState() { return Object.assign({}, state); }
   };
 

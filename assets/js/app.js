@@ -8,20 +8,52 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let CURATED = window.HUB_CURATED || {};
     const IMAGES = window.HUB_IMAGES || {};
 
-    // Cached on-demand data script loader (v21.1 mobile performance)
+    // Hardened on-demand data script loader (v25.2 — timeout + unversioned retry + zero infinite spinner)
     const _loadedDataScripts = new Map();
-    window.loadDataScript = function loadDataScript(src) {
+    window.loadDataScript = function loadDataScript(src, readyCheck) {
+      if (typeof readyCheck === 'function' && readyCheck()) return Promise.resolve();
       if (_loadedDataScripts.has(src)) return _loadedDataScripts.get(src);
-      const p = new Promise((resolve, reject) => {
-        const existing = document.querySelector(`script[src="${src}"]`);
-        if (existing && existing.dataset.loaded === '1') { resolve(); return; }
+
+      const loadOnce = (url) => new Promise((resolve, reject) => {
         const s = document.createElement('script');
-        s.src = src;
+        s.src = url;
         s.async = true;
-        s.onload = () => { s.dataset.loaded = '1'; resolve(); };
-        s.onerror = (err) => { _loadedDataScripts.delete(src); reject(err); };
+        let done = false;
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          try { s.remove(); } catch (_) {}
+          reject(new Error('Timeout loading ' + url));
+        }, 20000);
+        s.onload = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (typeof readyCheck === 'function' && !readyCheck()) {
+            try { s.remove(); } catch (_) {}
+            reject(new Error('Dataset script loaded but global not initialized: ' + url));
+            return;
+          }
+          s.dataset.loaded = '1';
+          resolve();
+        };
+        s.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try { s.remove(); } catch (_) {}
+          reject(new Error('Network error loading ' + url));
+        };
         document.head.appendChild(s);
       });
+
+      const bareUrl = String(src).split('?')[0];
+      const p = loadOnce(src)
+        .catch(() => (bareUrl !== src ? loadOnce(bareUrl) : Promise.reject(new Error('Failed to load ' + src))))
+        .catch((err) => {
+          _loadedDataScripts.delete(src);
+          throw err;
+        });
       _loadedDataScripts.set(src, p);
       return p;
     };
@@ -67,7 +99,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         if (window.HUB_CURATED && CURATED !== window.HUB_CURATED) syncCuratedData();
         return null;
       }
-      return Promise.all(missing.map(k => window.loadDataScript(LAZY_SCRIPTS[k]))).then(() => {
+      return Promise.all(missing.map(k => window.loadDataScript(LAZY_SCRIPTS[k], () => isDatasetReady(k)))).then(() => {
         if (window.HUB_CURATED && CURATED !== window.HUB_CURATED) syncCuratedData();
       });
     }
@@ -1225,8 +1257,66 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let bmWardSub = 'ward';
     let bmExpandedOsce = { 1: true };
 
+    let offlineCacheStatus = '';
+    async function cacheAllOffline() {
+      const urls = [
+        './', './index.html', './manifest.webmanifest', './assets/css/styles.css?v=26.0',
+        './assets/vendor/tailwind.min.js', './assets/vendor/chart.umd.min.js',
+        './assets/vendor/lucide.min.js', './assets/vendor/supabase.min.js',
+        './assets/img/icon-192.png', './assets/img/icon-512.png', './assets/img/naushad-family-hero.webp?v=25.0',
+        './assets/js/app.js?v=26.0', './assets/js/ventilator-module.js?v=26.0',
+        './assets/js/tb-hiv-corner-module.js?v=26.0', './assets/js/paed-protocols-module.js?v=26.0',
+        './assets/js/sound-lab-module.js?v=26.0', './assets/js/safety-triage-module.js?v=26.0',
+        './assets/js/iv-clash-guard-module.js?v=26.0', './assets/js/trajectory-engine-module.js?v=26.0',
+        './assets/js/growth-detective-module.js?v=26.0', './assets/js/palf-module.js?v=26.0',
+        './assets/js/specialty-emergencies-module.js?v=26.0', './assets/js/realtime-pt-module.js?v=26.0',
+        './assets/js/crash-card-module.js?v=26.0', './assets/js/tox-blood-module.js?v=26.0',
+        './assets/js/abx-stewardship-module.js?v=26.0', './assets/js/blood-gas-module.js?v=26.0',
+        './assets/js/scanner-module.js?v=26.0', './assets/js/scanner-kb.js?v=26.0',
+        './assets/js/scanner-sanitiser.js?v=26.0',
+        './assets/data/hub-paed-protocols.js?v=26.0', './assets/data/hub-tb-hiv-corner.js?v=26.0',
+        './assets/data/hub-ventilators.js?v=26.0', './assets/data/hub-palf.js?v=26.0',
+        './assets/data/hub-specialty-emergencies.js?v=26.0', './assets/data/hub-crash-tox-abx.js?v=26.0',
+        './assets/data/hub-blood-gas.js?v=26.0', './assets/data/hub-apls.js?v=26.0',
+        './assets/data/hub-dosing-formulary.js?v=26.0', './assets/data/hub-registrar-manual.js?v=26.0',
+        './assets/data/hub-clinical-guides.js?v=26.0', './assets/data/hub-db.js?v=26.0',
+        './assets/data/hub-nelson-7e.js?v=26.0', './assets/data/hub-stg-eml.js?v=26.0',
+        './assets/data/hub-curated.js?v=26.0', './assets/data/hub-mcq-note-map.js?v=26.0',
+        './assets/data/hub-images.js?v=26.0'
+      ];
+      offlineCacheStatus = 'Caching all ward files…';
+      render();
+      try {
+        if ('caches' in window) {
+          const cache = await caches.open('mayat-hub-v26.0');
+          let ok = 0;
+          for (const u of urls) {
+            try {
+              const r = await fetch(u, { cache: 'no-cache' });
+              if (r && r.ok) { await cache.put(u, r.clone()); ok++; }
+            } catch (_) {}
+          }
+          offlineCacheStatus = 'Offline Ready (' + ok + '/' + urls.length + ' cached)';
+          if (typeof showToast === 'function') showToast(offlineCacheStatus);
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'CACHE_ALL_OFFLINE', urls });
+        }
+      } catch (e) {
+        offlineCacheStatus = 'Offline cache updated locally';
+      }
+      render();
+    }
+
     window.HUB = {
       renderCurrentView() { render(); },
+      cacheAllOffline,
+      openVentDialSim() {
+        if (window.VENTILATOR_MODULE && typeof window.VENTILATOR_MODULE.setTab === 'function') {
+          window.VENTILATOR_MODULE.setTab('dial-sim');
+        }
+        navigate('ventilators');
+      },
       setBmTab(t) { bmTab = t; render(); },
       setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'FIRST'; nelsonOpenCards = {}; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setNelsonChap(val) { nelsonChapFilter = val === 'ALL' ? 'ALL' : Number(val); render(); },
@@ -1715,7 +1805,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       const st = getStats();
       const tbHivStats = (window.TB_HIV_CORNER_MODULE && typeof window.TB_HIV_CORNER_MODULE.getSummaryStats === 'function')
         ? window.TB_HIV_CORNER_MODULE.getSummaryStats()
-        : { mcqTotal: 50, mcqAttempted: 0, mcqCorrect: 0, mcqAccuracy: 0, fcTotal: 50, fcMastered: 0 };
+        : { mcqTotal: 50, mcqAttempted: 0, mcqCorrect: 0, mcqMissed: 0, mcqAccuracy: 0, fcTotal: 50, fcMastered: 0, fcDue: 50 };
 
       // Smart "Suggested Topic to Approach Today"
       const dailySuggestion = (() => {
@@ -1803,9 +1893,14 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div class="lg:col-span-7 space-y-5">
                 <div class="space-y-1.5">
-                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
-                    <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                    <span>Mayat Study Hub • South African Paediatrics</span>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
+                      <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                      <span>Mayat Study Hub v26.0 • 100% Offline Ward</span>
+                    </div>
+                    <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
+                      ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
+                    </button>
                   </div>
                   <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight pt-1">Hello Naushad Mayat</h2>
                   <p class="text-sm sm:text-base font-semibold text-teal-700">There’s a lot that needs to be done</p>
@@ -1957,6 +2052,46 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <div class="text-xs font-extrabold text-slate-900">Dosing Calculator</div>
                 <div class="text-[11px] text-slate-500">210 SA Paediatric Formulary Drugs</div>
               </button>
+              <button type="button" onclick="HUB.navigate('paed-protocols')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">Burns, NAI, ARF &amp; Pain</div>
+                <div class="text-[11px] text-slate-500">Lund–Browder • J88/PEP • Jones • Sedation</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('iv-clash-guard')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">IV Y-Site &amp; PK Clash</div>
+                <div class="text-[11px] text-slate-500">Ceftriaxone+Ca • DTG+Rif • Valproate</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('trajectory-engine')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">Serial Trajectory (Δ)</div>
+                <div class="text-[11px] text-slate-500">T1→T2 ΔNa⁺ • DKA AG • PALF ALT/INR</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('growth-detective')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">Growth &amp; OFC Detective</div>
+                <div class="text-[11px] text-slate-500">20s WHO Centile Pattern Drill</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('sound-lab')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Auscultation Sound Lab</div>
+                <div class="text-[11px] text-slate-500">Stridor • Wheeze • VSD • PDA • S3</div>
+              </button>
+              <button type="button" onclick="HUB.openVentDialSim()" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Dial the Vent Sim</div>
+                <div class="text-[11px] text-slate-500">Fix ABG with ΔP ≤ 15 cmH₂O</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Merged Missed-Question & SRS Review Queue (Main + TB & HIV Corner) -->
+          <div class="bg-white rounded-2xl border border-teal-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">Unified Active-Recall &amp; SRS Queue</div>
+              <div class="text-sm font-extrabold text-slate-900 mt-0.5">
+                ${st.incorrectIds.length + (tbHivStats.mcqMissed || 0)} Missed MCQs (${st.incorrectIds.length} Main • ${tbHivStats.mcqMissed || 0} TB/HIV) • ${(tbHivStats.fcDue != null ? tbHivStats.fcDue : 50)} TB/HIV Cards Due
+              </div>
+              <p class="text-xs text-slate-500">Missed TB &amp; HIV Corner MCQs and unmastered flashcards sync straight into your Dashboard review queue.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${st.incorrectIds.length ? `<button type="button" onclick="HUB.startQuiz('incorrect')" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Drill Main Missed (${st.incorrectIds.length})</button>` : ''}
+              ${(tbHivStats.mcqMissed || 0) ? `<button type="button" onclick="TB_HIV_CORNER_MODULE.openMissedQueue()" class="px-3.5 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold">Drill TB/HIV Missed (${tbHivStats.mcqMissed})</button>` : ''}
+              <button type="button" onclick="TB_HIV_CORNER_MODULE.openDueFlashcards()" class="px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-200 text-xs font-bold">TB/HIV SRS Cards (${tbHivStats.fcDue != null ? tbHivStats.fcDue : 50} due)</button>
             </div>
           </div>
         </div>
@@ -6978,7 +7113,13 @@ create policy "Users manage own progress only"
         { view: 'realtime-pt', title: 'Real Time PT — See the Patient With Me (SA STG + AI Co-Pilot)', kw: 'real time pt patient bedside co pilot weight age height bsa vitals sbar gemini pro openai claude stg' },
         { view: 'specialty-emergencies', title: 'Haem-Onc, Endocrine & Acute Renal/HTN Emergencies (BSA Auto-Calc)', kw: 'haem onc tumour lysis tls rasburicase hyperleukocytosis mediastinal mass svc cord compression sickle cell adrenal crisis cah hydrocortisone critical sample hypoglycaemia thyroid storm hypocalcaemia hypertensive emergency 25% nephrotic prednisone albumin sbp hus agn' },
         { view: 'growth-bp', title: 'Growth Z-Scores (WHO LMS), Paediatric BP Centiles & Schwartz eGFR / KDIGO AKI', kw: 'growth z score waz haz baz muac stunting bp blood pressure hypertension egfr schwartz aki kdigo renal creatinine urine' },
-        { view: 'hiv-tb', title: 'SA Paediatric HIV/ART (2026 ALD/TLD) & TB/TBM/TPT Prescriber', kw: 'hiv art ald tld pdtg dolutegravir rifampicin tb tuberculosis ds-tb tbm meningitis tpt 3hp 3rh pmtct cotrimoxazole' }
+        { view: 'hiv-tb', title: 'SA Paediatric HIV/ART (2026 ALD/TLD) & TB/TBM/TPT Prescriber', kw: 'hiv art ald tld pdtg dolutegravir rifampicin tb tuberculosis ds-tb tbm meningitis tpt 3hp 3rh pmtct cotrimoxazole' },
+        { view: 'paed-protocols', title: 'Paediatric Burns, NAI/J88/PEP, ARF/RHD, Kawasaki & Pain/Sedation', kw: 'burns lund browder parkland tbsa nai child abuse form 22 skeletal survey j88 pep ald tld rheumatic fever jones benzathine kawasaki ivig aspirin pain sedation ketamine midazolam' },
+        { view: 'sound-lab', title: 'Paediatric Auscultation & Airway Sound Lab (Ear Training)', kw: 'auscultation sound lab stridor wheeze crepitations vsd murmur pda machinery s3 gallop ear training' },
+        { view: 'safety-triage', title: 'Spot the Fatal Order & 5-Bed Emergency Triage Sorter (Ward/NICU/PICU)', kw: 'fatal order ward round safety radar 5 bed triage sorter nicu picu prioritisation' },
+        { view: 'iv-clash-guard', title: 'Live IV Y-Site & PK Interaction Clash Guard', kw: 'iv y site compatibility precipitation ceftriaxone calcium dtg rifampicin magnesium adrenaline bicarbonate valproate mitochondrial' },
+        { view: 'trajectory-engine', title: 'Serial Trajectory Engine (Time-1 vs Time-2 Delta Brain)', kw: 'serial trajectory delta abg dka anion gap sodium correction rate palf alt inr' },
+        { view: 'growth-detective', title: 'Growth & OFC Curve Detective (20s WHO Pattern Drill)', kw: 'growth curve ofc head circumference hydrocephalus tbm faltering short stature microcephaly' }
       ];
 
       const runGlobalSearch = () => {
@@ -8027,6 +8168,7 @@ create policy "Users manage own progress only"
       }
 
       const tabs = [
+        { id: 'safety', label: 'Fatal Order & 5-Bed Triage' },
         { id: 'antifreeze', label: 'Anti-Freeze & Cold-Call' },
         { id: 'age', label: 'Age-Based Exam (0–18 yr)' },
         { id: 'systematic', label: 'Systematic Exam (4A–4F)' },
@@ -8037,7 +8179,9 @@ create policy "Users manage own progress only"
 
       let bodyHtml = '';
 
-      if (bmTab === 'antifreeze') {
+      if (bmTab === 'safety') {
+        bodyHtml = `<div id="safetyTriageInlineHost">${window.SAFETY_TRIAGE_MODULE ? window.SAFETY_TRIAGE_MODULE.renderInlineWidget() : '<div class="p-6 text-sm text-slate-600">Loading Safety &amp; Triage Drills…</div>'}</div>`;
+      } else if (bmTab === 'antifreeze') {
         const af = M.antiFreeze;
         const coldCallItem = (bmColdCallIdx !== null && af.verbalTemplates[bmColdCallIdx]) ? af.verbalTemplates[bmColdCallIdx] : null;
         bodyHtml = `
@@ -8049,7 +8193,10 @@ create policy "Users manage own progress only"
                   <div class="flex items-center gap-2.5"><img loading="lazy" src="assets/img/illustrations/stethoscope-ecg.webp" alt="" class="w-9 h-9 object-contain bg-teal-50 border border-teal-200 rounded-xl p-1 shrink-0" /><h2 class="text-base font-bold text-slate-900">Consultant Cold-Call Drill — Don't Freeze Under Pressure</h2></div>
                   <p class="text-xs text-slate-600 mt-0.5">Hit the button below to simulate a consultant putting you on the spot on ward rounds or in the CMSA viva. Say your 7-step opening out loud before revealing the registrar template.</p>
                 </div>
-                <button type="button" onclick="HUB.randomColdCall()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">Put Me on the Spot</button>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="HUB.setBmTab('safety')" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shrink-0">Fatal Order &amp; 5-Bed Triage →</button>
+                  <button type="button" onclick="HUB.randomColdCall()" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shrink-0">Put Me on the Spot</button>
+                </div>
               </div>
               ${coldCallItem ? `
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
@@ -10423,8 +10570,17 @@ create policy "Users manage own progress only"
         if (pending) {
           const requestedView = currentView;
           root.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2 shadow-sm"><div class="inline-block w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin"></div><div class="text-sm font-bold text-slate-800">Loading module dataset…</div><div class="text-xs text-slate-500">Loaded on demand for faster mobile performance</div></div>';
-          pending.then(() => { if (currentView === requestedView) render(); }).catch(() => {
-            if (currentView === requestedView) root.innerHTML = '<div class="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-sm text-rose-800">Failed to load dataset. Please check your connection and try again.</div>';
+          pending.then(() => {
+            if (currentView !== requestedView) return;
+            if (deps.every(k => isDatasetReady(k))) {
+              render();
+            } else {
+              root.innerHTML = '<div class="bg-white border border-rose-200 rounded-2xl p-6 text-center space-y-3 shadow-sm"><div class="text-sm font-extrabold text-rose-900">Module dataset did not finish loading</div><div class="text-xs text-slate-600">Tap Retry below (or hard-refresh once to clear old offline cache).</div><button type="button" onclick="HUB.renderCurrentView()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Retry Loading</button></div>';
+            }
+          }).catch((err) => {
+            if (currentView === requestedView) {
+              root.innerHTML = '<div class="bg-white border border-rose-200 rounded-2xl p-6 text-center space-y-3 shadow-sm"><div class="text-sm font-extrabold text-rose-900">Could not load module dataset</div><div class="text-xs text-slate-600">' + esc(err && err.message ? err.message : 'Check your connection or confirm assets/data/ files are uploaded to GitHub.') + '</div><button type="button" onclick="HUB.renderCurrentView()" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Retry Loading</button></div>';
+            }
           });
           return;
         }
@@ -10482,6 +10638,12 @@ create policy "Users manage own progress only"
       else if (currentView === 'growth-bp') root.innerHTML = (window.GROWTH_BP_MODULE ? window.GROWTH_BP_MODULE.renderView() : '');
       else if (currentView === 'hiv-tb') root.innerHTML = (window.HIV_TB_MODULE ? window.HIV_TB_MODULE.renderView() : '');
       else if (currentView === 'scanner') root.innerHTML = (window.SCANNER_MODULE ? window.SCANNER_MODULE.renderView() : '');
+      else if (currentView === 'paed-protocols') root.innerHTML = (window.PAED_PROTOCOLS_MODULE ? window.PAED_PROTOCOLS_MODULE.renderView() : '');
+      else if (currentView === 'sound-lab') root.innerHTML = (window.SOUND_LAB_MODULE ? window.SOUND_LAB_MODULE.renderView() : '');
+      else if (currentView === 'safety-triage') root.innerHTML = (window.SAFETY_TRIAGE_MODULE ? window.SAFETY_TRIAGE_MODULE.renderView() : '');
+      else if (currentView === 'iv-clash-guard') root.innerHTML = (window.IV_CLASH_GUARD_MODULE ? window.IV_CLASH_GUARD_MODULE.renderView() : '');
+      else if (currentView === 'trajectory-engine') root.innerHTML = (window.TRAJECTORY_ENGINE_MODULE ? window.TRAJECTORY_ENGINE_MODULE.renderView() : '');
+      else if (currentView === 'growth-detective') root.innerHTML = (window.GROWTH_DETECTIVE_MODULE ? window.GROWTH_DETECTIVE_MODULE.renderView() : '');
 
       if (window.lucide) window.lucide.createIcons();
       bindDynamicEvents();
@@ -10910,7 +11072,7 @@ create policy "Users manage own progress only"
         'dashboard', 'lets-study', 'bedside-manual', 'nelson-7e', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
         'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal',
         'ecg', 'neonatal-imaging', 'procedures', 'reference', 'tracker', 'planner',
-        'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account'
+        'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account', 'paed-protocols', 'sound-lab', 'safety-triage', 'iv-clash-guard', 'trajectory-engine', 'growth-detective', 'tb-hiv-corner', 'palf-guide', 'specialty-emergencies', 'realtime-pt', 'ventilators', 'crash-card', 'tox-blood', 'abx-stewardship', 'fluids-dka', 'neonatal-workbench', 'growth-bp', 'hiv-tb', 'dosing-calculator', 'apls', 'blood-gas', 'stg-eml', 'scanner'
       ]);
       const target = raw === 'ecg-mastery' ? 'ecg' : raw;
       if (validViews.has(target)) {
@@ -10927,7 +11089,7 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=13.0', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=26.0', { updateViaCache: 'none' })
           .then((reg) => { try { reg.update(); } catch (e) {} })
           .catch(() => {});
       });

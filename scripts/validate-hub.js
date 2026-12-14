@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '25.1'"), 'HUB_CONFIG version 25.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v25.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v25.1');
+assert(indexHtml.includes("version: '26.0'"), 'HUB_CONFIG version 26.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v26.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v26.0');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -93,7 +93,7 @@ assert(dupViews.length === 0, `All ${viewIds.length} sidebar data-view IDs are s
 
 // 2b. WebP Conversion & Unpacked Image Asset Integrity
 const imgFiles = walk(path.join(ROOT, 'assets/img'));
-const nonWebp = imgFiles.filter(f => /\.(jpg|jpeg|png)$/i.test(f));
+const nonWebp = imgFiles.filter(f => /\.(jpg|jpeg|png)$/i.test(f) && !f.endsWith('icon-192.png') && !f.endsWith('icon-512.png'));
 assert(nonWebp.length === 0, `Zero legacy .jpg/.png files remain in assets/img/ (${imgFiles.length} .webp files)`);
 
 // Verify every assets/img/... path referenced in HTML, JS, CSS, and data files exists on disk
@@ -164,6 +164,13 @@ sandbox.globalThis = sandbox.window;
   'assets/data/hub-specialty-emergencies.js',
   'assets/js/specialty-emergencies-module.js',
   'assets/js/realtime-pt-module.js',
+  'assets/data/hub-paed-protocols.js',
+  'assets/js/paed-protocols-module.js',
+  'assets/js/sound-lab-module.js',
+  'assets/js/safety-triage-module.js',
+  'assets/js/iv-clash-guard-module.js',
+  'assets/js/trajectory-engine-module.js',
+  'assets/js/growth-detective-module.js',
   'assets/js/scanner-module.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
@@ -710,8 +717,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=25.1') && idxHtml2.includes('ventilator-module.js?v=25.1'), 'index.html wires Ventilators into Ward + Study nav and loads v25.1 scripts');
-assert(swJs2.includes('mayat-hub-v25.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v25.1 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=26.0') && idxHtml2.includes('ventilator-module.js?v=26.0'), 'index.html wires Ventilators into Ward + Study nav and loads v26.0 scripts');
+assert(swJs2.includes('mayat-hub-v26.0') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v26.0 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -767,7 +774,7 @@ assert(!idxHtml2.includes('quickEmergencyBar') && idxHtml2.includes("HUB.navigat
 assert(!idxHtml2.includes('FCPaed') && !appJs2.includes('100% Grounded in Your Uploaded Library') && !appJs2.includes('FCPaed (SA)'), 'Removed all visible FCPaed (SA) Part II branding and 100% Grounded clutter');
 assert(idxHtml2.includes('On-Call Emergency') && idxHtml2.includes('Bedside Workbenches') && idxHtml2.includes('Let’s Learn') && idxHtml2.includes('Exam &amp; Practice'), 'Sidebar organized cleanly with Let’s Learn section');
 
-// === v25.1: PALF, TB & HIV Corner (50 MCQs + 50 Flashcards), Personalized Animated Dashboard ===
+// === v25.2: PALF, TB & HIV Corner (50 MCQs + 50 Flashcards), Personalized Animated Dashboard ===
 
 const PALF_D = sandbox.window.HUB_PALF;
 const PALF_M = sandbox.window.PALF_MODULE;
@@ -821,14 +828,14 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
   assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `TB & HIV Corner tab '${t}' renders cleanly with zero raw LaTeX`);
 });
 
-// Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.1
+// Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v25.1') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v25.1 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v26.0') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v26.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
-// === v25.1: Haem-Onc / Endocrine / Renal Emergencies + Real Time PT ===
+// === v25.2: Haem-Onc / Endocrine / Renal Emergencies + Real Time PT ===
 const SE_D = sandbox.window.HUB_SPECIALTY_EMERGENCIES;
 const SE_M = sandbox.window.SPECIALTY_EMERGENCIES_MODULE;
 const RT_M = sandbox.window.REALTIME_PT_MODULE;
@@ -853,7 +860,57 @@ RT_M.runOfflineAssessment();
 const rtHtml = RT_M.renderView();
 assert(rtHtml.includes('POPIA-SAFE PAEDIATRIC BEDSIDE NOTE') && !rawLatexRe.test(rtHtml.replace(/<[^>]+>/g, ' ')), 'Real Time PT renders offline plan & SBAR note with zero raw LaTeX');
 
-console.log(`\n=== MAYAT STUDY HUB v25.1 PRE-DEPLOY VALIDATION ===`);
+
+// === v26.0: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
+['tailwind.min.js', 'chart.umd.min.js', 'lucide.min.js', 'supabase.min.js'].forEach(vf => {
+  const vp = path.join(ROOT, 'assets/vendor', vf);
+  assert(fs.existsSync(vp) && fs.statSync(vp).size > 50000, `Vendored library assets/vendor/${vf} exists locally`);
+});
+assert(!idxHtml2.includes('cdn.tailwindcss.com') && !idxHtml2.includes('cdn.jsdelivr.net') && !idxHtml2.includes('unpkg.com'), 'Zero external CDN script tags remain in index.html');
+const manifestObj = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8'));
+assert(manifestObj.name && manifestObj.icons && manifestObj.icons.length >= 2 && idxHtml2.includes('manifest.webmanifest'), 'manifest.webmanifest valid and linked in index.html');
+assert(appJs2.includes('cacheAllOffline') && swJs2.includes('CACHE_ALL_OFFLINE'), 'Cache All for Offline Ward wired in app.js & sw.js');
+
+const PP_D = sandbox.window.HUB_PAED_PROTOCOLS;
+const PP_M = sandbox.window.PAED_PROTOCOLS_MODULE;
+assert(PP_D && PP_M, 'Paediatric Protocols (Burns, NAI/J88/PEP, ARF/Kawasaki, Pain/Sedation) loaded');
+const burnCalc = PP_M.calcBurnsParkland({ weightKg: 15, burnHeadPct: 0, burnAntTrunkPct: 13, burnPostTrunkPct: 7, burnArmsPct: 0, burnThighsPct: 0, burnLegsPct: 0, burnGenitaliaPct: 0, hoursSinceBurn: 2, fluidsAlreadyGivenMl: 0 });
+assert(burnCalc.total24hRlMl === 1200 && burnCalc.first8hTargetMl === 600 && burnCalc.maintRateMlHr === 52.1, 'Parkland Burns (15 kg, 20% TBSA): 1200 mL/24h, 600 mL first 8h, 52.1 mL/h dextrose maintenance');
+['burns', 'nai', 'arf', 'pain'].forEach(t => {
+  PP_M.setTab(t);
+  const h = PP_M.renderView();
+  assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `Paediatric Protocols tab '${t}' renders cleanly with zero raw LaTeX`);
+});
+
+const SL_M = sandbox.window.SOUND_LAB_MODULE;
+assert(SL_M && SL_M.renderView().includes('Inspiratory Stridor') && SL_M.renderView().includes('PDA'), 'Auscultation & Airway Sound Lab loaded with bedside sounds');
+
+const ST_M = sandbox.window.SAFETY_TRIAGE_MODULE;
+assert(ST_M && ST_M.getScenarioCounts().fatal >= 8 && ST_M.getScenarioCounts().triage >= 3, 'Spot the Fatal Order (>=8 scenarios) & 5-Bed Triage Sorter (Ward/NICU/PICU) loaded');
+assert(appJs2.includes("id: 'safety'") && appJs2.includes('SAFETY_TRIAGE_MODULE.renderInlineWidget'), 'Fatal Order & 5-Bed Triage Sorter embedded under Approaching a Patient (bedside-manual)');
+
+const IV_M = sandbox.window.IV_CLASH_GUARD_MODULE;
+const ivCefCa = IV_M.evaluateClashes(['ceftriaxone', 'calcium']);
+assert(ivCefCa.some(f => f.level === 'RED' && f.title.includes('Ceftriaxone')), 'IV Clash Guard catches Ceftriaxone + Calcium fatal precipitation');
+const ivValpMito = IV_M.evaluateClashes(['valproate', 'mitochondrial']);
+assert(ivValpMito.some(f => f.level === 'RED' && f.title.includes('Valproate')), 'IV Clash Guard catches Valproate in suspected mitochondrial disease');
+
+const TR_M = sandbox.window.TRAJECTORY_ENGINE_MODULE;
+const naUnsafe = TR_M.evaluateSodiumDelta({ na1: 118, na2: 126, hoursElapsed: 6 });
+assert(naUnsafe.dNaHr > 0.5 && naUnsafe.proj24h > 8 && naUnsafe.alerts.some(a => a.level === 'RED'), 'Trajectory Engine flags excessive Na+ rise (>0.5 mmol/L/h / >8 mmol/L/24h)');
+const palfTrap = TR_M.evaluatePalfDelta({ alt1: 3200, alt2: 1100, inr1: 1.9, inr2: 3.6, bili1: 120, bili2: 240, palfHours: 12 });
+assert(palfTrap.alerts.some(a => a.level === 'RED' && a.text.includes('HEPATOCYTE COLLAPSE')), 'Trajectory Engine catches PALF falling ALT + rising INR hepatocyte collapse trap');
+
+const GD_M = sandbox.window.GROWTH_DETECTIVE_MODULE;
+assert(GD_M && GD_M.renderView().includes('<svg') && GD_M.renderView().includes('TBM'), 'Growth & OFC Curve Detective renders interactive WHO centile SVG curves');
+
+VM.setTab('dial-sim');
+const dialHtml = VM.renderView();
+assert(dialHtml.includes('Dial the Vent') && dialHtml.includes('Driving Pressure'), 'Dial the Vent Simulator wired as Tab 7 under Ventilators');
+
+assert(typeof TBHIV_M.openMissedQueue === 'function' && typeof TBHIV_M.openDueFlashcards === 'function' && appJs2.includes('TB_HIV_CORNER_MODULE.openMissedQueue()'), '50 TB & HIV MCQs & flashcards merged into main Dashboard missed-question / SRS queue');
+
+console.log(`\n=== MAYAT STUDY HUB v26.0 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
