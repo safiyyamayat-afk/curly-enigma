@@ -2081,11 +2081,13 @@
       }
       const parts = (contents && contents[0] && contents[0].parts) || [];
       const claudeContent = parts.map(p => {
-        if (p.inlineData && p.inlineData.data) {
-          return {
-            type: 'image',
-            source: { type: 'base64', media_type: p.inlineData.mimeType || 'image/jpeg', data: p.inlineData.data }
-          };
+        const ind = p.inline_data || p.inlineData;
+        if (ind && ind.data) {
+          const mt = ind.mime_type || ind.mimeType || 'image/jpeg';
+          if (mt === 'application/pdf') {
+            return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: ind.data } };
+          }
+          return { type: 'image', source: { type: 'base64', media_type: mt, data: ind.data } };
         }
         return { type: 'text', text: p.text || '' };
       });
@@ -2105,11 +2107,22 @@
             'anthropic-version': '2023-06-01',
             'anthropic-dangerous-direct-browser-access': 'true'
           };
-      const resp = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(useProxy ? { provider: 'claude', model: 'claude-sonnet-4-6', body: claudeBody } : claudeBody)
-      });
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+      let resp;
+      try {
+        resp = await fetch(url, {
+          method: 'POST',
+          headers,
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify(useProxy ? { provider: 'claude', model: 'claude-sonnet-4-6', body: claudeBody } : claudeBody)
+        });
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('Claude Vision timed out after 45 s — check signal/Wi-Fi and try again.');
+        throw e;
+      } finally {
+        if (tmr) clearTimeout(tmr);
+      }
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
         const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
@@ -2124,31 +2137,46 @@
       contents,
       generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
     };
-    let url = '';
-    let fetchBody = body;
-    if (state.proxyUrl && state.proxyUrl.trim().startsWith('http')) {
-      url = state.proxyUrl.trim();
-      fetchBody = { model: MODEL_ID, body };
-    } else if (apiKeyMemory && apiKeyMemory.trim().length > 10) {
-      url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_ID}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
-    } else {
+    const useProxy = Boolean(state.proxyUrl && state.proxyUrl.trim().startsWith('http'));
+    if (!useProxy && !(apiKeyMemory && apiKeyMemory.trim().length > 10)) {
       throw new Error('No live multimodal vision connection configured.');
     }
-
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(fetchBody)
-    });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
-      throw new Error(`Vision API error: ${msg}`);
+    const candidateModels = [MODEL_ID, 'gemini-2.5-flash', 'gemini-3.5-flash-lite'];
+    let lastErr = null;
+    for (const mId of candidateModels) {
+      const url = useProxy
+        ? state.proxyUrl.trim()
+        : `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
+      const fetchBody = useProxy ? { model: mId, body } : body;
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 45000) : null;
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: ctrl ? ctrl.signal : undefined,
+          body: JSON.stringify(fetchBody)
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
+          lastErr = new Error(`Vision API error (${mId}): ${msg}`);
+          if (resp.status === 404 || /no longer available|not found|not supported/i.test(String(msg))) continue;
+          throw lastErr;
+        }
+        const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+          data.candidates[0].content.parts ? data.candidates[0].content.parts.map(p => p.text || '').join('\n') : '';
+        if (!text.trim()) throw new Error('Vision API returned an empty response.');
+        return text.trim();
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw new Error('Gemini Vision timed out after 45 s — check signal/Wi-Fi and try again.');
+        lastErr = e;
+        if (!/404|no longer available|not found/i.test(String(e.message || ''))) throw e;
+      } finally {
+        if (tmr) clearTimeout(tmr);
+      }
     }
-    const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
-      data.candidates[0].content.parts ? data.candidates[0].content.parts.map(p => p.text || '').join('\n') : '';
-    if (!text.trim()) throw new Error('Vision API returned an empty response.');
-    return text.trim();
+    throw lastErr || new Error('Gemini Vision failed on all fallback models.');
   }
 
   function extractJsonBlock(text, tag) {
@@ -2184,7 +2212,7 @@
       return;
     }
 
-    const effectiveCat = state.category === 'auto'
+    let effectiveCat = state.category === 'auto'
       ? autoDetectCategory(combinedText, state.files.map(f => f.name))
       : state.category;
 
@@ -2336,7 +2364,7 @@
       state.result = {
         ...localResult,
         mode: 'vision',
-        model: MODEL_ID,
+        model: visionProvider === 'claude' ? 'claude-sonnet-4-6' : MODEL_ID,
         cards: {
           whatThisMeans: parsedCards.whatThisMeans || localResult.cards.whatThisMeans,
           immediateActions: parsedCards.immediateActions || localResult.cards.immediateActions,
@@ -2544,7 +2572,7 @@
     const r1 = (n) => Math.round(n * 10) / 10;
     const r2 = (n) => Math.round(n * 100) / 100;
 
-    const g = parseFloat(v && v.glucose);
+    const g = parseFloat(v && (v.glucose != null && v.glucose !== "" ? v.glucose : v.glu));
     const k = parseFloat(v && v.k);
     const ca = parseFloat(v && v.ca);
     const na = parseFloat(v && v.na);
@@ -3618,7 +3646,7 @@
 
               <div class="flex gap-2">
                 <button type="button" onclick="SCANNER_MODULE.analyze()" ${state.analyzing ? 'disabled' : ''} class="flex-1 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-extrabold shadow">
-                  ${state.analyzing ? 'Analyzing…' : (visionReady ? 'Analyze with Gemini Vision + SA STG' : 'Analyze with Deterministic SA Engine')}
+                  ${state.analyzing ? 'Analyzing…' : (visionReady ? (visionProvider === 'claude' ? 'Analyze with Claude Sonnet + SA STG' : 'Analyze with Gemini 3.8 Flash + SA STG') : 'Analyze with Deterministic SA Engine')}
                 </button>
                 <button type="button" onclick="SCANNER_MODULE.clearAll()" class="px-3 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Clear</button>
               </div>
@@ -3787,7 +3815,7 @@
       if (!ex) return;
       state.files = []; state.category = ex.category; state.clinicalContext = ex.clinicalContext;
       state.pastedText = ex.rawText; state.bgValues = {}; state.labRows = []; state.labMeta = { age: '', date: '' };
-      state.privacyConfirmed = true; state.errorMsg = ''; state.copiedNote = false;
+      state.privacyConfirmed = true; state.analyzing = false; state.errorMsg = ''; state.copiedNote = false;
       analyze();
     },
     clearAll() {

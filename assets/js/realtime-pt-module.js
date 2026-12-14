@@ -398,21 +398,33 @@
     try {
       let rawText = '';
       if (modelCfg.provider === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelCfg.id}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: { temperature: 0.2, maxOutputTokens: 1600 }
-          })
-        });
-        const j = await res.json();
-        if (!res.ok) throw new Error((j && j.error && j.error.message) || `Gemini HTTP ${res.status}`);
-        rawText = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts)
-          ? j.candidates[0].content.parts.map(p => p.text || '').join('\n')
-          : '';
+        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-3.8-flash', 'gemini-2.5-flash', 'gemini-3.5-flash-lite']));
+        let lastGemErr = null;
+        for (const mId of tryIds) {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+              generationConfig: { temperature: 0.2, maxOutputTokens: 1600 }
+            })
+          });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            const msg = (j && j.error && j.error.message) || `Gemini HTTP ${res.status}`;
+            lastGemErr = new Error(msg);
+            if (res.status === 404 || /no longer available|not found|not supported/i.test(String(msg))) continue;
+            throw lastGemErr;
+          }
+          rawText = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts)
+            ? j.candidates[0].content.parts.map(p => p.text || '').join('\n')
+            : '';
+          lastGemErr = null;
+          break;
+        }
+        if (lastGemErr) throw lastGemErr;
       } else if (modelCfg.provider === 'openai') {
         const res = await fetch('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
