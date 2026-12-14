@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mayat Study Hub v24.0 — SA Paediatrics Bedside & Study Companion</title>
+  <title>Mayat Study Hub v25.1 — SA Paediatrics Bedside & Study Companion</title>
   <script>
     window.HUB_CONFIG = Object.freeze({
       appName: 'Mayat Study Hub',
-      version: '23.0',
-      cacheVersion: 'mayat-hub-v24.0',
+      version: '25.1',
+      cacheVersion: 'mayat-hub-v25.1',
       edition: 'SA Paediatrics • SA STG 5th Ed',
-      released: '2026-12-13'
+      released: '2026-12-14'
     });
   </script>
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
@@ -25,7 +25,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.47.10/dist/umd/supabase.min.js"></script>
   
-  <link rel="stylesheet" href="./assets/css/styles.css?v=24.0" />
+  <link rel="stylesheet" href="./assets/css/styles.css?v=25.1" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
@@ -67,34 +67,50 @@
       <nav id="mainNav" class="flex-1 overflow-y-auto px-3 py-3 space-y-4 text-sm">
         <!-- 1. ON-CALL EMERGENCY -->
         <div class="space-y-0.5">
-          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">On-Call Emergency</div>
+          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">On-Call Emergency</div>
           <button type="button" data-view="crash-card" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left bg-rose-950/50 border border-rose-500/30 hover:bg-rose-900/50 transition">
             <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="siren" class="w-4 h-4 shrink-0 text-rose-400"></i><span class="truncate font-bold text-rose-100">Crash</span></span>
             <span class="text-[10px] font-bold text-rose-300 shrink-0">Timer • Infusions</span>
           </button>
           <button type="button" data-view="scanner" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
             <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="scan-line" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">Snap &amp; Analyze</span></span>
-            <span class="text-[10px] text-slate-400 shrink-0">Scanner</span>
+            <span class="text-[10px] text-teal-300 shrink-0">Scanner</span>
+          </button>
+          <button type="button" data-view="realtime-pt" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="stethoscope" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">Real Time PT</span></span>
+            <span class="text-[10px] text-teal-300 shrink-0">Live Co-Pilot</span>
           </button>
           <button type="button" data-view="apls" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="heart-pulse" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">APLS (7th Ed)</span></span>
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="heart-pulse" class="w-4 h-4 shrink-0 text-teal-400/80"></i><span class="truncate">APLS (7th Ed)</span></span>
             <span class="text-[10px] text-slate-500 shrink-0">35 Alg</span>
           </button>
           <button type="button" data-view="tox-blood" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="biohazard" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Tox &amp; Blood Products</span></span>
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="biohazard" class="w-4 h-4 shrink-0 text-teal-400/80"></i><span class="truncate">Tox &amp; Blood Products</span></span>
             <span class="text-[10px] text-slate-500 shrink-0">NAC • OP</span>
           </button>
           <button type="button" data-view="abx-stewardship" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="pill" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Empiric Sepsis &amp; Abx</span></span>
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="pill" class="w-4 h-4 shrink-0 text-teal-400/80"></i><span class="truncate">Empiric Sepsis &amp; Abx</span></span>
             <span class="text-[10px] text-slate-500 shrink-0">SA STG</span>
+          </button>
+          <button type="button" data-view="palf-guide" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="activity" class="w-4 h-4 shrink-0 text-teal-400/80"></i><span class="truncate">Acute Liver Failure</span></span>
+            <span class="text-[10px] text-teal-300 shrink-0">PALF</span>
+          </button>
+          <button type="button" data-view="specialty-emergencies" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 text-teal-400/80"></i><span class="truncate">Haem-Onc, Endo &amp; Renal</span></span>
+            <span class="text-[10px] text-teal-300 shrink-0">BSA</span>
           </button>
         </div>
 
         <!-- 2. BEDSIDE WORKBENCHES -->
         <div class="space-y-0.5">
-          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Bedside Workbenches</div>
+          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">Bedside Workbenches</div>
           <button type="button" data-view="dashboard" data-mode-group="ward" class="nav-item active w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
             <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0 text-teal-400"></i><span>Dashboard</span>
+          </button>
+          <button type="button" data-view="tb-hiv-corner" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="shield-plus" class="w-4 h-4 shrink-0 text-teal-400"></i><span class="truncate font-semibold">TB &amp; HIV Corner</span></span>
+            <span class="text-[10px] text-teal-300 shrink-0">50 MCQ</span>
           </button>
           <button type="button" data-view="dosing-calculator" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
             <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="calculator" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Dosing Calculator</span></span>
@@ -121,7 +137,7 @@
             <span class="text-[10px] text-slate-500 shrink-0">Z • eGFR</span>
           </button>
           <button type="button" data-view="hiv-tb" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="shield" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">HIV / ART &amp; TB</span></span>
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="shield" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">HIV / ART &amp; TB Dosing</span></span>
             <span class="text-[10px] text-slate-500 shrink-0">SA 2026</span>
           </button>
           <button type="button" data-view="stg-eml" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
@@ -136,13 +152,46 @@
             <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="syringe" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Procedures</span></span>
             <span class="text-[10px] text-slate-500 shrink-0">50+ Skills</span>
           </button>
+          <button type="button" data-view="toolkit" data-mode-group="ward" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <i data-lucide="briefcase-medical" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Registrar Toolkit</span>
+          </button>
         </div>
 
-        <!-- 3. STUDY & PRACTICE -->
+        <!-- 3. LET'S LEARN -->
         <div class="space-y-0.5">
-          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Study &amp; Practice</div>
+          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">Let’s Learn</div>
+          <button type="button" data-view="library" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <i data-lucide="book-open" class="w-4 h-4 shrink-0 text-teal-400/80"></i><span>Study Library</span>
+          </button>
+          <button type="button" data-view="nelson-7e" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="book-open-check" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Nelson’s Essentials</span></span>
+            <span class="text-[10px] text-slate-500 shrink-0">26 Sec</span>
+          </button>
+          <button type="button" data-view="neonatal" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="baby" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Neonatal Teaching</span></span>
+            <span class="text-[10px] text-slate-500 shrink-0">CHBAH</span>
+          </button>
+          <button type="button" data-view="ecg" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="activity" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">ECG Mastery</span></span>
+            <span class="text-[10px] text-slate-500 shrink-0">0→Pro</span>
+          </button>
+          <button type="button" data-view="neonatal-imaging" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="scan-eye" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Neonatal Imaging</span></span>
+            <span class="text-[10px] text-slate-500 shrink-0">17 Ch</span>
+          </button>
+          <button type="button" data-view="specialists" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <i data-lucide="award" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Specialist</span>
+          </button>
+          <button type="button" data-view="reference" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
+            <i data-lucide="library" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Reference Library</span>
+          </button>
+        </div>
+
+        <!-- 4. EXAM & PRACTICE -->
+        <div class="space-y-0.5">
+          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">Exam &amp; Practice</div>
           <button type="button" data-view="lets-study" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="book-marked" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Let’s Study</span></span>
+            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="book-marked" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Guided Study Chapters</span></span>
             <span class="text-[10px] text-slate-500 shrink-0">25 Ch</span>
           </button>
           <button type="button" data-view="mcq-bank" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
@@ -181,37 +230,9 @@
           </button>
         </div>
 
-        <!-- 4. REFERENCES & PROFILE -->
+        <!-- 5. MY PROGRESS & PROFILE -->
         <div class="space-y-0.5">
-          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">References &amp; Profile</div>
-          <button type="button" data-view="library" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <i data-lucide="book-open" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Study Library (19)</span>
-          </button>
-          <button type="button" data-view="nelson-7e" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="book-open-check" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Nelson Essentials</span></span>
-            <span class="text-[10px] text-slate-500 shrink-0">26 Sec</span>
-          </button>
-          <button type="button" data-view="neonatal" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="baby" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Neonatal Teaching</span></span>
-            <span class="text-[10px] text-slate-500 shrink-0">CHBAH</span>
-          </button>
-          <button type="button" data-view="ecg" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="activity" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">ECG Mastery</span></span>
-            <span class="text-[10px] text-slate-500 shrink-0">0→Pro</span>
-          </button>
-          <button type="button" data-view="neonatal-imaging" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="scan-eye" class="w-4 h-4 shrink-0 text-slate-400"></i><span class="truncate">Neonatal Imaging</span></span>
-            <span class="text-[10px] text-slate-500 shrink-0">17 Ch</span>
-          </button>
-          <button type="button" data-view="specialists" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <i data-lucide="award" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Specialist Chapters</span>
-          </button>
-          <button type="button" data-view="reference" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <i data-lucide="library" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Reference Library</span>
-          </button>
-          <button type="button" data-view="toolkit" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
-            <i data-lucide="briefcase-medical" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Registrar Toolkit</span>
-          </button>
+          <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">My Progress</div>
           <button type="button" data-view="tracker" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-left hover:bg-slate-800 transition">
             <i data-lucide="bar-chart-3" class="w-4 h-4 shrink-0 text-slate-400"></i><span>Performance Tracker</span>
           </button>
@@ -235,7 +256,7 @@
         </div>
         <div class="flex items-center justify-between text-[11px]">
           <span id="sidebarDbStat">Loading counts…</span>
-          <span id="sidebarVersionBadge" class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v24.0 • SA</span>
+          <span id="sidebarVersionBadge" class="px-1.5 py-0.5 rounded bg-teal-900/80 text-teal-300 font-bold">v25.1 • SA</span>
         </div>
       </div>
     </aside>
@@ -257,12 +278,15 @@
           <button type="button" onclick="HUB.navigate('scanner')" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition" title="Snap or upload clinical image, X-ray, ECG, blood gas, or lab report">
             <i data-lucide="camera" class="w-3.5 h-3.5"></i><span>Scanner</span>
           </button>
+          <button type="button" onclick="HUB.navigate('realtime-pt')" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition" title="Real Time PT — See the patient with me (SA STG + AI Co-Pilot)">
+            <i data-lucide="stethoscope" class="w-3.5 h-3.5"></i><span>Real Time PT</span>
+          </button>
           <span id="syncStatusBadge" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold text-[11px]">Saved • Local</span>
           <button type="button" onclick="HUB.manualSaveProgress()" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]" title="Save progress now">Save</button>
           <button type="button" onclick="HUB.resumePreviousSession()" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]" title="Resume last studied view">Resume</button>
           <button type="button" id="workModeToggleBtn" onclick="HUB.toggleWorkMode()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-[11px]" title="Switch between Study Mode and Ward Call Mode">Study Mode</button>
           <button type="button" id="themeToggleBtn" onclick="HUB.toggleDarkMode()" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]" title="Toggle dark/light mode">Dark</button>
-          <button type="button" id="userProfilePill" onclick="HUB.navigate('account')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px]">Profile</button>
+          <button type="button" id="userProfilePill" onclick="HUB.navigate('account')" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-[11px]">Profile</button>
         </div>
       </div>
       <div id="viewRoot" class="fade-in"></div>
@@ -272,7 +296,7 @@
 
           <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div>
-              <span class="font-semibold text-slate-800">Mayat Study Hub — South African Paediatrics Companion (v24.0)</span>
+              <span class="font-semibold text-slate-800">Mayat Study Hub — South African Paediatrics Companion (v25.1)</span>
               <span class="mx-1.5">•</span>
               <span>Postgraduate Paediatrics Revision Project • Original, SA STG-annotated &amp; AI-assisted content clearly labelled</span>
             </div>
@@ -317,33 +341,40 @@
   </div>
 
   <!-- Embedded Verified Grounded Datasets (Consolidated v24.0) -->
-  <script defer src="./assets/data/hub-db.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-images.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-registrar-manual.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-clinical-guides.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-dosing-formulary.js?v=24.0"></script>
-  <script defer src="./assets/js/stock-converter.js?v=24.0"></script>
-  <script defer src="./assets/js/dosing-calculator-module.js?v=24.0"></script>
-  <script defer src="./assets/js/neonatal-module.js?v=24.0"></script>
-  <script defer src="./assets/js/fluids-dka-module.js?v=24.0"></script>
-  <script defer src="./assets/js/growth-bp-module.js?v=24.0"></script>
-  <script defer src="./assets/js/hiv-tb-module.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-apls.js?v=24.0"></script>
-  <script defer src="./assets/js/apls-module.js?v=24.0"></script>
-  <script defer src="./assets/js/stg-module.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-blood-gas.js?v=24.0"></script>
-  <script defer src="./assets/js/blood-gas-module.js?v=24.0"></script>
-  <script defer src="./assets/js/mindmap-module.js?v=24.0"></script>
-  <script defer src="./assets/js/scanner-sanitiser.js?v=24.0"></script>
-  <script defer src="./assets/js/scanner-kb.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-ventilators.js?v=24.0"></script>
-  <script defer src="./assets/js/ventilator-module.js?v=24.0"></script>
-  <script defer src="./assets/data/hub-crash-tox-abx.js?v=24.0"></script>
-  <script defer src="./assets/js/crash-card-module.js?v=24.0"></script>
-  <script defer src="./assets/js/tox-blood-module.js?v=24.0"></script>
-  <script defer src="./assets/js/abx-stewardship-module.js?v=24.0"></script>
-  <script defer src="./assets/js/scanner-module.js?v=24.0"></script>
-  <script defer src="./assets/js/app.js?v=24.0"></script>
+  <script defer src="./assets/data/hub-db.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-images.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-registrar-manual.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-clinical-guides.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-dosing-formulary.js?v=25.1"></script>
+  <script defer src="./assets/js/stock-converter.js?v=25.1"></script>
+  <script defer src="./assets/js/dosing-calculator-module.js?v=25.1"></script>
+  <script defer src="./assets/js/neonatal-module.js?v=25.1"></script>
+  <script defer src="./assets/js/fluids-dka-module.js?v=25.1"></script>
+  <script defer src="./assets/js/growth-bp-module.js?v=25.1"></script>
+  <script defer src="./assets/js/hiv-tb-module.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-apls.js?v=25.1"></script>
+  <script defer src="./assets/js/apls-module.js?v=25.1"></script>
+  <script defer src="./assets/js/stg-module.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-blood-gas.js?v=25.1"></script>
+  <script defer src="./assets/js/blood-gas-module.js?v=25.1"></script>
+  <script defer src="./assets/js/mindmap-module.js?v=25.1"></script>
+  <script defer src="./assets/js/scanner-sanitiser.js?v=25.1"></script>
+  <script defer src="./assets/js/scanner-kb.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-ventilators.js?v=25.1"></script>
+  <script defer src="./assets/js/ventilator-module.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-crash-tox-abx.js?v=25.1"></script>
+  <script defer src="./assets/js/crash-card-module.js?v=25.1"></script>
+  <script defer src="./assets/js/tox-blood-module.js?v=25.1"></script>
+  <script defer src="./assets/js/abx-stewardship-module.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-palf.js?v=25.1"></script>
+  <script defer src="./assets/js/palf-module.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-tb-hiv-corner.js?v=25.1"></script>
+  <script defer src="./assets/js/tb-hiv-corner-module.js?v=25.1"></script>
+  <script defer src="./assets/data/hub-specialty-emergencies.js?v=25.1"></script>
+  <script defer src="./assets/js/specialty-emergencies-module.js?v=25.1"></script>
+  <script defer src="./assets/js/realtime-pt-module.js?v=25.1"></script>
+  <script defer src="./assets/js/scanner-module.js?v=25.1"></script>
+  <script defer src="./assets/js/app.js?v=25.1"></script>
 
   <!-- Personalised Launch Welcome Popup ("To my N.") -->
   <div id="welcomeNoteModal" class="fixed inset-0 z-[70] hidden bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-300">

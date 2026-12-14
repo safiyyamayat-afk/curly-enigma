@@ -1713,61 +1713,237 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
     function renderDashboard() {
       const st = getStats();
-      const suggested = st.weakSpecs.length
-        ? { label: `Focus on Weak Topic: ${st.weakSpecs[0].name}`, fn: `HUB.startQuiz('random20', '${st.weakSpecs[0].id}')` }
-        : st.incorrectIds.length >= 5
-          ? { label: `Review ${st.incorrectIds.length} Incorrect Questions`, fn: `HUB.startQuiz('incorrect')` }
-          : { label: `Start a Random 20-Question Quiz`, fn: `HUB.startQuiz('random20', 'all')` };
+      const tbHivStats = (window.TB_HIV_CORNER_MODULE && typeof window.TB_HIV_CORNER_MODULE.getSummaryStats === 'function')
+        ? window.TB_HIV_CORNER_MODULE.getSummaryStats()
+        : { mcqTotal: 50, mcqAttempted: 0, mcqCorrect: 0, mcqAccuracy: 0, fcTotal: 50, fcMastered: 0 };
+
+      // Smart "Suggested Topic to Approach Today"
+      const dailySuggestion = (() => {
+        if (st.weakSpecs.length) {
+          const w = st.weakSpecs[0];
+          const b = st.bySpec[w.id] || { correct: 0, attempted: 0 };
+          const pct = b.attempted ? Math.round((b.correct / b.attempted) * 100) : 0;
+          return {
+            tag: 'Weak Topic Priority',
+            title: w.name,
+            detail: `Current accuracy is ${pct}% (${b.correct}/${b.attempted}). A focused 20-question drill will close this gap.`,
+            cta: 'Start Focused Drill',
+            fn: `HUB.startQuiz('random20', '${w.id}')`
+          };
+        }
+        if (st.incorrectIds.length >= 5) {
+          return {
+            tag: 'Incorrect Bank Review',
+            title: `Review ${st.incorrectIds.length} Missed Questions`,
+            detail: 'Active recall on previously missed registrar MCQs gives the fastest exam score gain.',
+            cta: 'Review Missed MCQs',
+            fn: `HUB.startQuiz('incorrect')`
+          };
+        }
+        if (tbHivStats.mcqAttempted < tbHivStats.mcqTotal) {
+          return {
+            tag: 'High-Yield SA Priority',
+            title: 'TB & HIV Corner (2026 HIV & 2024 TB)',
+            detail: `${tbHivStats.mcqAttempted}/${tbHivStats.mcqTotal} registrar MCQs completed • ${tbHivStats.fcMastered}/${tbHivStats.fcTotal} flashcards mastered. Tackle pALD, HEI ≥50, SHINE 4-month & TBM.`,
+            cta: 'Open TB & HIV Corner',
+            fn: `HUB.navigate('tb-hiv-corner')`
+          };
+        }
+        return {
+          tag: 'Suggested Today',
+          title: 'Paediatric Acute Liver Failure (SA STG 2.3.9)',
+          detail: 'Master PALFSG criteria, neonatal GAL-MISH, LIVER stabilisation bundle, and the SA 20-hour 2-bag IV NAC protocol.',
+          cta: 'Open PALF Guide',
+          fn: `HUB.navigate('palf-guide')`
+        };
+      })();
 
       const examCountdownHtml = (() => {
-        if (!state.examDate) return `<button type="button" onclick="HUB.navigate('planner')" class="text-xs font-semibold text-teal-700 hover:underline">Set target exam date →</button>`;
+        if (!state.examDate) return `<button type="button" onclick="HUB.navigate('planner')" class="text-xs font-semibold text-teal-700 hover:underline">Set exam date →</button>`;
         const diff = Math.ceil((new Date(state.examDate) - new Date()) / 86400000);
-        return `<span class="text-xs font-semibold px-2.5 py-1 rounded-full ${diff > 0 ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'}">${diff > 0 ? diff + ' days to exam' : 'Exam day reached'}</span>`;
+        return `<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">${diff > 0 ? diff + ' days to exam' : 'Exam day reached'}</span>`;
       })();
+
+      // Progress Graph metrics (0–100 scale, clean teal SVG chart)
+      const mcqCovPct = st.totalMcqs ? Math.min(100, Math.round((st.attempted / st.totalMcqs) * 100)) : 0;
+      const accPct = st.attempted ? st.accuracy : 0;
+      const tbHivPct = tbHivStats.mcqTotal ? Math.round((tbHivStats.mcqAttempted / tbHivStats.mcqTotal) * 100) : 0;
+      const fcTotalAll = Math.max(1, ALL_FLASHCARDS.length + tbHivStats.fcTotal);
+      const fcMasteredPct = Math.min(100, Math.round(((st.fcKnown + tbHivStats.fcMastered) / fcTotalAll) * 100));
+      const lastExamPct = state.examHistory && state.examHistory.length ? state.examHistory[0].pct : 0;
+
+      const bars = [
+        { label: 'MCQ Bank', pct: mcqCovPct, sub: `${st.attempted}/${st.totalMcqs}` },
+        { label: 'Accuracy', pct: accPct, sub: st.attempted ? `${accPct}%` : '—' },
+        { label: 'TB & HIV', pct: tbHivPct, sub: `${tbHivStats.mcqAttempted}/50` },
+        { label: 'Flashcards', pct: fcMasteredPct, sub: `${st.fcKnown + tbHivStats.fcMastered}` },
+        { label: 'Last Exam', pct: lastExamPct, sub: st.examsCount ? `${lastExamPct}%` : '—' }
+      ];
+
+      const svgBars = bars.map((b, idx) => {
+        const x = 18 + idx * 72;
+        const barH = Math.max(6, Math.round((b.pct / 100) * 96));
+        const y = 112 - barH;
+        const fill = idx === 1 ? '#0f766e' : idx === 2 ? '#0d9488' : '#14b8a6';
+        return `
+          <g>
+            <rect x="${x}" y="16" width="44" height="96" rx="8" fill="#f1f5f9"></rect>
+            <rect x="${x}" y="${y}" width="44" height="${barH}" rx="8" fill="${fill}"></rect>
+            <text x="${x + 22}" y="${Math.max(12, y - 4)}" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e">${b.pct}%</text>
+            <text x="${x + 22}" y="128" text-anchor="middle" font-size="10" font-weight="700" fill="#334155">${b.label}</text>
+            <text x="${x + 22}" y="141" text-anchor="middle" font-size="9" fill="#64748b">${b.sub}</text>
+          </g>
+        `;
+      }).join('');
 
       return `
         <div class="space-y-6">
-          ${renderEvidenceBasedRevisionPanel()}
-          <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-sm border border-slate-800">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">South African Paediatrics • Bedside &amp; Study</div>
-                <h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Companion</h2>
-                <p class="text-sm text-slate-300 mt-1">${st.totalMcqs.toLocaleString()} MCQs • ${DB.study_notes.length} clinical compendia • ${ALL_FLASHCARDS.length.toLocaleString()} flashcards</p>
+          <!-- Simple, Warm, Personalised Hero for Naushad Mayat -->
+          <div class="bg-white rounded-3xl border border-teal-100 shadow-sm p-5 sm:p-7 overflow-hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+              <div class="lg:col-span-7 space-y-5">
+                <div class="space-y-1.5">
+                  <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
+                    <span class="w-2 h-2 rounded-full bg-teal-600"></span>
+                    <span>Mayat Study Hub • South African Paediatrics</span>
+                  </div>
+                  <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight pt-1">Hello Naushad Mayat</h2>
+                  <p class="text-sm sm:text-base font-semibold text-teal-700">There’s a lot that needs to be done</p>
+                  <p class="text-sm text-slate-600 pt-1">What are you doing today?</p>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <button type="button" onclick="HUB.navigate('library')" class="px-4 py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm shadow-sm transition text-left">
+                    <div>Let’s Learn</div>
+                    <div class="text-[11px] font-normal text-teal-100 mt-0.5">Library • Nelson • ECG</div>
+                  </button>
+                  <button type="button" onclick="HUB.navigate('bedside-manual')" class="px-4 py-3 rounded-2xl bg-teal-50 hover:bg-teal-100 text-teal-950 border border-teal-200 font-bold text-xs sm:text-sm transition text-left">
+                    <div>Approach a Patient</div>
+                    <div class="text-[11px] font-normal text-teal-700 mt-0.5">Bedside clinical guides</div>
+                  </button>
+                  <button type="button" onclick="HUB.navigate('mcq-bank')" class="px-4 py-3 rounded-2xl bg-teal-50 hover:bg-teal-100 text-teal-950 border border-teal-200 font-bold text-xs sm:text-sm transition text-left">
+                    <div>Exam / Quiz</div>
+                    <div class="text-[11px] font-normal text-teal-700 mt-0.5">${st.totalMcqs.toLocaleString()} MCQs • Mock</div>
+                  </button>
+                  <button type="button" onclick="HUB.navigate('tb-hiv-corner')" class="px-4 py-3 rounded-2xl bg-white hover:bg-teal-50 text-slate-900 border border-slate-200 hover:border-teal-300 font-bold text-xs sm:text-sm transition text-left">
+                    <div>TB &amp; HIV Corner</div>
+                    <div class="text-[11px] font-normal text-slate-500 mt-0.5">2026 HIV • 2024 TB • 50 MCQ</div>
+                  </button>
+                  <button type="button" onclick="HUB.navigate('realtime-pt')" class="px-4 py-3 rounded-2xl bg-white hover:bg-teal-50 text-slate-900 border border-teal-300 hover:border-teal-500 font-bold text-xs sm:text-sm transition text-left">
+                    <div>Real Time PT</div>
+                    <div class="text-[11px] font-normal text-teal-700 mt-0.5">See the patient with me</div>
+                  </button>
+                  <button type="button" onclick="HUB.navigate('crash-card')" class="px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 font-bold text-xs sm:text-sm transition text-left">
+                    <div>Crash</div>
+                    <div class="text-[11px] font-normal text-rose-700 mt-0.5">CPR Timer • Infusions</div>
+                  </button>
+                </div>
               </div>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="HUB.navigate('crash-card')" class="px-4 py-2.5 bg-rose-700 hover:bg-rose-600 text-white font-bold text-sm rounded-xl transition">
-                  Crash Card
-                </button>
-                <button type="button" onclick="HUB.navigate('scanner')" class="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm rounded-xl transition">
-                  Clinical Scanner
-                </button>
-                <button type="button" onclick="${suggested.fn}" class="px-4 py-2.5 bg-white text-slate-900 font-semibold text-sm rounded-xl hover:bg-slate-100 transition flex items-center gap-2">
-                  <i data-lucide="play" class="w-4 h-4"></i><span>${esc(suggested.label)}</span>
-                </button>
+
+              <div class="lg:col-span-5 flex justify-center">
+                <div class="relative rounded-2xl bg-teal-50/40 border border-teal-100 p-3 flex items-center justify-center max-w-xs w-full">
+                  <img src="./assets/img/naushad-family-hero.webp?v=25.0" alt="Time to work — Naushad Mayat and family" class="naushad-family-float max-h-64 sm:max-h-72 w-auto object-contain rounded-xl select-none" />
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- Ordered On-Call & Bedside Workbenches (Clean v24.0) -->
-          <div class="space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">On-Call &amp; Bedside Workbenches</div>
+          <!-- Progress Graph + Suggested Topic to Approach Today -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-extrabold text-sm text-slate-900">Your Progress</h3>
+                  <p class="text-xs text-slate-500">Live tracker across MCQs, TB &amp; HIV Corner, flashcards &amp; exams</p>
+                </div>
+                <button type="button" onclick="HUB.navigate('tracker')" class="text-xs font-bold text-teal-700 hover:underline">Full Tracker →</button>
+              </div>
+              <div class="w-full overflow-x-auto">
+                <svg viewBox="0 0 380 150" class="w-full h-40 max-w-lg mx-auto" role="img" aria-label="Study progress bar chart">
+                  ${svgBars}
+                </svg>
+              </div>
+              <div class="grid grid-cols-4 gap-2 pt-1 border-t border-slate-100 text-center">
+                <div>
+                  <div class="text-xs font-extrabold text-teal-700">${st.attempted}</div>
+                  <div class="text-[10px] text-slate-500">MCQs Done</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-teal-700">${st.attempted ? st.accuracy + '%' : '—'}</div>
+                  <div class="text-[10px] text-slate-500">Accuracy</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-teal-700">${tbHivStats.mcqAttempted}/50</div>
+                  <div class="text-[10px] text-slate-500">TB &amp; HIV MCQ</div>
+                </div>
+                <div>
+                  <div class="text-xs font-extrabold text-teal-700">${st.bookmarksCount}</div>
+                  <div class="text-[10px] text-slate-500">Bookmarks</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800">${esc(dailySuggestion.tag)}</span>
+                  ${examCountdownHtml}
+                </div>
+                <h3 class="text-base font-extrabold text-slate-900">Suggested Topic to Approach</h3>
+                <div class="rounded-xl bg-teal-50/60 border border-teal-200 p-3.5 space-y-1.5">
+                  <div class="text-sm font-extrabold text-teal-950">${esc(dailySuggestion.title)}</div>
+                  <p class="text-xs text-slate-700 leading-relaxed">${esc(dailySuggestion.detail)}</p>
+                </div>
+                <button type="button" onclick="${dailySuggestion.fn}" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs sm:text-sm transition">
+                  ${esc(dailySuggestion.cta)} →
+                </button>
+              </div>
+
+              <div class="pt-3 border-t border-slate-100 space-y-1.5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Recently Studied</div>
+                ${state.recentTopics.length ? `
+                  <div class="flex flex-wrap gap-1.5">
+                    ${state.recentTopics.slice(0, 3).map(r => `
+                      <button type="button" onclick="HUB.openSpecialty('${r.specId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-xs font-semibold text-slate-700 transition">
+                        ${esc(r.label)}
+                      </button>
+                    `).join('')}
+                  </div>
+                ` : `<div class="text-xs text-slate-500">Start any topic or quiz to populate your recent list.</div>`}
+              </div>
+            </div>
+          </div>
+
+          <!-- Clean Bedside Workbenches Strip (Teal Unified) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Bedside Workbenches &amp; New Guides</h3>
+              <button type="button" onclick="HUB.navigate('palf-guide')" class="text-xs font-bold text-teal-700 hover:underline">Acute Liver Failure Guide →</button>
+            </div>
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <button type="button" onclick="HUB.navigate('crash-card')" class="text-left p-3.5 rounded-xl bg-white border border-rose-200 hover:border-rose-400 shadow-sm transition space-y-0.5">
-                <div class="text-xs font-extrabold text-rose-800">Crash Card &amp; Infusions</div>
-                <div class="text-[11px] text-slate-500">CPR Timer • Status E • Anaphylaxis • 50 mL Pumps</div>
+              <button type="button" onclick="HUB.navigate('tb-hiv-corner')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">TB &amp; HIV Corner</div>
+                <div class="text-[11px] text-slate-500">2026 HIV • 2024 TB • 50 MCQ • 50 Cards</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('palf-guide')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">Acute Liver Failure</div>
+                <div class="text-[11px] text-slate-500">STG 2.3.9 • GAL-MISH • 2-Bag NAC</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('specialty-emergencies')" class="text-left p-3.5 rounded-xl bg-white border border-teal-200 hover:border-teal-500 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-900">Haem-Onc, Endo &amp; Renal</div>
+                <div class="text-[11px] text-slate-500">TLS • Adrenal • Critical Sample • HTN</div>
               </button>
               <button type="button" onclick="HUB.navigate('tox-blood')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
                 <div class="text-xs font-extrabold text-slate-900">Tox &amp; Blood Products</div>
-                <div class="text-[11px] text-slate-500">OP Atropine • 3-Bag NAC • Snakebite • PRBC/FFP</div>
+                <div class="text-[11px] text-slate-500">OP Atropine • 2-Bag NAC • PRBC/FFP</div>
               </button>
               <button type="button" onclick="HUB.navigate('abx-stewardship')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
                 <div class="text-xs font-extrabold text-slate-900">Empiric Sepsis &amp; Abx</div>
-                <div class="text-[11px] text-slate-500">Neonatal EOS/HAI • Meningitis • SAM • Neutropenia</div>
+                <div class="text-[11px] text-slate-500">Neonatal EOS/HAI • Meningitis • SAM</div>
               </button>
               <button type="button" onclick="HUB.navigate('ventilators')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
                 <div class="text-xs font-extrabold text-slate-900">Ventilators (PICU/NICU)</div>
-                <div class="text-[11px] text-slate-500">SA Settings • CPAP/HFNC • HFOV • DOPES • PARDS</div>
+                <div class="text-[11px] text-slate-500">SA Settings • CPAP/HFNC • HFOV • DOPES</div>
               </button>
               <button type="button" onclick="HUB.navigate('fluids-dka')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
                 <div class="text-xs font-extrabold text-slate-900">Fluids, SAM &amp; DKA</div>
@@ -1777,164 +1953,15 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <div class="text-xs font-extrabold text-slate-900">Neonatology Workbench</div>
                 <div class="text-[11px] text-slate-500">Bilirubin PT/ET • GIR • Lines • Sarnat</div>
               </button>
-              <button type="button" onclick="HUB.navigate('growth-bp')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
-                <div class="text-xs font-extrabold text-slate-900">Growth, BP &amp; Renal</div>
-                <div class="text-[11px] text-slate-500">WHO Z-Scores • BP Centiles • eGFR &amp; AKI</div>
+              <button type="button" onclick="HUB.navigate('dosing-calculator')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Dosing Calculator</div>
+                <div class="text-[11px] text-slate-500">210 SA Paediatric Formulary Drugs</div>
               </button>
-              <button type="button" onclick="HUB.navigate('hiv-tb')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
-                <div class="text-xs font-extrabold text-slate-900">HIV / ART &amp; TB</div>
-                <div class="text-[11px] text-slate-500">ALD/TLD • DS-TB • Rifampicin + DTG Guard</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Real Activity KPI Row -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            ${[
-              { label: 'MCQs Completed', val: `${st.attempted}/${st.totalMcqs}`, sub: `${Math.round((st.attempted / st.totalMcqs) * 100)}% covered`, color: 'text-teal-700' },
-              { label: 'Overall Accuracy', val: st.attempted ? `${st.accuracy}%` : '—', sub: st.attempted ? `${st.correct} correct` : 'No attempts yet', color: st.accuracy >= 70 ? 'text-emerald-700' : 'text-amber-700' },
-              { label: 'Mock Exams', val: st.examsCount, sub: st.examsCount ? `Last: ${state.examHistory[0].pct}%` : 'None taken yet', color: 'text-indigo-700' },
-              { label: 'Flashcards Due', val: st.fcDue, sub: `${st.fcKnown} mastered`, color: 'text-sky-700' },
-              { label: 'Incorrect Bank', val: st.incorrectIds.length, sub: 'Ready to review', color: 'text-rose-700' },
-              { label: 'Bookmarks', val: st.bookmarksCount, sub: `${Object.keys(state.notes).length} personal notes`, color: 'text-amber-700' }
-            ].map(k => `
-              <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-                <div class="text-xs font-medium text-slate-500">${k.label}</div>
-                <div class="text-2xl font-extrabold mt-1 ${k.color}">${k.val}</div>
-                <div class="text-[11px] text-slate-400 mt-0.5">${k.sub}</div>
-              </div>
-            `).join('')}
-          </div>
-
-          <!-- New v12.5 Comprehensive Registrar Clinical Guides -->
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div>
-                <h3 class="font-extrabold text-sm text-slate-900">New Registrar Clinical Guides (v12.5)</h3>
-                <p class="text-xs text-slate-500">Full non-summarised guides integrated into their relevant specialty &amp; imaging hubs</p>
-              </div>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-              <button type="button" onclick="HUB.openClinicalGuide('cranial_us')" class="text-left p-3 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 transition">
-                <div class="text-[10px] font-extrabold uppercase text-sky-800">Neonatal Imaging &amp; Radiology</div>
-                <div class="font-bold text-xs text-slate-900 mt-0.5">ASUM Cranial Ultrasound Style Guide</div>
-                <div class="text-[11px] text-slate-600 mt-0.5">6-step approach, Tables 1–7, Harris datasheet, 10 variants &amp; 37-fig atlas</div>
-              </button>
-              <button type="button" onclick="HUB.openClinicalGuide('picu_stg_ch23')" class="text-left p-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 transition">
-                <div class="text-[10px] font-extrabold uppercase text-teal-800">Study Library • PICU &amp; Emergency</div>
-                <div class="font-bold text-xs text-slate-900 mt-0.5">SA Paediatric ICU STG/EML Ch. 23 (2023)</div>
-                <div class="text-[11px] text-slate-600 mt-0.5">RSI, COMFORT-B, TPN, fluids, electrolytes, TBI, inotrope calc, VTE &amp; 13 drugs</div>
-              </button>
-              <button type="button" onclick="HUB.openClinicalGuide('meningitis_masterclass')" class="text-left p-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 transition">
-                <div class="text-[10px] font-extrabold uppercase text-amber-900">Study Library • ID, Neuro, HIV/TB &amp; Neo</div>
-                <div class="font-bold text-xs text-slate-900 mt-0.5">Meningitis Registrar Masterclass (SA STG)</div>
-                <div class="text-[11px] text-slate-600 mt-0.5">CSF grid, LP safety, TBM 6-mo HRZEth, CCM, SIADH vs CSW &amp; 5 Viva Traps</div>
-              </button>
-            </div>
-          </div>
-
-          <!-- Recently Studied & Weak Topics -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <div class="flex items-center justify-between mb-3">
-                <h3 class="font-bold text-sm text-slate-900">Recently Studied</h3>
-                ${examCountdownHtml}
-              </div>
-              ${state.recentTopics.length ? `
-                <div class="space-y-2">
-                  ${state.recentTopics.map(r => `
-                    <button type="button" onclick="HUB.openSpecialty('${r.specId}')" class="w-full text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-teal-50 text-xs font-medium text-slate-700 flex items-center justify-between">
-                      <span class="truncate">${esc(r.label)}</span>
-                      <span class="text-teal-700 shrink-0 ml-2">Open →</span>
-                    </button>
-                  `).join('')}
-                </div>
-              ` : `<p class="text-xs text-slate-500">No study activity logged yet. Select any specialty module below or launch a Random 20-Q Quiz to start tracking your real progress.</p>`}
-            </div>
-
-            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <h3 class="font-bold text-sm text-slate-900 mb-3">Weak Topics Requiring Attention (&lt;70%)</h3>
-              ${st.weakSpecs.length ? `
-                <div class="space-y-2">
-                  ${st.weakSpecs.map(s => {
-                    const b = st.bySpec[s.id];
-                    const p = Math.round((b.correct / b.attempted) * 100);
-                    return `
-                      <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-rose-50 border border-rose-100 text-xs">
-                        <div>
-                          <div class="font-semibold text-rose-900">${esc(s.name)}</div>
-                          <div class="text-rose-700">${b.correct}/${b.attempted} correct (${p}%)</div>
-                        </div>
-                        <button type="button" onclick="HUB.startQuiz('random20', '${s.id}')" class="px-2.5 py-1 bg-rose-700 text-white rounded-lg font-medium hover:bg-rose-800">Drill</button>
-                      </div>
-                    `;
-                  }).join('')}
-                </div>
-              ` : `<p class="text-xs text-slate-500">No weak topics flagged yet (appears once you attempt 3+ questions in a specialty with accuracy under 70%).</p>`}
-            </div>
-
-            <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <h3 class="font-bold text-sm text-slate-900 mb-3">Quick Launch</h3>
-              <div class="grid grid-cols-2 gap-2 text-xs">
-                <button type="button" onclick="HUB.startQuiz('random20', 'all')" class="quick-launch-btn p-2.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 font-semibold text-left">Random 20-Q Quiz</button>
-                <button type="button" onclick="HUB.navigate('flashcards')" class="quick-launch-btn p-2.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-900 font-semibold text-left">Daily Flashcards</button>
-                <button type="button" onclick="HUB.navigate('cases')" class="quick-launch-btn p-2.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-semibold text-left">Clinical Cases (${getHubCounts().cases})</button>
-                <button type="button" onclick="HUB.navigate('osce')" class="quick-launch-btn p-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-left">OSCE &amp; Viva (${getHubCounts().osce})</button>
-                <button type="button" onclick="HUB.navigate('high-yield')" class="quick-launch-btn p-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-semibold text-left">High-Yield Matrices</button>
-                <button type="button" onclick="HUB.navigate('reference')" class="quick-launch-btn p-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-left">SA EPI &amp; RTHB Ref</button>
-                <button type="button" onclick="HUB.navigate('nelson-7e')" class="col-span-2 p-2.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-left flex items-center justify-between"><span>Nelson Essentials 7e (All 26 Sections • 204 Chapters • SA STG Updates • 130 Quizzes)</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-white/20">NEW</span></button>
-                <button type="button" onclick="HUB.navigate('bedside-manual')" class="col-span-2 p-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-left flex items-center justify-between"><span>Approaching a Patient (Anti-Freeze • Age 0–18 • 98 Approaches • 13 OSCEs)</span><span class="text-[10px] bg-emerald-950/70 text-white px-2 py-0.5 rounded">NEW Manual</span></button>
-                <button type="button" onclick="HUB.navigate('neonatal')" class="col-span-2 p-2.5 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-semibold text-left flex items-center justify-between"><span>Neonatal Teaching (CHBAH Resus → NICU)</span><span class="text-[10px] bg-white/20 px-1.5 py-0.5 rounded">11 Modules</span></button>
-                <button type="button" onclick="HUB.navigate('ecg')" class="col-span-2 p-2.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-semibold text-left flex items-center justify-between"><span>ECG Mastery: Zero → Paediatric Cardiologist (7 Stages)</span><span class="text-[10px] bg-rose-900/60 px-1.5 py-0.5 rounded">0→Pro</span></button>
-                <button type="button" onclick="HUB.navigate('procedures')" class="col-span-2 p-2.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-semibold text-left flex items-center justify-between"><span>Procedures &amp; Imaging: CUS • ECG • DKA • CXR • Echo • 50 SOPs</span><span class="text-[10px] bg-teal-900/60 px-2 py-0.5 rounded">Interactive</span></button>
-              </div>
-            </div>
-          </div>
-
-          <!-- All 19 Paediatric Specialty Modules -->
-          <div>
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-bold text-base text-slate-900">All 19 Paediatric Specialty Modules</h3>
-              <span class="text-xs text-slate-500">Click any module to open its Library &amp; MCQs</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${DB.specialties.map(s => {
-                const b = st.bySpec[s.id] || { total: 0, attempted: 0, correct: 0 };
-                const cov = b.total ? Math.round((b.attempted / b.total) * 100) : 0;
-                const acc = b.attempted ? Math.round((b.correct / b.attempted) * 100) : null;
-                const noteCount = DB.study_notes.filter(n => n.specialty_id === s.id || (n.cross_tags || []).includes(s.id)).length;
-                const done = !!state.completedSpecs[s.id];
-                return `
-                  <div class="bg-white rounded-xl border ${done ? 'border-emerald-300' : 'border-slate-200'} p-4 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
-                    <div>
-                      <div class="flex items-start justify-between gap-2">
-                        <h4 class="font-bold text-sm text-slate-900">${esc(s.name)}</h4>
-                        ${done ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold shrink-0">Done</span>` : ''}
-                      </div>
-                      <div class="text-xs text-slate-500 mt-1">${b.total} MCQs${noteCount ? ` • ${noteCount} SA Compendium${noteCount > 1 ? 's' : ''}` : ''}</div>
-                      <div class="mt-2.5">
-                        <div class="flex justify-between text-[11px] text-slate-500 mb-1">
-                          <span>Progress: ${b.attempted}/${b.total}</span>
-                          <span>${acc !== null ? `Acc: ${acc}%` : 'Not started'}</span>
-                        </div>
-                        <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div class="h-full bg-teal-600 rounded-full" style="width:${cov}%"></div>
-                        </div>
-                      </div>
-                    </div>
-                    <div class="flex gap-2 pt-1">
-                      <button type="button" onclick="HUB.openSpecialty('${s.id}')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800">Hub &amp; Notes</button>
-                      <button type="button" onclick="HUB.practiceSpecialty('${s.id}')" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-teal-700 hover:bg-teal-800 text-white">Practice MCQs</button>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
             </div>
           </div>
         </div>
       `;
     }
-
     function renderLibrary() {
       if (!mcqHighlightTarget && window.MINDMAP_MODULE && window.MINDMAP_MODULE.getViewMode() === 'mindmap') {
         return `<div class="space-y-4">${renderMcqReturnBanner()}${window.MINDMAP_MODULE.renderView()}</div>`;
@@ -6946,6 +6973,10 @@ create policy "Users manage own progress only"
         { view: 'crash-card', title: 'Paediatric Crash Card, CPR Timer & Syringe-Driver Infusions (SA STG Ch. 23 & APLS 7e)', kw: 'crash cardiac arrest cpr timer adrenaline defib joules status epilepticus anaphylaxis infusion syringe driver noradrenaline dobutamine dopamine milrinone pge1 morphine fentanyl midazolam ketamine' },
         { view: 'tox-blood', title: 'SA Paediatric Toxicology, Envenomation & Blood Products (SA STG Ch. 20)', kw: 'toxicology poisoning organophosphate atropine doubling paracetamol nac acetylcysteine paraffin caustic snakebite scorpion antivenom blood transfusion packed red cells platelets ffp cryo exchange' },
         { view: 'abx-stewardship', title: 'SA Empiric Sepsis & Antimicrobial Stewardship Selector (SA STG)', kw: 'sepsis antibiotics antimicrobial stewardship neonatal early onset late onset hai esbl mrsa meningitis ceftriaxone cefotaxime ampicillin gentamicin pip tazo amikacin meropenem vancomycin sam febrile neutropenia' },
+        { view: 'tb-hiv-corner', title: 'TB & HIV Corner (SA 2026 Consolidated HIV & 2024 Paediatric TB • 50 MCQs & 50 Flashcards)', kw: 'tb hiv aids pald ald tld hei 50 cpt ahd dtg creatinine dlt drt adrec shine 4 month symptom score 11 tbm miliary hydrocephalus hyponatraemia table 10 bcg repeat dili mcq flashcards' },
+        { view: 'palf-guide', title: 'Paediatric Acute Liver Failure (PALF) — SA STG 2.3.9 & 2-Bag IV NAC', kw: 'palf acute liver failure inr vitamin k ffp gald galactosaemia hsv aciclovir tyrosinaemia succinylacetone hlh impila wilson ammonia cerebral oedema nac 2 bag 20 hour gir' },
+        { view: 'realtime-pt', title: 'Real Time PT — See the Patient With Me (SA STG + AI Co-Pilot)', kw: 'real time pt patient bedside co pilot weight age height bsa vitals sbar gemini pro openai claude stg' },
+        { view: 'specialty-emergencies', title: 'Haem-Onc, Endocrine & Acute Renal/HTN Emergencies (BSA Auto-Calc)', kw: 'haem onc tumour lysis tls rasburicase hyperleukocytosis mediastinal mass svc cord compression sickle cell adrenal crisis cah hydrocortisone critical sample hypoglycaemia thyroid storm hypocalcaemia hypertensive emergency 25% nephrotic prednisone albumin sbp hus agn' },
         { view: 'growth-bp', title: 'Growth Z-Scores (WHO LMS), Paediatric BP Centiles & Schwartz eGFR / KDIGO AKI', kw: 'growth z score waz haz baz muac stunting bp blood pressure hypertension egfr schwartz aki kdigo renal creatinine urine' },
         { view: 'hiv-tb', title: 'SA Paediatric HIV/ART (2026 ALD/TLD) & TB/TBM/TPT Prescriber', kw: 'hiv art ald tld pdtg dolutegravir rifampicin tb tuberculosis ds-tb tbm meningitis tpt 3hp 3rh pmtct cotrimoxazole' }
       ];
@@ -10444,6 +10475,10 @@ create policy "Users manage own progress only"
       else if (currentView === 'crash-card') root.innerHTML = (window.CRASH_CARD_MODULE ? window.CRASH_CARD_MODULE.renderView() : '');
       else if (currentView === 'tox-blood') root.innerHTML = (window.TOX_BLOOD_MODULE ? window.TOX_BLOOD_MODULE.renderView() : '');
       else if (currentView === 'abx-stewardship') root.innerHTML = (window.ABX_STEWARDSHIP_MODULE ? window.ABX_STEWARDSHIP_MODULE.renderView() : '');
+      else if (currentView === 'tb-hiv-corner') root.innerHTML = (window.TB_HIV_CORNER_MODULE ? window.TB_HIV_CORNER_MODULE.renderView() : '');
+      else if (currentView === 'palf-guide') root.innerHTML = (window.PALF_MODULE ? window.PALF_MODULE.renderView() : '');
+      else if (currentView === 'realtime-pt') root.innerHTML = (window.REALTIME_PT_MODULE ? window.REALTIME_PT_MODULE.renderView() : '');
+      else if (currentView === 'specialty-emergencies') root.innerHTML = (window.SPECIALTY_EMERGENCIES_MODULE ? window.SPECIALTY_EMERGENCIES_MODULE.renderView() : '');
       else if (currentView === 'growth-bp') root.innerHTML = (window.GROWTH_BP_MODULE ? window.GROWTH_BP_MODULE.renderView() : '');
       else if (currentView === 'hiv-tb') root.innerHTML = (window.HIV_TB_MODULE ? window.HIV_TB_MODULE.renderView() : '');
       else if (currentView === 'scanner') root.innerHTML = (window.SCANNER_MODULE ? window.SCANNER_MODULE.renderView() : '');

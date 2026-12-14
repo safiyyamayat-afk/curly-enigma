@@ -32,8 +32,33 @@
     }
   }
 
+
   /**
-   * Paracetamol SA 3-Bag IV N-Acetylcysteine (NAC) Calculator
+   * Paracetamol SA Paediatric STG Ch. 18 — 20-Hour 2-Bag IV NAC Calculator (Primary SA Protocol)
+   * Bag 1: 200 mg/kg over 4 h diluted in 7 mL/kg 5% Dextrose (max 500 mL)
+   * Bag 2: 100 mg/kg over 16 h diluted in 14 mL/kg 5% Dextrose (max 1,000 mL)
+   * Total: 300 mg/kg over 20 h (max calculation weight 110 kg)
+   */
+  function calcNac2BagSA(weightKg) {
+    const wt = Math.min(110, num(weightKg, 15));
+    const bag1Mg = Math.round(wt * 200);
+    const bag2Mg = Math.round(wt * 100);
+    const bag1DiluentMl = Math.min(500, Math.round(wt * 7));
+    const bag2DiluentMl = Math.min(1000, Math.round(wt * 14));
+    return {
+      weightKg: r2(wt),
+      bag1Mg,
+      bag2Mg,
+      totalMg: bag1Mg + bag2Mg,
+      bag1DiluentMl,
+      bag2DiluentMl,
+      bag1RateMlHr: Math.round((bag1DiluentMl / 4) * 10) / 10,
+      bag2RateMlHr: Math.round((bag2DiluentMl / 16) * 10) / 10
+    };
+  }
+
+  /**
+   * Paracetamol Legacy 3-Bag IV N-Acetylcysteine (NAC) Calculator
    * Bag 1: 150 mg/kg over 1 h
    * Bag 2: 50 mg/kg over 4 h
    * Bag 3: 100 mg/kg over 16 h
@@ -157,31 +182,40 @@
         </div>
       `;
     } else if (state.activeTab === 'paracetamol') {
+      const nac2 = calcNac2BagSA(wt);
       const nac = calcNac3Bag(wt);
       body = `
         <div class="space-y-4">
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3">
-            <h3 class="text-sm font-extrabold text-slate-900">${esc(tox.paracetamol.title)} (${nac.weightKg} kg)</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-extrabold uppercase text-teal-700">SA Paediatric STG Ch. 18 — Preferred 20-Hour 2-Bag IV NAC</div>
+                <h3 class="text-sm font-extrabold text-slate-900">Paracetamol Overdose NAC Regimen (${nac2.weightKg} kg)</h3>
+              </div>
+              <button type="button" onclick="HUB.navigate('palf-guide')" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Acute Liver Failure Guide →</button>
+            </div>
             <p class="text-xs text-slate-700">${esc(tox.paracetamol.threshold)}</p>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div class="text-[11px] font-bold text-slate-500 uppercase">Bag 1 — Over 1 Hour</div>
-                <div class="text-xl font-extrabold font-mono text-slate-900">${nac.bag1Mg.toLocaleString()} mg</div>
-                <div class="text-[11px] text-slate-600">150 mg/kg IV (watch for anaphylactoid flushing)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-4 rounded-xl bg-teal-50/60 border-2 border-teal-200">
+                <div class="text-[11px] font-extrabold text-teal-800 uppercase">Bag 1 — Loading Over 4 Hours</div>
+                <div class="text-xl font-extrabold font-mono text-slate-900 mt-0.5">${nac2.bag1Mg.toLocaleString()} mg IV</div>
+                <div class="text-xs text-slate-700 mt-1">200 mg/kg in <strong>${nac2.bag1DiluentMl} mL</strong> 5% Dextrose (7 mL/kg) → <strong>${nac2.bag1RateMlHr} mL/hr</strong></div>
               </div>
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div class="text-[11px] font-bold text-slate-500 uppercase">Bag 2 — Over 4 Hours</div>
-                <div class="text-xl font-extrabold font-mono text-slate-900">${nac.bag2Mg.toLocaleString()} mg</div>
-                <div class="text-[11px] text-slate-600">50 mg/kg IV</div>
-              </div>
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                <div class="text-[11px] font-bold text-slate-500 uppercase">Bag 3 — Over 16 Hours</div>
-                <div class="text-xl font-extrabold font-mono text-slate-900">${nac.bag3Mg.toLocaleString()} mg</div>
-                <div class="text-[11px] text-slate-600">100 mg/kg IV (Total 300 mg/kg = ${nac.totalMg.toLocaleString()} mg)</div>
+              <div class="p-4 rounded-xl bg-teal-50/60 border-2 border-teal-200">
+                <div class="text-[11px] font-extrabold text-teal-800 uppercase">Bag 2 — Maintenance Over 16 Hours</div>
+                <div class="text-xl font-extrabold font-mono text-slate-900 mt-0.5">${nac2.bag2Mg.toLocaleString()} mg IV</div>
+                <div class="text-xs text-slate-700 mt-1">100 mg/kg in <strong>${nac2.bag2DiluentMl} mL</strong> 5% Dextrose (14 mL/kg) → <strong>${nac2.bag2RateMlHr} mL/hr</strong></div>
               </div>
             </div>
-            <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-950 font-medium">${esc(nac.fluidNote)}</div>
-            <div class="text-[11px] text-slate-500">Source: ${esc(tox.paracetamol.source)}</div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
+              <div><strong>Total 20-Hour Dose:</strong> 300 mg/kg = <strong>${nac2.totalMg.toLocaleString()} mg</strong> (lower anaphylactoid reaction rate than legacy 3-bag).</div>
+              <div><strong>18-Hour Check:</strong> Repeat ALT/AST, INR, and paracetamol level 2 h before Bag 2 ends; repeat Bag 2 (100 mg/kg over 16 h) if liver injury persists.</div>
+            </div>
+            <details class="rounded-xl border border-slate-200 p-3 text-xs text-slate-600">
+              <summary class="font-bold text-slate-700 cursor-pointer">Legacy 3-Bag Reference (150 + 50 + 100 mg/kg over 21 h)</summary>
+              <div class="mt-2">Bag 1: ${nac.bag1Mg.toLocaleString()} mg (1 h) • Bag 2: ${nac.bag2Mg.toLocaleString()} mg (4 h) • Bag 3: ${nac.bag3Mg.toLocaleString()} mg (16 h). ${esc(nac.fluidNote)}</div>
+            </details>
+            <div class="text-[11px] text-slate-500">Source: SA Paediatric Hospital Level STG Ch. 18 (Poisoning) &amp; Section 2.3.9 (Acute Liver Failure)</div>
           </div>
         </div>
       `;
@@ -252,7 +286,7 @@
 
         <div class="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
           ${tabs.map(t => `
-            <button type="button" onclick="TOX_BLOOD_MODULE.setTab('${t.id}')" class="px-3 py-2 rounded-xl text-xs font-extrabold transition ${state.activeTab === t.id ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'}">${esc(t.label)}</button>
+            <button type="button" onclick="TOX_BLOOD_MODULE.setTab('${t.id}')" class="px-3 py-2 rounded-xl text-xs font-extrabold transition ${state.activeTab === t.id ? 'bg-teal-600 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'}">${esc(t.label)}</button>
           `).join('')}
         </div>
 
@@ -263,6 +297,7 @@
 
   window.TOX_BLOOD_MODULE = {
     renderView,
+    calcNac2BagSA,
     calcNac3Bag,
     calcAtropineStart,
     calcBloodProducts,

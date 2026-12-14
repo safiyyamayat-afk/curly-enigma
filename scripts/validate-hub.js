@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '23.0'"), 'HUB_CONFIG version 23.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v24.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v24.0');
+assert(indexHtml.includes("version: '25.1'"), 'HUB_CONFIG version 25.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v25.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v25.1');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -157,6 +157,13 @@ sandbox.globalThis = sandbox.window;
   'assets/js/crash-card-module.js',
   'assets/js/tox-blood-module.js',
   'assets/js/abx-stewardship-module.js',
+  'assets/data/hub-palf.js',
+  'assets/js/palf-module.js',
+  'assets/data/hub-tb-hiv-corner.js',
+  'assets/js/tb-hiv-corner-module.js',
+  'assets/data/hub-specialty-emergencies.js',
+  'assets/js/specialty-emergencies-module.js',
+  'assets/js/realtime-pt-module.js',
   'assets/js/scanner-module.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
@@ -703,8 +710,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=24.0') && idxHtml2.includes('ventilator-module.js?v=24.0'), 'index.html wires Ventilators into Ward + Study nav and loads v24.0 scripts');
-assert(swJs2.includes('mayat-hub-v24.0') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v24.0 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=25.1') && idxHtml2.includes('ventilator-module.js?v=25.1'), 'index.html wires Ventilators into Ward + Study nav and loads v25.1 scripts');
+assert(swJs2.includes('mayat-hub-v25.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v25.1 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -758,9 +765,95 @@ assert(!rawLatexRe.test(ABX.renderView().replace(/<[^>]+>/g, ' ')), 'Empiric Sep
 // Clean Interface & Branding Guardrails
 assert(!idxHtml2.includes('quickEmergencyBar') && idxHtml2.includes("HUB.navigate('crash-card')") && idxHtml2.includes('<span>Crash</span>'), 'index.html replaced 3 redundant emergency pills with single clean Crash pill');
 assert(!idxHtml2.includes('FCPaed') && !appJs2.includes('100% Grounded in Your Uploaded Library') && !appJs2.includes('FCPaed (SA)'), 'Removed all visible FCPaed (SA) Part II branding and 100% Grounded clutter');
-assert(idxHtml2.includes('On-Call Emergency') && idxHtml2.includes('Bedside Workbenches') && idxHtml2.includes('Study &amp; Practice') && idxHtml2.includes('References &amp; Profile'), 'Sidebar organized into 4 clean logical sections');
+assert(idxHtml2.includes('On-Call Emergency') && idxHtml2.includes('Bedside Workbenches') && idxHtml2.includes('Let’s Learn') && idxHtml2.includes('Exam &amp; Practice'), 'Sidebar organized cleanly with Let’s Learn section');
 
-console.log(`\n=== MAYAT STUDY HUB v24.0 PRE-DEPLOY VALIDATION ===`);
+// === v25.1: PALF, TB & HIV Corner (50 MCQs + 50 Flashcards), Personalized Animated Dashboard ===
+
+const PALF_D = sandbox.window.HUB_PALF;
+const PALF_M = sandbox.window.PALF_MODULE;
+const TBHIV_D = sandbox.window.HUB_TB_HIV_CORNER;
+const TBHIV_M = sandbox.window.TB_HIV_CORNER_MODULE;
+
+assert(PALF_D && PALF_M && PALF_D.miniExam.length === 5, 'PALF module & dataset loaded with 5 mini-exam questions');
+const nac2 = PALF_M.calcNac2Bag(15);
+assert(nac2.bag1Mg === 3000 && nac2.bag1DiluentMl === 105 && nac2.bag2Mg === 1500 && nac2.bag2DiluentMl === 210 && nac2.totalMg === 4500, 'PALF SA STG Ch. 18 2-Bag IV NAC (15 kg): 3000 mg/105 mL + 1500 mg/210 mL = 4500 mg');
+assert(PALF_M.calcGir(3, 10, 12) === 6.67, 'PALF GIR calculator (3 kg, 10% Dex, 12 mL/hr) = 6.67 mg/kg/min');
+const toxNac2 = TB.calcNac2BagSA(15);
+assert(toxNac2.bag1Mg === 3000 && toxNac2.bag2Mg === 1500 && toxNac2.totalMg === 4500, 'Tox-Blood module aligned to SA STG Ch. 18 20-hour 2-Bag IV NAC');
+
+['overview', 'aetiology', 'management', 'nac-calc', 'exam'].forEach(t => {
+  PALF_M.setTab(t);
+  const h = PALF_M.renderView();
+  assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `PALF tab '${t}' renders cleanly with zero raw LaTeX`);
+});
+
+// TB & HIV Corner 50 MCQs + 50 Flashcards
+assert(TBHIV_D && TBHIV_M, 'TB & HIV Corner dataset and module loaded');
+const hivMcqs = TBHIV_D.mcqs.filter(q => q.topic === 'hiv');
+const tbMcqs = TBHIV_D.mcqs.filter(q => q.topic === 'tb');
+assert(TBHIV_D.mcqs.length === 50 && hivMcqs.length === 25 && tbMcqs.length === 25, 'TB & HIV Corner has exactly 50 registrar MCQs (25 HIV + 25 TB)');
+const dist = [0, 0, 0, 0];
+let allBlurbsValid = true;
+TBHIV_D.mcqs.forEach(q => {
+  dist[q.correct]++;
+  if (!Array.isArray(q.options) || q.options.length !== 4) allBlurbsValid = false;
+  if (!Array.isArray(q.optionBlurbs) || q.optionBlurbs.length !== 4 || q.optionBlurbs.some(b => !b || b.length < 25)) allBlurbsValid = false;
+  if (!q.reference) allBlurbsValid = false;
+});
+assert(Math.min(...dist) >= 11 && Math.max(...dist) <= 14, `TB & HIV MCQs have balanced A/B/C/D correct distribution (${dist.join('/')})`);
+assert(allBlurbsValid, 'Every TB & HIV MCQ has 4 plausible options, 4 clinical optionBlurbs, and exact reference');
+
+const hivFcs = TBHIV_D.flashcards.filter(f => f.topic === 'hiv');
+const tbFcs = TBHIV_D.flashcards.filter(f => f.topic === 'tb');
+assert(TBHIV_D.flashcards.length === 50 && hivFcs.length === 25 && tbFcs.length === 25, 'TB & HIV Corner has exactly 50 flashcards (25 HIV + 25 TB)');
+
+// Deterministic TB & HIV Corner Calculators
+const symYes = TBHIV_M.calcTbSymptomScore(['cough', 'wtloss', 'lethargy']);
+const symNo = TBHIV_M.calcTbSymptomScore(['cough', 'lethargy']);
+assert(symYes.score === 14 && symYes.treat === true && symNo.score === 9 && symNo.treat === false, 'SA TB Symptom Score (>=11) math verified (14=treat, 9=monitor)');
+const tbmHypo = TBHIV_M.calcTbmHyponatraemia(10, 125);
+assert(tbmHypo.deficitMmol === 90 && tbmHypo.timeHours === 30 && tbmHypo.ns09Ml === 584 && tbmHypo.hs3Ml === 175, 'TBM Table 10 Hyponatraemia (10 kg, Na 125): deficit 90 mmol, 30 h, 584 mL 0.9%, 175 mL 3%');
+assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 cm, Cr 64) = 86.3 mL/min');
+
+['hiv-guide', 'tb-guide', 'mcqs', 'flashcards'].forEach(t => {
+  TBHIV_M.setTab(t);
+  const h = TBHIV_M.renderView();
+  assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `TB & HIV Corner tab '${t}' renders cleanly with zero raw LaTeX`);
+});
+
+// Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.1
+assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
+assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
+assert(idxHtml2.includes('mayat-hub-v25.1') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v25.1 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+
+
+
+// === v25.1: Haem-Onc / Endocrine / Renal Emergencies + Real Time PT ===
+const SE_D = sandbox.window.HUB_SPECIALTY_EMERGENCIES;
+const SE_M = sandbox.window.SPECIALTY_EMERGENCIES_MODULE;
+const RT_M = sandbox.window.REALTIME_PT_MODULE;
+
+assert(SE_D && SE_M && SE_D.haemOnc.length === 5 && SE_D.endocrine.length === 3 && SE_D.renalHtn.length === 3, 'Specialty Emergencies loaded (5 Haem-Onc, 3 Endocrine, 3 Renal/HTN)');
+const bsa18 = SE_M.calcBsaAndDoses(18, 108, 5);
+assert(bsa18.bsa === 0.73 && bsa18.hydroStatMg === 50 && bsa18.nephPredDailyMg === 44 && bsa18.tlsDailyMl === 2190, 'Mosteller BSA (18 kg, 108 cm, 5 y = 0.73 m²) exact TLS, Adrenal Hydrocortisone & Nephrotic Prednisone math');
+const htn8 = SE_M.calcHtn8hTarget(165, 110);
+assert(htn8.maxDrop8h === 14 && htn8.floor8h === 151, 'Hypertensive Emergency Safe 8-Hour Floor (165 → 110): max 25% drop = 14 mmHg, floor = 151 mmHg');
+['haem-onc', 'endocrine', 'renal-htn'].forEach(t => {
+  SE_M.setTab(t);
+  const h = SE_M.renderView();
+  assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `Specialty Emergencies tab '${t}' renders cleanly with zero raw LaTeX`);
+});
+
+assert(RT_M && typeof RT_M.computePatientBaseline === 'function', 'Real Time PT module loaded');
+const rtBase = RT_M.computePatientBaseline({ weightKg: 12, ageVal: 2, ageUnit: 'years', heightCm: 86, spo2: 88, glucose: 2.1, avpu: 'P' });
+assert(rtBase.maintDay === 1100 && rtBase.bolus10Ml === 120 && rtBase.dex10Ml === 24 && rtBase.flags.filter(f => f.level === 'RED').length >= 3, 'Real Time PT deterministic baseline & RED vital sign flags verified');
+const rtRefs = RT_M.retrieveLocalReferences('jaundice liver inr paracetamol', ['liver']);
+assert(rtRefs.length >= 1 && rtRefs.some(r => r.view === 'palf-guide'), 'Real Time PT local reference grounder matches verified PALF/SA STG entries');
+RT_M.runOfflineAssessment();
+const rtHtml = RT_M.renderView();
+assert(rtHtml.includes('POPIA-SAFE PAEDIATRIC BEDSIDE NOTE') && !rawLatexRe.test(rtHtml.replace(/<[^>]+>/g, ' ')), 'Real Time PT renders offline plan & SBAR note with zero raw LaTeX');
+
+console.log(`\n=== MAYAT STUDY HUB v25.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

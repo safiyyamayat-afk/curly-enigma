@@ -357,3 +357,20 @@ html.dark .bg-sky-50, html.dark .bg-indigo-50, html.dark .bg-violet-50, html.dar
 html.dark .text-teal-950, html.dark .text-indigo-950, html.dark .text-rose-950, html.dark .text-amber-950, html.dark .text-emerald-950, html.dark .text-sky-950 {
   color: #f8fafc !important;
 }
+
+
+/* === v25.0: Naushad Family Hero Subtle Motion & Teal Accent Polish === */
+@keyframes naushadFamilyFloat {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-5px) scale(1.012); }
+}
+.naushad-family-float {
+  animation: naushadFamilyFloat 5.5s ease-in-out infinite;
+  will-change: transform;
+}
+@media (prefers-reduced-motion: reduce) {
+  .naushad-family-float {
+    animation: none !important;
+    transform: none !important;
+  }
+}
