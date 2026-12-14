@@ -119,8 +119,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       }
     }
 
-    // Build unified Flashcards array dynamically (MCQ-derived immediately + Compendium cards once hub-curated.js loads)
+    // Build unified Flashcards array dynamically (MCQ-derived immediately + SA Neonatal Resus/Thompson + Compendium cards)
     const ALL_FLASHCARDS = [
+      ...((window.HUB_NEONATAL_RESUS && Array.isArray(window.HUB_NEONATAL_RESUS.flashcards)) ? window.HUB_NEONATAL_RESUS.flashcards : []),
       ...(Array.isArray(CURATED.compendium_flashcards) ? CURATED.compendium_flashcards : []),
       ...DB.questions.map(q => {
         const correctOpt = q.options.find(o => o.is_correct);
@@ -9750,7 +9751,7 @@ create policy "Users manage own progress only"
                   </select>
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Weight (kg)
-                  <input id="cgInoWeight" type="number" step="0.5" min="0.5" value="${esc(cgUi.inoWeight)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                  <input id="cgInoWeight" type="number" step="0.1" min="0.5" value="${esc(cgUi.inoWeight)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Dose (mcg/kg/min)
                   <input id="cgInoDose" type="number" step="0.05" min="0.01" value="${esc(cgUi.inoDose)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />

@@ -233,7 +233,7 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Weight (kg)</label>
-                <input type="number" min="1" max="120" step="0.5" value="${esc(state.egfrWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                <input type="number" min="1" max="120" step="0.1" value="${esc(state.egfrWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Height (cm)</label>
@@ -338,7 +338,7 @@
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-1">Weight (kg)</label>
-                  <input type="number" min="1" max="100" step="0.5" value="${esc(state.tbmWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setTbmField('tbmWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                  <input type="number" min="1" max="100" step="0.1" value="${esc(state.tbmWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setTbmField('tbmWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-1">Serum Na⁺ (mmol/L)</label>

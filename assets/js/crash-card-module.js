@@ -405,7 +405,7 @@
           <div class="flex items-center gap-2.5">
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
-              <input type="number" step="0.5" min="0.5" max="120" value="${esc(state.weightKg)}" oninput="CRASH_CARD_MODULE.setWeight(this.value)" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+              <input type="number" step="0.1" min="0.5" max="120" value="${esc(state.weightKg)}" oninput="CRASH_CARD_MODULE.setWeight(this.value)" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
             </label>
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Age (y, opt)</span>

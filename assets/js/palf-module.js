@@ -237,7 +237,7 @@
               </div>
               <div class="flex items-center gap-2">
                 <label for="palfWeightInput" class="text-xs font-bold text-slate-700">Weight (kg):</label>
-                <input id="palfWeightInput" type="number" min="1" max="150" step="0.5" value="${esc(state.weightKg)}"
+                <input id="palfWeightInput" type="number" min="1" max="150" step="0.1" value="${esc(state.weightKg)}"
                   onchange="PALF_MODULE.setWeight(this.value)"
                   class="w-24 px-2.5 py-1.5 rounded-lg border border-teal-300 bg-teal-50/40 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-teal-600" />
               </div>

@@ -357,7 +357,7 @@
             </div>
             <div class="flex items-center gap-2 bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
               <label class="text-[11px] font-bold text-teal-300 uppercase">Weight (kg):</label>
-              <input type="number" min="1" max="120" step="0.5" value="${esc(state.weightKg)}" onchange="PAED_PROTOCOLS_MODULE.setField('weightKg', this.value)" class="w-20 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-sm font-mono font-extrabold" />
+              <input type="number" min="1" max="120" step="0.1" value="${esc(state.weightKg)}" onchange="PAED_PROTOCOLS_MODULE.setField('weightKg', this.value)" class="w-20 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-sm font-mono font-extrabold" />
             </div>
           </div>
         </div>

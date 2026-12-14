@@ -275,7 +275,7 @@
             <div class="flex flex-wrap gap-2 items-end bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
               <div>
                 <label class="block text-[10px] font-bold text-teal-300 uppercase">Wt (kg)</label>
-                <input type="number" min="1" max="120" step="0.5" value="${esc(state.weightKg)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('weightKg', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
+                <input type="number" min="1" max="120" step="0.1" value="${esc(state.weightKg)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('weightKg', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
               </div>
               <div>
                 <label class="block text-[10px] font-bold text-teal-300 uppercase">Ht (cm)</label>

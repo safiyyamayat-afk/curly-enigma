@@ -26,19 +26,20 @@
   ];
 
   const AI_MODELS = [
-    { id: 'claude-sonnet-4-6', provider: 'anthropic', label: 'Anthropic Claude Sonnet 4.6 (Recommended — Deep Clinical Reasoning)' },
-    { id: 'gemini-3.8-flash', provider: 'gemini', label: 'Google Gemini 3.8 Flash (Latest Gemini)' },
-    { id: 'gemini-3.5-flash-lite', provider: 'gemini', label: 'Google Gemini 3.5 Flash Lite (Fast & Low-Cost)' },
+    { id: 'gemini-4-carbon', provider: 'gemini', label: 'Google Gemini 4 Carbon (Strongest — Auto-falls back to Hydrogen on Free Key)' },
+    { id: 'gemini-4-hydrogen', provider: 'gemini', label: 'Google Gemini 4 Hydrogen (Flagship Gemini 4 — Free & Paid)' },
+    { id: 'claude-sonnet-4-6', provider: 'anthropic', label: 'Anthropic Claude Sonnet 4.6 (Deep Clinical Reasoning)' },
+    { id: 'gemini-3.8-flash', provider: 'gemini', label: 'Google Gemini 3.8 Flash (Fast Fallback)' },
     { id: 'gpt-4o', provider: 'openai', label: 'OpenAI GPT-4o (Paid OpenAI API Key)' }
   ];
 
   let apiKeyMemory = '';
-  let defaultModelId = 'gemini-3.8-flash';
+  let defaultModelId = 'gemini-4-carbon';
   try {
     const savedKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
     if (savedKeys && savedKeys.gemini && String(savedKeys.gemini).trim().length > 10) {
       apiKeyMemory = String(savedKeys.gemini).trim();
-      defaultModelId = 'gemini-3.8-flash';
+      defaultModelId = 'gemini-4-carbon';
     } else if (savedKeys && savedKeys.claude && String(savedKeys.claude).trim().length > 10) {
       apiKeyMemory = String(savedKeys.claude).trim();
       defaultModelId = 'claude-sonnet-4-6';
@@ -398,7 +399,7 @@
     try {
       let rawText = '';
       if (modelCfg.provider === 'gemini') {
-        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite']));
+        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']));
         let lastGemErr = null;
         for (const mId of tryIds) {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
@@ -415,7 +416,7 @@
           if (!res.ok) {
             const msg = (j && j.error && j.error.message) || `Gemini HTTP ${res.status}`;
             lastGemErr = new Error(msg);
-            if (res.status === 404 || /no longer available|not found|not supported/i.test(String(msg))) continue;
+            if (res.status === 403 || res.status === 404 || res.status === 429 || /no longer available|not found|not supported/i.test(String(msg))) continue;
             throw lastGemErr;
           }
           rawText = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts)
@@ -545,7 +546,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">Weight (kg)</label>
-              <input type="number" min="0.5" max="140" step="0.5" value="${esc(state.weightKg)}" onchange="REALTIME_PT_MODULE.setField('weightKg', this.value)" class="w-full px-3 py-2 rounded-xl border border-teal-300 bg-teal-50/30 text-sm font-extrabold font-mono text-slate-900" />
+              <input type="number" min="0.5" max="140" step="0.1" value="${esc(state.weightKg)}" onchange="REALTIME_PT_MODULE.setField('weightKg', this.value)" class="w-full px-3 py-2 rounded-xl border border-teal-300 bg-teal-50/30 text-sm font-extrabold font-mono text-slate-900" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">Age</label>

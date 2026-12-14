@@ -185,7 +185,7 @@
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" min="0.5" max="120" step="0.5" value="${esc(ui.wt)}" oninput="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" min="0.5" max="120" step="0.1" value="${esc(ui.wt)}" oninput="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Dehydration Deficit</span>
               <select onchange="FLUIDS_DKA_MODULE.set('deficitPct', this.value)" ${ui.samMode ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold disabled:opacity-50">
                 <option value="0" ${ui.deficitPct === '0' ? 'selected' : ''}>0% (Maintenance only)</option>
@@ -261,7 +261,7 @@
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" min="2" max="120" step="0.5" value="${esc(ui.dkaWt)}" oninput="FLUIDS_DKA_MODULE.set('dkaWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" min="2" max="120" step="0.1" value="${esc(ui.dkaWt)}" oninput="FLUIDS_DKA_MODULE.set('dkaWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Severity</span>
               <select onchange="FLUIDS_DKA_MODULE.set('dkaSeverity', this.value)" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                 <option value="moderate" ${ui.dkaSeverity === 'moderate' ? 'selected' : ''}>Mild/Mod (5%)</option>
@@ -385,6 +385,12 @@
     openDka() { ui.tab = 'dka'; if (window.HUB) window.HUB.navigate('fluids-dka'); },
     openSam() { ui.tab = 'fluids'; ui.samMode = true; if (window.HUB) window.HUB.navigate('fluids-dka'); },
     set(k, v) { ui[k] = v; rerender(); },
+    setPatientParams(p) {
+      if (!p) return;
+      if (p.weightKg != null && Number.isFinite(Number(p.weightKg))) ui.weightKg = String(p.weightKg);
+      if (typeof p.isSam === 'boolean') ui.samMode = p.isSam;
+      if (p.isDka) ui.tab = 'dka';
+    },
     toggleSam() { ui.samMode = !ui.samMode; rerender(); },
     toggleSamOedema() { ui.samOedema = !ui.samOedema; rerender(); },
     calcFluids,

@@ -1170,7 +1170,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Child Weight (kg)</label>
-              <input type="number" step="0.5" min="1" max="120" value="${esc(state.hfncWeightKg)}" oninput="VENTILATOR_MODULE.setHfncWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900" />
+              <input type="number" step="0.1" min="1" max="120" value="${esc(state.hfncWeightKg)}" oninput="VENTILATOR_MODULE.setHfncWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900" />
             </div>
             <div class="sm:col-span-2 p-3.5 rounded-xl bg-teal-50 border border-teal-200">
               ${hfncCalc.valid ? `
@@ -1258,6 +1258,66 @@
           </div>
           <div class="text-[11px] text-slate-500">Source: ${esc(cpap.source)}</div>
         </div>
+
+        <!-- Delivery-Room Neonatal Ventilation (SA RCSA / SAPA Manual) -->
+        ${(() => {
+          const dr = window.HUB_NEONATAL_RESUS && window.HUB_NEONATAL_RESUS.deliveryRoomVentilation;
+          const spo2 = (window.HUB_NEONATAL_RESUS && window.HUB_NEONATAL_RESUS.preductalSpo2) || [];
+          const ett = (window.HUB_NEONATAL_RESUS && window.HUB_NEONATAL_RESUS.ettTable) || [];
+          if (!dr) return '';
+          return `
+            <div class="bg-white rounded-2xl border border-teal-200 p-4 sm:p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-base font-extrabold text-slate-900">${esc(dr.title)}</h3>
+                  <p class="text-xs text-slate-500">T-Piece (Neopuff PIP 20–25 / PEEP 5) vs Self-Inflating Bag, Pre-ductal SpO₂, 4 Fs, Rule of 5 Suction, Rule of Three CPR &amp; DOPES</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">${esc(dr.badge || 'SA NEONATAL RESUS')}</span>
+              </div>
+
+              ${spo2.length ? `
+                <div>
+                  <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">Pre-Ductal SpO₂ Targets (Right Hand / Ear)</div>
+                  <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-xs">
+                    ${spo2.map(s => `
+                      <div class="p-2 rounded-xl bg-teal-50 border border-teal-200 text-center">
+                        <div class="text-[11px] font-bold text-teal-800">${esc(s.time)}</div>
+                        <div class="font-extrabold text-teal-950">${esc(s.target)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                ${(dr.cards || []).map(c => `
+                  <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div class="font-extrabold text-slate-900">${esc(c.title)}</div>
+                    <ul class="list-disc pl-4 space-y-1 text-slate-700">
+                      ${(c.bullets || []).map(b => `<li>${esc(b)}</li>`).join('')}
+                    </ul>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${ett.length ? `
+                <div class="overflow-x-auto">
+                  <div class="text-[11px] font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">Neonatal ETT Size &amp; Oral Lip Depth (Weight kg + 6 cm)</div>
+                  <table class="w-full text-xs border border-slate-200 rounded-xl overflow-hidden">
+                    <thead class="bg-slate-100 text-slate-700">
+                      <tr><th class="px-3 py-1.5 text-left font-bold">Birth Weight</th><th class="px-3 py-1.5 text-left font-bold">ETT Size (Uncuffed)</th><th class="px-3 py-1.5 text-left font-bold">Lip Depth</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200 bg-white">
+                      ${ett.map(row => `<tr><td class="px-3 py-1.5 font-semibold text-slate-800">${esc(row.wt)}</td><td class="px-3 py-1.5 font-extrabold text-teal-800">${esc(row.size)}</td><td class="px-3 py-1.5 font-semibold text-slate-700">${esc(row.depth)}</td></tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : ''}
+
+              <div class="text-[11px] text-slate-500">Source: ${esc(dr.source)}</div>
+            </div>
+          `;
+        })()}
       </div>
     `;
   }
@@ -1533,7 +1593,7 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Weight (kg)</label>
-              <input type="number" step="0.5" value="${esc(state.calcWeightKg)}" oninput="VENTILATOR_MODULE.setCalcField('calcWeightKg', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" step="0.1" value="${esc(state.calcWeightKg)}" oninput="VENTILATOR_MODULE.setCalcField('calcWeightKg', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
           </div>
         </div>

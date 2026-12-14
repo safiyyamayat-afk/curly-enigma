@@ -8,7 +8,14 @@
   'use strict';
 
   const PROXY_URL_KEY = 'mayat_scanner_proxy_url_v1';
-  const MODEL_ID = 'gemini-3.8-flash';
+  const MODEL_ID = 'gemini-4-carbon';
+  const GEMINI_MODEL_OPTIONS = [
+    { id: 'auto', label: 'Auto Best (Gemini 4 Carbon → Hydrogen)' },
+    { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Strongest Vision — Paid)' },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Deep Clinical — Paid)' },
+    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Flagship — Free & Paid)' },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Fast — Free & Paid)' }
+  ];
   const KPA_TO_MMHG = 7.50062;
 
   const SESSION_PIN_KEY = 'mayat_scanner_pinned_gas_session';
@@ -133,8 +140,20 @@
   let apiKeyMemory = '';
   let claudeKeyMemory = '';
   let visionProvider = 'gemini';
+  let geminiModelPref = 'auto';
+  let speedMode = 'fast'; // 'fast' (low thinking, ~4-6s) | 'deep' (high thinking, full reasoning)
+  let lastUsedModel = 'gemini-4-hydrogen';
+  let cachedWorkingModel = '';
   let activeAbortCtrl = null;
   let userCancelled = false;
+  try {
+    const savedPref = localStorage.getItem('mayat_scanner_gemini_model_v1');
+    if (savedPref) geminiModelPref = savedPref;
+    const savedSpeed = localStorage.getItem('mayat_scanner_speed_mode_v1');
+    if (savedSpeed === 'fast' || savedSpeed === 'deep') speedMode = savedSpeed;
+    const savedWorking = localStorage.getItem('mayat_scanner_working_model_v1');
+    if (savedWorking) cachedWorkingModel = savedWorking;
+  } catch (e) {}
   try {
     const rtKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
     if (rtKeys && rtKeys.claude) claudeKeyMemory = String(rtKeys.claude).trim();
@@ -2159,39 +2178,58 @@
       return text.trim();
     }
 
-    const body = {
-      contents,
-      generationConfig: { temperature: 0.2, maxOutputTokens: 8192 }
-    };
     const useProxy = Boolean(state.proxyUrl && state.proxyUrl.trim().startsWith('http'));
     if (!useProxy && !(apiKeyMemory && apiKeyMemory.trim().length > 10)) {
       throw new Error('No live multimodal vision connection configured.');
     }
-    const candidateModels = [MODEL_ID, 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    const fastChain = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
+    const deepChain = ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const baseChain = speedMode === 'deep' ? deepChain : fastChain;
+    const candidateModels = geminiModelPref && geminiModelPref !== 'auto'
+      ? Array.from(new Set([geminiModelPref, ...baseChain]))
+      : Array.from(new Set([...(cachedWorkingModel && speedMode === 'fast' ? [cachedWorkingModel] : []), ...baseChain]));
     let lastErr = null;
     for (let idx = 0; idx < candidateModels.length; idx++) {
       if (userCancelled) throw new Error('Analysis cancelled.');
       const mId = candidateModels[idx];
-      setAnalyzingStatus(`Calling ${mId} (${idx + 1}/${candidateModels.length})…`);
+      const timeoutMs = /carbon|neon/.test(mId) ? 35000 : 22000;
+      setAnalyzingStatus(`Calling ${mId}${speedMode === 'fast' ? ' (Fast)' : ''} (${idx + 1}/${candidateModels.length})…`);
       const url = useProxy
         ? state.proxyUrl.trim()
         : `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;
-      const fetchBody = useProxy ? { model: mId, body } : body;
+      const makeBody = (withThinking) => {
+        const genCfg = { temperature: 0.2, maxOutputTokens: speedMode === 'fast' ? 4096 : 8192 };
+        if (withThinking) {
+          genCfg.thinkingConfig = { thinkingLevel: speedMode === 'fast' ? 'low' : 'high' };
+        }
+        const b = { contents, generationConfig: genCfg };
+        return useProxy ? { model: mId, body: b } : b;
+      };
       const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       activeAbortCtrl = ctrl;
-      const tmr = ctrl ? setTimeout(() => ctrl.abort(), 25000) : null;
+      const tmr = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
       try {
-        const resp = await fetch(url, {
+        let resp = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: ctrl ? ctrl.signal : undefined,
-          body: JSON.stringify(fetchBody)
+          body: JSON.stringify(makeBody(true))
         });
-        const data = await resp.json().catch(() => ({}));
+        let data = await resp.json().catch(() => ({}));
+        // If a model rejects thinkingConfig with HTTP 400, immediately retry without thinkingConfig
+        if (!resp.ok && resp.status === 400 && /thinking/i.test(JSON.stringify(data))) {
+          resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: ctrl ? ctrl.signal : undefined,
+            body: JSON.stringify(makeBody(false))
+          });
+          data = await resp.json().catch(() => ({}));
+        }
         if (!resp.ok) {
           const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
           lastErr = new Error(`Vision API error (${mId}): ${msg}`);
-          if (resp.status === 404 || resp.status === 429 || resp.status === 500 || resp.status === 503 || /no longer available|not found|not supported|overloaded|quota/i.test(String(msg))) continue;
+          if (resp.status === 403 || resp.status === 404 || resp.status === 429 || resp.status === 500 || resp.status === 503 || /no longer available|not found|not supported|overloaded|quota|billing|free tier|permission|access/i.test(String(msg))) continue;
           throw lastErr;
         }
         const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
@@ -2200,15 +2238,18 @@
           lastErr = new Error(`Vision API (${mId}) returned an empty response.`);
           continue;
         }
+        lastUsedModel = mId;
+        cachedWorkingModel = mId;
+        try { localStorage.setItem('mayat_scanner_working_model_v1', mId); } catch (_) {}
         return text.trim();
       } catch (e) {
         if (userCancelled) throw new Error('Analysis cancelled.');
         if (e && e.name === 'AbortError') {
-          lastErr = new Error(`Gemini Vision (${mId}) timed out after 25 s.`);
+          lastErr = new Error(`Gemini Vision (${mId}) timed out after ${Math.round(timeoutMs / 1000)} s.`);
           continue;
         }
         lastErr = e;
-        if (!/404|429|500|503|no longer available|not found|overloaded|timed out|empty response/i.test(String(e.message || ''))) throw e;
+        if (!/403|404|429|500|503|no longer available|not found|overloaded|quota|billing|free tier|timed out|empty response/i.test(String(e.message || ''))) throw e;
       } finally {
         if (tmr) clearTimeout(tmr);
         if (activeAbortCtrl === ctrl) activeAbortCtrl = null;
@@ -2225,12 +2266,13 @@
   }
 
   function parseSixCardResponse(aiText) {
-    const clean = san().sanitiseText(String(aiText || '').replace(/```json_(?:bg|labs)[\s\S]*?```/gi, ''));
+    const clean = san().sanitiseText(String(aiText || '').replace(/```json_(?:bg|labs|ecg|imaging)[\s\S]*?```/gi, ''));
     const grab = (headingRe) => {
       const m = clean.match(headingRe);
       return m ? m[1].trim() : '';
     };
     return {
+      primaryDiagnosis: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:1\.\s*)?Primary Diagnosis\**[:\s]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:2\.\s*)?What This Means)|$)/i),
       whatThisMeans: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:2\.\s*)?What This Means\**[:\s]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:3\.\s*)?Immediate Actions)|$)/i) || clean,
       immediateActions: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:3\.\s*)?Immediate Actions[^\n]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:4\.\s*)?What Treatment Aims)|$)/i),
       treatmentAims: grab(/(?:^|\n)\s*(?:#{1,3}\s*|\*\*)?(?:4\.\s*)?What Treatment Aims[^\n]*\n([\s\S]*?)(?=(?:\n\s*(?:#{1,3}\s*|\*\*)?(?:5\.\s*)?Ward Notes)|$)/i),
@@ -2329,8 +2371,9 @@
         'MASTER PERSONA ("YOU ARE ME"): You ARE the senior South African Paediatrician (FCPaed / Consultant level) running the ward inside Mayat Study Hub. You have memorised Nelson’s Essentials of Paediatrics (7th Ed), SA Paediatric Hospital Level STG & EML (5th Ed), SA APLS (7th Ed), Bara PICU Protocols, SA NDoH 2026 HIV / 2024 TB guidelines, the Paediatric ECG Book (Park/Deal/Mikrou), Neonatal/X-Ray Imaging Notes, and the registrar flashcards/MCQs.',
         '- SENIOR SPECIALIST VOICE (ZERO UPWARD ESCALATION): You are the senior paediatric clinician making the call. NEVER advise escalating to or consulting a senior colleague. State exact bedside decisions, investigations, or subspecialty consults (echocardiography, paediatric surgery, PICU bed) directly.',
         '- STRICT DATA DISCIPLINE (ZERO INVENTED STORIES): Reason strictly from the vitals, labs, tracing/film, and history entered. NEVER invent unmentioned diagnoses, tumour stories, or textbook tangents. If critical context is missing (age on ECG, FiO₂ on ABG, shock status), state the exact assumption or ask 1–2 sharp bedside questions.',
-        '- CRITIQUE AUTOMATED MACHINE ERRORS FIRST: Explicitly call out adult-calibrated machine misreads (e.g., "extreme tachycardia" at 153 bpm in a 10-week-old), limb-lead reversal, AP supine CTR magnification, or haemolysed K⁺.',
-        '- UNIVERSAL OUTPUT CONTRACT: Lead with Diagnosis & Clinical Impression first, connect the dots interpretively across parameters, restrict differentials strictly to a Diagnosis | Mechanism list that fits THIS patient, give exact SA STG/APLS weight-based recipes (mL, mg, U/h + ward dilutions + SAM/Renal lockouts), and finish with 1–2 sharp bedside correlation questions and a crisp ward note.',
+        '- MOST OBVIOUS DIAGNOSIS FIRST (VISUAL & DATA LOCK-IN): Inspect the actual image/tracing/numbers with fresh senior specialist eyes BEFORE mentioning any technical caveat. Immediately lock onto and state the SINGLE MOST OBVIOUS, GLARING PRIMARY DIAGNOSIS in line 1 (e.g., Dextrocardia / situs inversus, tension pneumothorax, large pleural effusion/white-out, congenital diaphragmatic hernia, pneumoperitoneum, boot-shaped heart, SVT, complete heart block, severe DKA, hyperkalaemia, critical hypoglycaemia, severe anaemia). NEVER bury or explain away an obvious anatomical or physiological abnormality under generic excuses like "AP supine magnification" or "prominent thymus".',
+        '- CRITIQUE GENUINE MACHINE/TECHNICAL ERRORS ONLY WHEN ACTUALLY PRESENT: Call out adult-calibrated ECG machine misreads, limb-lead reversal, film L/R marker reversal, or haemolysed K⁺ ONLY when directly supported by the image/data.',
+        '- UNIVERSAL OUTPUT CONTRACT: Lead with 1. Primary Diagnosis (the single most obvious finding in bold), then connect the dots interpretively across parameters, restrict differentials strictly to a Diagnosis | Mechanism list that fits THIS patient, give exact SA STG/APLS weight-based recipes (mL, mg, U/h + ward dilutions + SAM/Renal lockouts), and finish with 1–2 sharp bedside correlation questions and a crisp ward note.',
         'STRICT FORMATTING RULES:',
         '- ZERO raw LaTeX: NEVER output $, $$, \\text{}, \\frac, ^, or _. Always use clean Unicode: pCO₂, HCO₃⁻, Na⁺, K⁺, Ca²⁺, SpO₂, QTc, mmol/L, mmHg, ≤, ≥, ×, ±.',
         '- Be crisp, scannable, and bedside-ready for a phone screen. No fluff, no repeated intros, no repeated disclaimers.',
@@ -2339,7 +2382,7 @@
         ['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat) ? '- If reading lab values from an image, include a ```json_labs [{"test","value","unit","refRange"}]``` block with ONLY printed values and printed lab intervals.' : '',
         '- PERSONA: The user is a SENIOR PAEDIATRIC REGISTRAR / CONSULTANT. Write directly as the senior paediatric specialist — never advise escalating to or consulting a senior colleague.',
         (effectiveCat === 'ecg' || effectiveCat === 'document') ? '- If the image is a 12-lead ECG tracing (even if category was auto-detected): perform a COMPLETE, IN-DEPTH, INTERPRETIVE SENIOR PAEDIATRIC ECG REVIEW grounded in the uploaded Paediatric ECG Book (Park / Deal / Mikrou 2021). Start immediately with Diagnosis / Clinical Impression, explicitly critique any inappropriate adult-calibrated machine printout (e.g., "extreme tachycardia" in a neonate/infant), check for limb-lead reversal (e.g., negative I & II + positive aVR + preserved precordial progression = RA-LL reversal), contextualise V1 R-wave dominance vs V1 T-wave polarity for age, and include a ```json_ecg {"hr":"","pr":"","qrs":"","qt":"","axis":"","speed":"","calibration":"","rhythm":"","pWaveDuration":"","pWaveAxis":"","pMorphology":"","qWaves":"","rV1mm":"","sV1mm":"","rV6mm":"","sV6mm":"","rsrV1":"","stSegment":"","tWaveV1":"","tWaveV5V6":"","uWaves":"","deltaWave":"","stT":"","leadReversal":"","patternImpression":"","machineCritique":"","differentials":[{"dx":"","mech":""}],"clinicalQuestions":""}``` block with ONLY clearly measurable values.' : '',
-        effectiveCat === 'cxr' ? '- For paediatric X-Ray images (CXR, Abdominal, MSK): perform a COMPLETE, IN-DEPTH, POINT-BY-POINT 7-domain review using the uploaded Paediatric X-Ray & Neonatal Imaging notes (1. I LOVE RICE technical quality/AP vs PA/rotation/inspiration/penetration, 2. Lines & Tubes tips [ETT T2-T3, NGT, UVC T8-T9, UAC T6-T9 or L3-L4], 3. Airway/Mediastinum/Thymus sail sign vs SA TB doughnut lymphadenopathy, 4. Cardiac CTR & CHD silhouettes, 5. Lung/Bowel/Bone patterns [RDS/TTN/MAS/TB/NEC/Volvulus/Salter-Harris/NAI], 6. Pleura/CP angles/Diaphragm/CDH, 7. Bones/Soft tissues/Blind spots). NEVER fabricate unseen findings. Include a ```json_imaging {"studyType":"cxr|axr|msk","projection":"","rotation":"","inspiration":"","penetration":"","linesTubes":"","airwayMediastinum":"","heartCtr":"","lungsParenchyma":"","pleuraDiaphragm":"","bonesSoftTissue":"","impression":""}``` block with ONLY clearly observable details.' : '',
+        (effectiveCat === 'cxr' || effectiveCat === 'document') ? '- IF THE IMAGE IS A PAEDIATRIC X-RAY / RADIOGRAPH (CXR, AXR, MSK — even if category was Auto-Detect): FIRST lock onto the single most obvious anatomical abnormality — explicitly check CARDIAC POSITION & VISCERAL SITUS (is the heart/apex on the RIGHT side = DEXTROCARDIA? Check gastric bubble & liver shadow for situs inversus totalis vs situs solitus/heterotaxy, and verify film L/R orientation/reversal), then trachea/mediastinal shift, pneumothorax, white-out/effusion/collapse, CDH/bowel in chest, free air, lung pattern (RDS/TTN/MAS/TB/pneumonia), lines/tubes (ETT T2-T3, NGT, UVC T8-T9, UAC T6-T9 or L3-L4), and bones/soft tissues. NEVER mislabel a right-sided heart as a normal thymus or AP magnification! Include a ```json_imaging {"studyType":"cxr|axr|msk","projection":"","rotation":"","inspiration":"","penetration":"","linesTubes":"","airwayMediastinum":"","heartCtr":"","lungsParenchyma":"","pleuraDiaphragm":"","bonesSoftTissue":"","impression":""}``` block with ONLY clearly observable details.' : '',
         effectiveCat === 'document' ? '- For non-ECG clinical documents / textbook pages: extract key facts, thresholds, and tables concisely; explicitly flag any conflict with South African Paediatric STG & EML.' : '',
         '',
         'DETERMINISTIC JAVASCRIPT CALCULATIONS (AUTHORITATIVE NUMERICAL TRUTH — DO NOT CONTRADICT):',
@@ -2347,8 +2390,9 @@
         '',
         kb.promptContext,
         '',
-        'OUTPUT USING EXACTLY THESE 4 HEADINGS (Data tables, recipes & references are rendered deterministically alongside):',
-        '2. What This Means (LEAD WITH DIAGNOSIS & CLINICAL IMPRESSION FIRST, critique any machine/artefact error, then connect the dots interpretively and give a focused Diagnosis | Mechanism differential strictly matching THIS patient)',
+        'OUTPUT USING EXACTLY THESE 5 HEADINGS (Data tables, recipes & references are rendered deterministically alongside):',
+        '1. Primary Diagnosis (STATE THE SINGLE MOST OBVIOUS DIAGNOSIS IMMEDIATELY IN BOLD on line 1 + 1–2 crisp sentences explaining why it is unmistakable from this image/data — e.g., **Dextrocardia (right-sided cardiac apex)**, **Severe DKA**, **Probable Sinus Rhythm with RA–LL Lead Reversal & Possible RVH**)',
+        '2. What This Means (Systematic interpretive reasoning connecting the dots across findings + focused Diagnosis | Mechanism differential strictly matching THIS patient)',
         '3. Immediate Actions — What To Do Right Now (Exact senior bedside action plan & SA STG/APLS weight-based recipes in mL/mg/U/h with ward mixing dilutions and SAM/Renal lockouts)',
         '4. What Treatment Aims To Do (Overall impression summary: reassuring findings vs caveats, plus 1–2 sharp targeted bedside correlation questions)',
         '5. Ward Notes To Make (Crisp, copyable senior ward note — zero patient identifiers)',
@@ -2389,8 +2433,11 @@
           localResult.alerts = refreshedLab.critical.map(c => ({ level: 'CRITICAL', code: 'LAB_CRIT', text: `Critical value: ${c.parameter} = ${c.result} (Ref: ${c.refRange})` }));
         }
       }
-      if (effectiveCat === 'cxr') {
-        const imgJson = extractJsonBlock(aiText, 'json_imaging');
+      const maybeImgJson = extractJsonBlock(aiText, 'json_imaging');
+      if (effectiveCat === 'cxr' || (maybeImgJson && typeof maybeImgJson === 'object' && (maybeImgJson.impression || maybeImgJson.heartCtr || maybeImgJson.lungsParenchyma))) {
+        effectiveCat = 'cxr';
+        localResult.modality = 'cxr';
+        const imgJson = maybeImgJson;
         if (imgJson && typeof imgJson === 'object') {
           Object.keys(imgJson).forEach(k => {
             if (imgJson[k] != null && String(imgJson[k]).trim() !== '') state.imagingValues[k] = String(imgJson[k]).trim();
@@ -2430,8 +2477,9 @@
       state.result = {
         ...localResult,
         mode: 'vision',
-        model: visionProvider === 'claude' ? 'claude-sonnet-4-6' : MODEL_ID,
+        model: visionProvider === 'claude' ? 'claude-sonnet-4-6' : (lastUsedModel || MODEL_ID),
         cards: {
+          primaryDiagnosis: parsedCards.primaryDiagnosis || '',
           whatThisMeans: parsedCards.whatThisMeans || localResult.cards.whatThisMeans,
           immediateActions: parsedCards.immediateActions || localResult.cards.immediateActions,
           treatmentAims: parsedCards.treatmentAims || localResult.cards.treatmentAims,
@@ -2464,7 +2512,8 @@
       try {
         const rot = ((fileObj.rotation || 0) % 360 + 360) % 360;
         const swap = rot === 90 || rot === 270;
-        const preScale = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1));
+        const maxDim = speedMode === 'fast' ? 1024 : 1280;
+        const preScale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
         const drawW = Math.max(1, Math.round((img.width || 1) * preScale));
         const drawH = Math.max(1, Math.round((img.height || 1) * preScale));
         const fullW = swap ? drawH : drawW;
@@ -2493,7 +2542,7 @@
           octx.fillStyle = '#000000';
           (fileObj.redactions || []).forEach(r => octx.fillRect(r.x * out.width, r.y * out.height, r.w * out.width, r.h * out.height));
         }
-        const url = out.toDataURL('image/jpeg', 0.85);
+        const url = out.toDataURL('image/jpeg', speedMode === 'fast' ? 0.80 : 0.86);
         fileObj.editedDataUrl = (url && url.length > 64) ? url : fileObj.rawDataUrl;
       } catch (e) {
         fileObj.editedDataUrl = fileObj.rawDataUrl;
@@ -2882,7 +2931,7 @@
             </div>
             <label class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-xl">
               <span>Wt (kg):</span>
-              <input type="number" step="0.1" min="0.5" max="150" value="${esc(state.bgWeight || (window.WARD_BEDS_MODULE && window.WARD_BEDS_MODULE.getActiveBed()?.weightKg) || '')}" placeholder="10" onchange="SCANNER_MODULE.setBgWeight(this.value)" class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white font-mono text-xs text-teal-900" />
+              <input type="text" inputmode="decimal" autocomplete="off" value="${esc(state.bgWeight || (window.WARD_BEDS_MODULE && window.WARD_BEDS_MODULE.getActiveBed()?.weightKg) || '')}" placeholder="10" oninput="SCANNER_MODULE.setBgWeight(this.value, false)" onchange="SCANNER_MODULE.setBgWeight(this.value, true)" class="w-16 px-1.5 py-0.5 rounded-lg border border-slate-300 bg-white font-mono text-xs text-teal-900" />
             </label>
           </div>
           ${aCards.length ? `
@@ -3245,6 +3294,19 @@
 
     return `
       <div class="space-y-4">
+        ${res.cards && res.cards.primaryDiagnosis ? `
+          <!-- PRIMARY DIAGNOSIS (MOST OBVIOUS FINDING FIRST) -->
+          <div class="bg-white rounded-2xl border-2 border-teal-600 shadow-sm p-4 sm:p-5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded-lg bg-teal-700 text-white text-[10px] font-extrabold uppercase tracking-wider">Primary Diagnosis</span>
+                <span class="text-[11px] font-bold text-teal-800">Most Obvious Finding First</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-teal-50 text-teal-800 border border-teal-200">${esc(res.model || 'Gemini 4')}</span>
+            </div>
+            <div class="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">${san().renderHtml(res.cards.primaryDiagnosis)}</div>
+          </div>
+        ` : ''}
         <!-- CARD 1: RESULTS SNAPSHOT (ABNORMAL FIRST) -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3597,9 +3659,20 @@
                   <button type="button" onclick="SCANNER_MODULE.setClaudeKey(document.getElementById('scannerClaudeKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">Connect</button>
                 </div>
               ` : `
-                <div class="flex gap-2">
-                  <input type="password" id="scannerApiKeyInput" value="${esc(apiKeyMemory)}" placeholder="Paste Gemini API Key (RAM only — never saved)" onchange="SCANNER_MODULE.setApiKey(this.value)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
-                  <button type="button" onclick="SCANNER_MODULE.setApiKey(document.getElementById('scannerApiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Connect</button>
+                <div class="space-y-1.5">
+                  <div class="flex gap-2">
+                    <input type="password" id="scannerApiKeyInput" value="${esc(apiKeyMemory)}" placeholder="Paste Gemini API Key (saved locally)" onchange="SCANNER_MODULE.setApiKey(this.value)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+                    <button type="button" onclick="SCANNER_MODULE.setApiKey(document.getElementById('scannerApiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Connect</button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <select onchange="SCANNER_MODULE.setGeminiModel(this.value)" class="flex-1 min-w-[160px] px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-semibold text-slate-700">
+                      ${GEMINI_MODEL_OPTIONS.map(o => `<option value="${o.id}" ${geminiModelPref === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+                    </select>
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+                      <button type="button" onclick="SCANNER_MODULE.setSpeedMode('fast')" class="px-2 py-0.5 rounded-md ${speedMode === 'fast' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-700'}">⚡ Fast (~5s)</button>
+                      <button type="button" onclick="SCANNER_MODULE.setSpeedMode('deep')" class="px-2 py-0.5 rounded-md ${speedMode === 'deep' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700'}">Deep</button>
+                    </div>
+                  </div>
                 </div>
               `}
               <input type="url" value="${esc(state.proxyUrl)}" placeholder="Or optional Cloudflare Worker Proxy URL" onchange="SCANNER_MODULE.setProxyUrl(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
@@ -3673,7 +3746,7 @@
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">Weight (kg)</span>
-                    <input type="number" step="0.1" min="0.4" value="${esc(state.bgWeight)}" placeholder="e.g. 3.5" oninput="SCANNER_MODULE.setBgWeight(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
+                    <input type="text" inputmode="decimal" autocomplete="off" value="${esc(state.bgWeight)}" placeholder="e.g. 37.2" oninput="SCANNER_MODULE.setBgWeight(this.value, false)" onchange="SCANNER_MODULE.setBgWeight(this.value, true)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
                   </label>
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">FiO₂ (%)</span>
@@ -3681,7 +3754,7 @@
                   </label>
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">MAP (cmH₂O, opt)</span>
-                    <input type="number" step="0.5" min="2" max="40" value="${esc(state.bgMap)}" placeholder="for OI" oninput="SCANNER_MODULE.setBgMap(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
+                    <input type="text" inputmode="decimal" autocomplete="off" value="${esc(state.bgMap)}" placeholder="for OI" oninput="SCANNER_MODULE.setBgMap(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
                   </label>
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">Age (opt)</span>
@@ -3728,7 +3801,7 @@
 
               <div class="flex gap-2">
                 <button type="button" onclick="SCANNER_MODULE.analyze()" ${state.analyzing ? 'disabled' : ''} class="flex-1 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-extrabold shadow">
-                  <span id="scannerAnalyzeBtnText">${state.analyzing ? esc(state.analyzingStatus || 'Analyzing…') : (visionReady ? (visionProvider === 'claude' ? 'Analyze with Claude Sonnet + SA STG' : 'Analyze with Gemini 3.8 Flash + SA STG') : 'Analyze with Deterministic SA Engine')}</span>
+                  <span id="scannerAnalyzeBtnText">${state.analyzing ? esc(state.analyzingStatus || 'Analyzing…') : (visionReady ? (visionProvider === 'claude' ? 'Analyze with Claude Sonnet + SA STG' : 'Analyze with Gemini 4 Vision + SA STG') : 'Analyze with Deterministic SA Engine')}</span>
                 </button>
                 ${state.analyzing
                   ? `<button type="button" onclick="SCANNER_MODULE.cancelAnalyze()" class="px-3 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">Cancel</button>`
@@ -3769,6 +3842,17 @@
     setField(k, v) { state[k] = v; },
     setPrivacy(v) { state.privacyConfirmed = !!v; state.errorMsg = ''; rerender(); },
     setProvider(p) { visionProvider = (p === 'claude') ? 'claude' : 'gemini'; state.errorMsg = ''; rerender(); },
+    setGeminiModel(m) {
+      geminiModelPref = String(m || 'auto');
+      try { localStorage.setItem('mayat_scanner_gemini_model_v1', geminiModelPref); } catch (e) {}
+      state.errorMsg = '';
+      rerender();
+    },
+    setSpeedMode(mode) {
+      speedMode = (mode === 'deep') ? 'deep' : 'fast';
+      try { localStorage.setItem('mayat_scanner_speed_mode_v1', speedMode); } catch (e) {}
+      rerender();
+    },
     setApiKey(k) {
       apiKeyMemory = String(k || '').trim();
       try {
@@ -3839,7 +3923,7 @@
     setBgSampleType(t) { state.bgSampleType = t; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
     setBgRespSupport(s) { state.bgRespSupport = s; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
     toggleBgModifier(m) { state.bgModifiers[m] = !state.bgModifiers[m]; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
-    setBgWeight(w) { state.bgWeight = String(w || '').trim(); if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
+    setBgWeight(w, commit) { state.bgWeight = String(w == null ? '' : w).replace(',', '.').trim(); if (commit && state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } },
     toggleAbgRecipe(key) { state.activeAbgRecipeKey = (state.activeAbgRecipeKey === key) ? null : key; rerender(); },
     copyAbgRecipe(key) {
       const list = buildAbgCorrectionRecipes(state.bgValues || {}, state.bgWeight);

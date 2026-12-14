@@ -66,6 +66,18 @@
       topic: 'Status Epilepticus Escalation & Adolescent Caps',
       saRule: 'SA Paediatric STG: Phenobarbitone max 600 mg (STG) vs 1000 mg (Bara PICU / APLS 7e); Levetiracetam max 4500 mg (STG) vs 3000 mg (APLS 7e); APLS 7e uses IV Lorazepam/Midazolam first-line and PR Diazepam 0.5 mg/kg (max 20 mg) when no IV access.',
       intlDiff: 'Where STG, Bara PICU, and APLS 7e differ on agent order or adolescent caps, follow SA STG first and verify with senior/unit protocol.'
+    },
+    {
+      re: /\b(hie|thompson|sarnat|hypoxic[ -]?ischaemic|encephalopathy|cooling|therapeutic hypothermia|asphyxia)\b/i,
+      topic: 'South African Thompson Score for HIE (Not Sarnat)',
+      saRule: 'South Africa uses the 9-sign Thompson Score (max 22: Tone, Consciousness, Fits, Posture, Moro, Grasp, Suck, Respiration, Fontanelle; 0 Normal, 1–10 Mild, 11–14 Moderate, 15–22 Severe). SA therapeutic hypothermia eligibility: Thompson ≥ 7 within 6 hours of life (≥ 36 wks), cool 33–34°C × 72 h, rewarm over 4 h, maintain HGT 2.6–8 mmol/L.',
+      intlDiff: 'US/UK guidelines often default to modified Sarnat staging; in South African practice always score and report the Thompson Score.'
+    },
+    {
+      re: /\b(neonatal resus|neopuff|t-piece|pre-ductal|meconium|uvc|apgar|rule of 5|rule of three|naloxone|dopes|cdh)\b/i,
+      topic: 'SA Neonatal Resuscitation Manual (SAPA / RCSA / USANA 6th Ed)',
+      saRule: 'Delayed cord clamping 30–60 s (no milking); normothermia 36.5–37.5°C (VLBW < 1500 g plastic wrap without drying); Rule of 5 suction (mouth then nose, 5 cm, 5 s, ≤ 100 mmHg); Neopuff PIP 20–25 / PEEP 5 (21% term, 30–40% preterm) guided by right-hand pre-ductal SpO₂; Rule of Three 3:1 CPR (HR < 60 after 30 s effective PPV); ETT depth Wt+6 cm; Adrenaline 1:10 000 IV/UVC 0.1–0.3 mL/kg (ETT 1 mL/kg); 4.25% NaHCO₃ 2 mL/kg slow IV push prolonged arrest only (never ETT); Adult Naloxone 0.4 mg/mL (never Neonatal Narcan); SA ethics (> 600 g resus vs < 1000 g NICU ventilation cut-off).',
+      intlDiff: 'Follow SAPA/RCSA SA Neonatal Resuscitation Manual drug dilutions (4.25% NaHCO₃, Adult Naloxone 0.4 mg/mL) and local SA resuscitation viability ethics.'
     }
   ];
 
