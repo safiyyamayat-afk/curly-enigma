@@ -11,6 +11,26 @@
   const MODEL_ID = 'gemini-3.5-flash-lite';
   const KPA_TO_MMHG = 7.50062;
 
+  const SESSION_PIN_KEY = 'mayat_scanner_pinned_gas_session';
+  const RESP_SUPPORT_OPTIONS = [
+    { id: 'room_air', label: 'Room Air' },
+    { id: 'low_flow', label: 'Nasal Prongs / Face Mask' },
+    { id: 'cpap_hfnc', label: 'CPAP / HFNC' },
+    { id: 'conv_vent', label: 'Conventional Ventilator' },
+    { id: 'hfov', label: 'Oscillator (HFOV)' }
+  ];
+  const SAMPLE_TYPE_OPTIONS = [
+    { id: 'arterial', label: 'Arterial' },
+    { id: 'venous', label: 'Venous' },
+    { id: 'capillary', label: 'Capillary' }
+  ];
+  const PHYS_MODIFIER_OPTIONS = [
+    { id: 'neonate', label: 'Neonate' },
+    { id: 'dka', label: 'DKA' },
+    { id: 'sam', label: 'SAM' },
+    { id: 'cyanotic_chd', label: 'Cyanotic CHD' }
+  ];
+
   const CATEGORIES = [
     { id: 'auto',          label: 'Auto-Detect Material',                  short: 'Auto-Detect' },
     { id: 'blood_gas',     label: '1. Blood Gas & Acid-Base (ABG / VBG)',  short: 'Blood Gas' },
@@ -131,6 +151,11 @@
     bgSampleType: 'arterial',
     bgAltitude: 'highveld',
     bgFio2: '21',
+    bgRespSupport: 'room_air',
+    bgWeight: '',
+    bgAge: '',
+    bgModifiers: { neonate: false, dka: false, sam: false, cyanotic_chd: false },
+    pinnedGas: null,
     bgDet: null,
     labRows: [],
     labMeta: { age: '', date: '' },
@@ -454,9 +479,25 @@
 
     const missing = BLOOD_GAS_FIELDS.filter(f => num(v[f.key]) == null).map(f => f.label);
 
+    if ((opts && opts.sampleType !== 'venous' && opts && opts.sampleType !== 'capillary') && po2 !== null && num(opts && opts.fio2) >= 21) {
+      const fVal = num(opts.fio2);
+      const pf = Math.round(po2 / (fVal / 100));
+      calculations.push({
+        label: 'P/F Ratio (Arterial)',
+        result: `${pf} mmHg`,
+        formula: 'PaO₂ / FiO₂',
+        inputs: `${round1(po2)} mmHg ÷ ${round2(fVal / 100)}`,
+        status: pf < 100 ? 'CRITICAL' : (pf < 300 ? 'HIGH' : 'NORMAL')
+      });
+    }
+
     return {
       valid: rows.length > 0,
       unit,
+      raw: v,
+      pco2MmHg: pco2,
+      po2MmHg: po2,
+      isSevereLactate: lac !== null && lac >= 4.0,
       rows,
       calculations,
       ag,
@@ -975,6 +1016,384 @@
     };
   }
 
+
+  // ============================================================================
+  // FINAL ABG / VBG OVERRIDE — RESPIRATORY SUPPORT MATRIX, DRUG DOSING & 5 GUARDRAILS
+  // ============================================================================
+  function loadPinnedGasSession() {
+    if (state.pinnedGas) return state.pinnedGas;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        const raw = sessionStorage.getItem(SESSION_PIN_KEY);
+        if (raw) { state.pinnedGas = JSON.parse(raw); return state.pinnedGas; }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function pinCurrentGasSession() {
+    if (!state.bgValues || !Object.keys(state.bgValues).length) return;
+    const snap = {
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      sampleType: state.bgSampleType,
+      respSupport: state.bgRespSupport,
+      values: { ...state.bgValues }
+    };
+    state.pinnedGas = snap;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(SESSION_PIN_KEY, JSON.stringify(snap));
+    } catch (e) {}
+    rerender();
+  }
+
+  function clearPinnedGasSession() {
+    state.pinnedGas = null;
+    try {
+      if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(SESSION_PIN_KEY);
+    } catch (e) {}
+    if (state.result && state.result.modality === 'blood_gas') {
+      const kb = state.result.kb || (window.SCANNER_KB ? window.SCANNER_KB.retrieve('blood gas', 'blood_gas') : { allowedReferences: [] });
+      state.result = buildSixCardsLocal('blood_gas', state.clinicalContext + '\n' + state.pastedText, kb);
+    }
+    rerender();
+  }
+
+  function computeGasTrend(currVals) {
+    const pinned = loadPinnedGasSession();
+    if (!pinned || !pinned.values) return null;
+    const keys = [
+      { k: 'ph', label: 'pH', dec: 3, goodDir: 'up' },
+      { k: 'pco2', label: 'pCO₂', dec: 1, goodDir: 'down' },
+      { k: 'hco3', label: 'HCO₃⁻', dec: 1, goodDir: 'up' },
+      { k: 'lac', label: 'Lactate', dec: 1, goodDir: 'down' },
+      { k: 'na', label: 'Na⁺', dec: 1, goodDir: 'neutral' },
+      { k: 'k', label: 'K⁺', dec: 1, goodDir: 'down' }
+    ];
+    const deltas = {};
+    let improving = 0;
+    let worsening = 0;
+    keys.forEach(item => {
+      const c = num(currVals[item.k]);
+      const p = num(pinned.values[item.k]);
+      if (c === null || p === null) return;
+      const diff = Number((c - p).toFixed(item.dec));
+      if (Math.abs(diff) < (item.k === 'ph' ? 0.01 : 0.2)) {
+        deltas[item.k] = { diff: 0, arrow: '→', text: '→ unchanged' };
+      } else {
+        const up = diff > 0;
+        const sign = up ? '+' : '';
+        deltas[item.k] = { diff, arrow: up ? '↑' : '↓', text: `${up ? '↑' : '↓'} ${sign}${diff}` };
+        if (item.goodDir === 'up') { if (up) improving++; else worsening++; }
+        else if (item.goodDir === 'down') { if (!up) improving++; else worsening++; }
+      }
+    });
+    const direction = worsening > improving ? 'DETERIORATING' : (improving > worsening ? 'IMPROVING' : 'MIXED / STABLE');
+    return { pinnedAt: pinned.timestamp, deltas, direction };
+  }
+
+  function buildRespiratoryGuidance(det, opts) {
+    const support = opts.respSupport || 'room_air';
+    const sampleType = opts.sampleType || 'arterial';
+    const mods = opts.modifiers || {};
+    const isVenOrCap = sampleType === 'venous' || sampleType === 'capillary';
+    const isNeonate = !!(mods.neonate || det.isNeonatalContext);
+    const isCyanotic = !!mods.cyanotic_chd;
+    const trend = opts.trend || null;
+
+    const ph = num(det.raw && det.raw.ph);
+    const pco2 = det.pco2MmHg;
+    const po2 = det.po2MmHg;
+    const fio2 = num(opts.fio2) || 21;
+    const pfRatio = (!isVenOrCap && po2 !== null && fio2 >= 21) ? Math.round(po2 / (fio2 / 100)) : null;
+
+    const hypercapnic = pco2 !== null && (isVenOrCap ? pco2 > 50 : pco2 > 45);
+    const severeHypercapnia = pco2 !== null && (isVenOrCap ? pco2 > 60 : pco2 > 55);
+    const hypocapnic = pco2 !== null && pco2 < 32 && (ph === null || ph >= 7.35);
+    const acidotic = ph !== null && ph < 7.25;
+    const profoundAcidosis = ph !== null && ph < 7.15;
+    const hypoxic = !isVenOrCap && po2 !== null && (isCyanotic ? po2 < 32 : po2 < 60);
+    const hyperoxic = !isVenOrCap && po2 !== null && (isNeonate ? po2 > 100 : po2 > 120);
+    const cyanoticMildLow = !isVenOrCap && isCyanotic && po2 !== null && po2 >= 35 && po2 <= 45;
+    const inadequateComp = det.winters && pco2 !== null && pco2 > det.winters.high;
+    const shockState = det.isSevereLactate || profoundAcidosis || (num(det.raw && det.raw.sbe) !== null && num(det.raw && det.raw.sbe) <= -10);
+
+    const supportLabel = (RESP_SUPPORT_OPTIONS.find(o => o.id === support) || { label: 'Room Air' }).label;
+    const steps = [];
+    let severity = 'NEUTRAL';
+    let decision = 'DO NOT ADJUST';
+
+    const sampleNote = isVenOrCap
+      ? `Sample type is **${sampleType.toUpperCase()}**: hypoxia / FiO₂ escalation commands based on pO₂ are suppressed — guide oxygenation strictly by bedside **SpO₂**. Note: venous/capillary pCO₂ runs ~4–6 mmHg higher and pH ~0.03–0.05 lower than arterial.`
+      : (pfRatio !== null ? `Arterial P/F Ratio = **${pfRatio} mmHg** (pO₂ ${round1(po2)} mmHg ÷ FiO₂ ${round2(fio2 / 100)}).` : 'Arterial sample: pO₂ evaluated directly.');
+
+    if (isCyanotic) {
+      steps.push(cyanoticMildLow
+        ? '**Cyanotic CHD Guardrail — DO NOT escalate FiO₂:** pO₂ 35–45 mmHg is expected for cyanotic CHD (target SpO₂ 75–85%). Avoid high FiO₂ in duct-dependent lesions — *why:* high O₂ causes pulmonary vasodilation/overcirculation and risks ductal closure.'
+        : '**Cyanotic CHD Guardrail:** Target SpO₂ 75–85% (not ≥ 94%); avoid high FiO₂ in duct-dependent lesions — *why:* excess O₂ lowers PVR, steals systemic perfusion, and can close a patent ductus arteriosus.');
+    }
+
+    if (support === 'room_air') {
+      if (hypoxic || acidotic || shockState || hypercapnic) {
+        severity = (profoundAcidosis || severeHypercapnia || hypoxic) ? 'CRITICAL' : 'WARNING';
+        decision = 'ADJUST NOW — START O₂ / ESCALATE';
+        steps.push('**ADJUST — Start high-flow O₂ / non-rebreather immediately** and escalate to **CPAP/HFNC** (or prepare for RSI/intubation if pH < 7.25, rising pCO₂, or exhaustion) — *why:* restores tissue O₂ delivery and offloads work of breathing.');
+      } else {
+        decision = 'DO NOT ADJUST — STAY ON ROOM AIR';
+        steps.push('**DO NOT start supplemental O₂ unnecessarily** — normoxic with normal pCO₂ — *why:* avoids masking clinical deterioration and prevents hyperoxic injury.');
+      }
+    } else if (support === 'low_flow') {
+      if (hypoxic || acidotic || hypercapnic || inadequateComp) {
+        severity = (profoundAcidosis || severeHypercapnia || hypoxic) ? 'CRITICAL' : 'WARNING';
+        decision = 'ADJUST NOW — ESCALATE TO CPAP / HFNC';
+        steps.push('**ADJUST — Escalate immediately to CPAP/HFNC** (or prepare for intubation if pH < 7.25, rising pCO₂, or tiring) — *why:* low-flow nasal prongs/face mask cannot provide PEEP or ventilatory support.');
+      } else if (hyperoxic) {
+        severity = 'WARNING';
+        decision = 'ADJUST — WEAN O₂';
+        steps.push(`**ADJUST — Wean O₂ flow down toward target** (arterial pO₂ ${round1(po2)} mmHg is hyperoxic${isNeonate ? '; neonatal SpO₂ target 90–94%' : ''}) — *why:* prevents oxygen toxicity${isNeonate ? ' and neonatal retinopathy of prematurity (ROP)' : ''}.`);
+      } else {
+        decision = 'DO NOT ADJUST — MAINTAIN FLOW';
+        steps.push('**DO NOT escalate unnecessarily** — stable and normoxic on current low-flow support — *why:* avoids unnecessary intervention while monitoring clinical trend.');
+      }
+    } else if (support === 'cpap_hfnc') {
+      if (hypercapnic || acidotic || inadequateComp) {
+        severity = (profoundAcidosis || severeHypercapnia) ? 'CRITICAL' : 'WARNING';
+        decision = 'ADJUST NOW — ESCALATE TO INTUBATION / VENTILATION';
+        steps.push('**DO NOT just turn up FiO₂ — Escalate to intubation & mechanical ventilation** if hypercapnic, pH < 7.25, apnoeic, or showing rising work of breathing / inadequate respiratory compensation — *why:* CPAP cannot clear CO₂ once the infant is tiring.');
+      }
+      if (hypoxic) {
+        severity = 'CRITICAL';
+        decision = 'ADJUST NOW — INCREASE FiO₂ / PEEP';
+        steps.push('**ADJUST — Increase FiO₂ and/or PEEP** (verify interface seal, prong fit, and NGT gastric decompression) — *why:* increases mean airway pressure and alveolar recruitment.');
+      }
+      if (hyperoxic) {
+        if (severity === 'NEUTRAL') severity = 'WARNING';
+        if (decision === 'DO NOT ADJUST') decision = 'ADJUST — WEAN FiO₂ FIRST';
+        steps.push(`**ADJUST — Wean FiO₂ first** (arterial pO₂ ${round1(po2)} mmHg is hyperoxic; keep PEEP until lung stability is confirmed${isNeonate ? '; neonatal SpO₂ target 90–94%' : ''}) — *why:* prevents hyperoxia${isNeonate ? '/ROP' : ''} while preserving FRC.`);
+      }
+      if (!steps.length) {
+        decision = 'DO NOT ADJUST — MAINTAIN CPAP/HFNC';
+        steps.push('**DO NOT escalate** — normoxic and well-compensated on current CPAP/HFNC settings — *why:* maintain stable FRC and monitor gas/clinical trend.');
+      }
+    } else if (support === 'conv_vent') {
+      if (acidotic || hypercapnic || hypoxic || inadequateComp || profoundAcidosis) {
+        steps.push('**FIRST STEP — Run DOPES immediately:** **D**isplacement (ETT depth/ETCO₂), **O**bstruction (suction secretions), **P**neumothorax (auscultate/transilluminate/CXR), **E**quipment (circuit/O₂/ventilator), **S**tomach (decompress NGT).');
+      }
+      if (hypercapnic || inadequateComp) {
+        severity = (profoundAcidosis || severeHypercapnia) ? 'CRITICAL' : 'WARNING';
+        decision = 'ADJUST — INCREASE MINUTE VENTILATION';
+        steps.push('**ADJUST — Increase minute ventilation (↑ RR and/or ↑ PIP / Vt;** check for secretions or air-trapping) — *why:* CO₂ clearance is directly driven by minute ventilation (RR × Vt).');
+      } else if (hypocapnic) {
+        severity = 'WARNING';
+        decision = 'ADJUST — WEAN RR OR PIP / Vt';
+        steps.push(`**ADJUST — Wean RR or PIP/Vt** (pCO₂ ${round1(pco2)} mmHg is hypocapnic) — *why:* prevents cerebral vasoconstriction/ischaemia and volutrauma.`);
+      }
+      if (hypoxic) {
+        severity = 'CRITICAL';
+        decision = 'ADJUST NOW — INCREASE FiO₂ / PEEP';
+        steps.push('**ADJUST — Increase FiO₂ and/or PEEP** (increases MAP) and verify ETT position/CXR — *why:* oxygenation depends on FiO₂ and mean airway pressure.');
+      } else if (hyperoxic) {
+        if (severity === 'NEUTRAL') severity = 'WARNING';
+        if (decision === 'DO NOT ADJUST') decision = 'ADJUST — WEAN FiO₂ FIRST';
+        steps.push(`**ADJUST — Wean FiO₂ first** (arterial pO₂ ${round1(po2)} mmHg is hyperoxic; wean PEEP only once FiO₂ is safe${isNeonate ? '; neonatal target SpO₂ 90–94%' : ''}) — *why:* prevents oxygen toxicity${isNeonate ? '/ROP' : ''} and barotrauma.`);
+      }
+      if (!steps.length) {
+        decision = 'DO NOT ADJUST — HOLD VENTILATOR SETTINGS';
+        steps.push('**DO NOT adjust settings** — well-ventilated and normoxic — *why:* hold current parameters and re-evaluate on trend.');
+      }
+    } else if (support === 'hfov') {
+      if (acidotic || hypercapnic || hypoxic || inadequateComp || profoundAcidosis) {
+        steps.push('**FIRST STEP — Check ETT patency, circuit integrity, and chest wiggle** (wiggle should extend to umbilicus/pelvis) immediately.');
+      }
+      if (hypercapnic || inadequateComp) {
+        severity = (profoundAcidosis || severeHypercapnia) ? 'CRITICAL' : 'WARNING';
+        decision = 'ADJUST — INCREASE AMPLITUDE (ΔP)';
+        steps.push('**ADJUST — Increase Amplitude (ΔP) first** (or **↓ Frequency [Hz]** if refractory) — *why:* on HFOV, CO₂ elimination is governed by ΔP and inversely by frequency.');
+      } else if (hypocapnic) {
+        severity = 'WARNING';
+        decision = 'ADJUST — DECREASE AMPLITUDE (ΔP)';
+        steps.push(`**ADJUST — Decrease Amplitude (ΔP)** (pCO₂ ${round1(pco2)} mmHg is hypocapnic) — *why:* prevents rapid hypocapnia and cerebral hypoperfusion.`);
+      }
+      if (hypoxic) {
+        severity = 'CRITICAL';
+        decision = 'ADJUST NOW — INCREASE MAP / FiO₂';
+        steps.push('**ADJUST — Increase Mean Airway Pressure (MAP) and/or FiO₂** (confirm lung inflation—8–9 posterior ribs—on CXR so you do not over-distend) — *why:* oxygenation on HFOV is decoupled from ventilation and driven by MAP and FiO₂.');
+      } else if (hyperoxic) {
+        if (severity === 'NEUTRAL') severity = 'WARNING';
+        if (decision === 'DO NOT ADJUST') decision = 'ADJUST — WEAN FiO₂ FIRST';
+        steps.push(`**ADJUST — Wean FiO₂ first**, then MAP if hyperinflated on CXR (arterial pO₂ ${round1(po2)} mmHg is hyperoxic${isNeonate ? '; neonatal target SpO₂ 90–94%' : ''}) — *why:* avoids hyperoxia${isNeonate ? '/ROP' : ''} and impaired venous return.`);
+      }
+      if (!steps.length) {
+        decision = 'DO NOT ADJUST — HOLD HFOV SETTINGS';
+        steps.push('**DO NOT adjust** — on target — *why:* maintain current MAP/ΔP/Hz and monitor CXR and blood gas trend.');
+      }
+    }
+
+    if (trend) {
+      if (trend.direction === 'DETERIORATING') {
+        severity = 'CRITICAL';
+        steps.push(`**Trend Alert (vs. ${trend.pinnedAt} gas): DETERIORATING** — escalate respiratory/haemodynamic support and call Senior Registrar / PICU.`);
+      } else if (trend.direction === 'IMPROVING') {
+        steps.push(`**Trend Note (vs. ${trend.pinnedAt} gas): IMPROVING** — current interventions are working; avoid abrupt over-correction and repeat gas to confirm trajectory.`);
+      }
+    }
+
+    return { support, supportLabel, severity, decision, sampleNote, pfRatio, steps };
+  }
+
+  function buildCriticalActionCards(det, opts) {
+    const wt = num(opts.weight);
+    const hasWt = wt !== null && wt > 0;
+    const mods = opts.modifiers || {};
+    const sampleType = opts.sampleType || 'arterial';
+    const isVenOrCap = sampleType === 'venous' || sampleType === 'capillary';
+    const isNeonate = !!(mods.neonate || det.isNeonatalContext);
+    const cards = [];
+
+    const ph = num(det.raw && det.raw.ph);
+    const k = num(det.raw && det.raw.k);
+    const na = num(det.raw && det.raw.na);
+    const ca = num(det.raw && det.raw.ca);
+    const glu = num(det.raw && det.raw.glu);
+    const lac = num(det.raw && det.raw.lac);
+    const hb = num(det.raw && det.raw.hb);
+
+    const fmtDose = (perKg, unit, maxCap) => {
+      if (!hasWt) return `${perKg} ${unit}/kg${maxCap ? ' (max ' + maxCap + ' ' + unit + ')' : ''}`;
+      let calc = round2(wt * perKg);
+      let capped = false;
+      if (maxCap && calc > maxCap) { calc = maxCap; capped = true; }
+      return `${calc} ${unit} (${perKg} ${unit}/kg × ${wt} kg${capped ? ' — CAPPED at ' + maxCap + ' ' + unit : (maxCap ? '; max ' + maxCap + ' ' + unit : '')})`;
+    };
+
+    if (k !== null && k >= 6.0) {
+      const caDose = fmtDose(0.5, 'mL', 10);
+      const nebDose = hasWt ? (wt < 20 ? '2.5 mg' : '5 mg') : '2.5 mg (<20 kg) or 5 mg (≥20 kg)';
+      const insDose = hasWt ? `${round2(wt * 0.1)} IU Actrapid in ${round1(wt * 5)} mL 10% Dextrose` : '0.1 IU/kg Actrapid + 5 mL/kg 10% Dextrose';
+      let body = `**1. Cardioprotection STAT:** 10% Calcium Gluconate **${caDose} IV** slowly over 10–20 min with continuous ECG monitoring (stop if bradycardia).\n**2. Intracellular Shift:** Nebulised Salbutamol **${nebDose}** + IV Insulin/Dextrose (**${insDose}** over 30–60 min; monitor HGT every 30 min).\n**3. Stop all K⁺-containing fluids** immediately.`;
+      if (isVenOrCap) {
+        body += '\n**Pre-Analytical Haemolysis Check:** Perform ECG immediately. If QRS is narrow with no peaked T-waves and the sample was a squeezed heel-prick/haemolysed, repeat a free-flowing venous/arterial sample while monitoring—never delay treatment if ECG is abnormal or patient is unstable.';
+      }
+      cards.push({
+        level: 'CRITICAL',
+        title: `Severe Hyperkalaemia (K⁺ ${k} mmol/L)`,
+        body,
+        citation: 'SA Paediatric STG & EML • APLS 7th Ed • Local Formulary (f-calcium-gluconate-10, f-salbutamol, f-insulin-short-acting)',
+        links: [
+          { label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" },
+          { label: 'Open APLS Chart →', action: "HUB.navigate('apls')" }
+        ]
+      });
+    }
+
+    if (k !== null && k < 3.0) {
+      const severe = k < 2.5;
+      cards.push({
+        level: severe ? 'CRITICAL' : 'WARNING',
+        title: `${severe ? 'Severe ' : ''}Hypokalaemia (K⁺ ${k} mmol/L)`,
+        body: `**Replacement:** ${severe ? 'Urgent IV KCl infusion (ECG monitoring required) — strict peripheral concentration ceiling ≤ 40 mmol/L and rate ≤ 0.3–0.5 mmol/kg/h.' : 'Oral KCl replacement if tolerating feeds, or maintenance IV fluid with KCl ≤ 40 mmol/L.'} **NEVER give IV KCl as a bolus/push.** Always check and correct **Mg²⁺** concurrently.`,
+        citation: 'SA Paediatric STG & EML • Local Formulary (f-potassium-chloride-kcl)',
+        links: [{ label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" }]
+      });
+    }
+
+    const hypoCutoff = isNeonate ? 2.6 : 3.0;
+    if (glu !== null && glu < hypoCutoff) {
+      const dexDose = fmtDose(2, 'mL', null);
+      cards.push({
+        level: 'CRITICAL',
+        title: `Hypoglycaemia (Glucose ${glu} mmol/L; ${isNeonate ? 'Neonatal' : 'Paediatric'} cutoff < ${hypoCutoff})`,
+        body: `**STAT Bolus:** 10% Dextrose **${dexDose} IV** slowly, followed by continuous dextrose-containing maintenance infusion (GIR 4–6 mg/kg/min in neonates). **Recheck HGT in 15 min.**`,
+        citation: 'SA Paediatric STG & EML (Sec 7.6 / 19.7.2) • APLS 7th Ed • Local Formulary (f-dextrose-50)',
+        links: [{ label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" }]
+      });
+    }
+
+    if (ca !== null && ca < 1.0) {
+      const caDose = fmtDose(0.5, 'mL', 10);
+      cards.push({
+        level: 'CRITICAL',
+        title: `Hypocalcaemia (Ionised Ca²⁺ ${ca} mmol/L)`,
+        body: `**Symptomatic / Ionised Ca²⁺ < 1.0:** 10% Calcium Gluconate **${caDose} IV** slowly over 10–20 min under continuous ECG monitoring (avoid extravasation; check Mg²⁺).`,
+        citation: 'SA Paediatric STG & EML (Sec 7.8) • APLS 7th Ed • Local Formulary (f-calcium-gluconate-10)',
+        links: [{ label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" }]
+      });
+    }
+
+    if (na !== null && na < 125) {
+      const htsRange = hasWt
+        ? `${round1(wt * 3)}–${round1(wt * 5)} mL (3–5 mL/kg × ${wt} kg)`
+        : '3–5 mL/kg';
+      cards.push({
+        level: 'CRITICAL',
+        title: `Severe Hyponatraemia (Na⁺ ${na} mmol/L${det.correctedNa ? '; Corrected Na⁺ ' + det.correctedNa + ' mmol/L' : ''})`,
+        body: `**If Seizures / Coma / Acute Neurologic Symptoms:** 3% Hypertonic Saline **${htsRange} IV** over 10–20 min to abort cerebral oedema.\n**Hard Safety Ceiling:** Maximum Na⁺ rise **≤ 8–10 mmol/L per 24h** to prevent osmotic demyelination syndrome (ODS). Check repeat Na⁺ in 2–4h.`,
+        citation: 'SA Paediatric STG & EML • APLS 7th Ed • Local Formulary (f-hypertonic-saline-2-7-3-nacl)',
+        links: [
+          { label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" },
+          { label: 'Open APLS Chart →', action: "HUB.navigate('apls')" }
+        ]
+      });
+    }
+
+    if (det.isSaltWastingCahPattern || (isNeonate && na !== null && na < 125 && k !== null && k >= 6.0 && ph !== null && ph < 7.30)) {
+      const hydroDose = fmtDose(2, 'mg', 100);
+      cards.push({
+        level: 'CRITICAL',
+        title: 'Suspected Neonatal Salt-Wasting CAH / Adrenal Crisis',
+        body: `**Immediate Steroid Cover:** IV **Hydrocortisone ${hydroDose} STAT** (then 1–2 mg/kg Q6H per SA STG) + isotonic 0.9% NaCl resuscitation for hypovolaemia.\n**Critical Pre-Steroid Bloods:** Draw serum **17-OHP, cortisol, ACTH, and renin/aldosterone** before hydrocortisone if feasible **without delaying resuscitation**. Examine genitalia carefully and call Paediatric Endocrinology / Senior Registrar.`,
+        citation: 'SA Paediatric STG & EML (Sec 7.3) • Local Formulary (f-hydrocortisone)',
+        links: [{ label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" }]
+      });
+    }
+
+    if (hb !== null && hb < 7.0 && ((ph !== null && ph < 7.25) || (lac !== null && lac >= 4.0))) {
+      const prcRange = hasWt
+        ? (mods.sam ? `${round1(wt * 10)} mL (10 mL/kg over 3–4h — SAM ceiling)` : `${round1(wt * 10)}–${round1(wt * 20)} mL (10–20 mL/kg)`)
+        : (mods.sam ? '10 mL/kg over 3–4h (SAM ceiling)' : '10–20 mL/kg (10 mL/kg over 3–4h if SAM/heart failure)');
+      cards.push({
+        level: 'CRITICAL',
+        title: `Severe Anaemia with Acidosis/Shock (Hb ${hb} g/dL)`,
+        body: `**Transfusion Trigger:** Crossmatch and transfuse **Packed Red Cells ${prcRange}** per SA Paediatric STG (avoid fluid overload in SAM/cardiac failure; give furosemide only per SA STG SAM protocol).`,
+        citation: 'SA Paediatric STG & EML • APLS 7th Ed',
+        links: [{ label: 'Open APLS Chart →', action: "HUB.navigate('apls')" }]
+      });
+    }
+
+    if (ph !== null && ph < 7.15) {
+      cards.push({
+        level: 'WARNING',
+        title: 'NaHCO₃ (Sodium Bicarbonate) Safety Guardrail (pH < 7.15)',
+        body: 'Do NOT give routine NaHCO₃ for DKA or lactic acidosis (worsens intracellular acidosis, drops ionised Ca²⁺, and worsens hypercapnia if ventilation is inadequate). Reserve NaHCO₃ strictly for verified SA STG / APLS indications (e.g., severe hyperkalaemia with acidosis, Na-channel blocker toxicity, or refractory hyperchloraemic acidosis with adequate ventilation).',
+        citation: 'SA Paediatric STG & EML • APLS 7th Ed • Local Formulary (f-sodium-bicarbonate)',
+        links: mods.dka
+          ? [{ label: 'Open Fluids & DKA Engine →', action: "HUB.navigate('fluids-dka')" }]
+          : [{ label: 'Open Formulary →', action: "HUB.navigate('dosing-calc')" }]
+      });
+    }
+
+    if (mods.sam) {
+      const samBolus = hasWt ? `${round1(wt * 15)} mL (15 mL/kg)` : '15 mL/kg';
+      cards.push({
+        level: 'CRITICAL',
+        title: 'SAM Fluid Lockout Active — NO Standard 20 mL/kg Bolus',
+        body: `Standard 20 mL/kg IV boluses are **LOCKED OUT**. For shock in Severe Acute Malnutrition: give **${samBolus}** over 1 hour of Half-Strength Darrow's / 5% Dextrose (or Ringer's Lactate / 5% Dextrose) per WHO/SA 10-Step SAM protocol, monitor RR/HR every 10 min, and switch to blood transfusion (10 mL/kg over 3h) if no improvement.`,
+        citation: 'SA Paediatric STG & EML (Ch 2 SAM) • WHO 10-Step SAM Protocol',
+        links: [{ label: 'Open Fluids & DKA Engine →', action: "HUB.navigate('fluids-dka')" }]
+      });
+    }
+    if (mods.dka) {
+      cards.push({
+        level: 'CRITICAL',
+        title: 'DKA Cerebral Oedema Guardrail — Lock Out NaHCO₃ & Aggressive Boluses',
+        body: 'Lock out routine NaHCO₃ and avoid aggressive fluid boluses (cerebral oedema risk). Replace deficit slowly over 48h using 2-bag protocol and start low-dose insulin infusion (0.05–0.1 IU/kg/h) only after initial fluid hour per SA Paediatric STG / RMMCH 2026 DKA protocol.',
+        citation: 'SA Paediatric STG & EML (Ch 7 DKA) • Local Fluids & DKA Engine',
+        links: [{ label: 'Open Fluids & DKA Engine →', action: "HUB.navigate('fluids-dka')" }]
+      });
+    }
+
+    return cards;
+  }
+
   function buildSixCardsLocal(modality, combinedText, kb) {
     const allowedRefs = kb.allowedReferences || [];
     const isUnsupported = (modality === 'cxr' && (state.modalitySubtype === 'ct_mri_us' || detectUnsupportedImaging(combinedText)));
@@ -1024,14 +1443,74 @@
         `MONITORING & ESCALATION: Repeat gas, K⁺, Na⁺, HGT in 30–60 min; cap Na⁺ rise ≤ 8–10 mmol/L/24h; escalate to PICU if worsening pCO₂, refractory K⁺, arrhythmias, or shock.`
       ].join('\n');
 
+      const trend = computeGasTrend(state.bgValues);
+      const respGuidance = buildRespiratoryGuidance(det, {
+        respSupport: state.bgRespSupport,
+        sampleType: state.bgSampleType,
+        fio2: state.bgFio2,
+        modifiers: state.bgModifiers,
+        trend
+      });
+      const actionCards = buildCriticalActionCards(det, {
+        weight: state.bgWeight,
+        sampleType: state.bgSampleType,
+        modifiers: state.bgModifiers
+      });
+      const hasCritical = det.alerts.some(a => a.level === 'CRITICAL') || actionCards.some(c => c.level === 'CRITICAL') || respGuidance.severity === 'CRITICAL';
+      const hasWarning = hasCritical || det.alerts.length > 0 || actionCards.length > 0 || respGuidance.severity === 'WARNING';
+      const headerStatus = hasCritical ? 'CRITICAL' : (hasWarning ? 'WARNING' : 'NORMAL');
+
+      const headlineBits = [];
+      if (det.primaryDisturbance) headlineBits.push(det.primaryDisturbance.split(' with ')[0]);
+      if (det.isSevereHyperK) headlineBits.push('Severe Hyperkalaemia');
+      if (det.isSevereHypoNa) headlineBits.push('Severe Hyponatraemia');
+      if (det.isSevereLactate) headlineBits.push(`Lactic Acidosis (Lac ${det.raw.lac})`);
+      const topHeadline = `${headerStatus} — ${headlineBits.join(' + ') || 'Blood Gas Review'} on ${respGuidance.supportLabel}${state.bgSampleType !== 'arterial' ? ' (' + state.bgSampleType.toUpperCase() + ')' : ''}`;
+
+      const phNum = num(det.raw && det.raw.ph);
+      const sbeNum = num(det.raw && det.raw.sbe);
+      const lacNum = num(det.raw && det.raw.lac);
+      const shockTriggered = (lacNum !== null && lacNum >= 4.0) || (sbeNum !== null && sbeNum <= -10) || (phNum !== null && phNum < 7.15);
+      const wtNum = num(state.bgWeight);
+      const shockText = shockTriggered
+        ? (state.bgModifiers.sam
+          ? `**PERFUSION / SHOCK TRIGGER (SAM LOCKOUT):** Lactate ${lacNum ?? 'N/A'}, BE ${sbeNum ?? 'N/A'}, pH ${phNum ?? 'N/A'}. Do NOT give 20 mL/kg bolus — follow WHO/SA 10-Step SAM shock fluid (${wtNum ? round1(wtNum * 15) + ' mL' : '15 mL/kg'} over 1h) + **Call Senior Registrar / PICU STAT**.`
+          : (state.bgModifiers.dka
+            ? `**PERFUSION / SHOCK TRIGGER (DKA GUARDRAIL):** Avoid aggressive fluid boluses (cerebral oedema risk); give 10 mL/kg 0.9% NaCl slowly ONLY if true shock (${wtNum ? round1(wtNum * 10) + ' mL' : '10 mL/kg'}) + **Call Senior Registrar / PICU STAT**.`
+            : `**PERFUSION / SHOCK TRIGGER:** ${lacNum !== null && lacNum >= 4.0 ? 'Lactate ≥ 4.0 • ' : ''}${sbeNum !== null && sbeNum <= -10 ? 'BE ≤ −10 • ' : ''}${phNum !== null && phNum < 7.15 ? 'pH < 7.15' : ''} — Assess perfusion immediately; if shocked without SAM/DKA/cardiogenic overload, give isotonic 0.9% NaCl / Ringer's Lactate **${wtNum ? round1(wtNum * 10) + '–' + round1(wtNum * 20) + ' mL' : '10–20 mL/kg'}** IV/IO per SA STG / APLS 7e, reassess for hepatomegaly/crepitations, and **Call Senior Registrar / PICU STAT**.`))
+        : '';
+
+      const rowsWithTrend = det.rows.map(r => {
+        if (!trend || !trend.deltas) return r;
+        const mapKey = { 'pH': 'ph', 'pCO₂': 'pco2', 'HCO₃⁻': 'hco3', 'Lactate': 'lac', 'Na⁺': 'na', 'K⁺': 'k' }[r.parameter];
+        if (mapKey && trend.deltas[mapKey]) {
+          return { ...r, result: `${r.result} (${trend.deltas[mapKey].text})` };
+        }
+        return r;
+      });
+
+      const enrichedWardNote = [
+        `HEADLINE: ${topHeadline}`,
+        `SAMPLE & SUPPORT: ${state.bgSampleType.toUpperCase()} | ${respGuidance.supportLabel}${state.bgFio2 ? ' (FiO₂ ' + state.bgFio2 + '%)' : ''}${wtNum ? ' | Weight ' + wtNum + ' kg' : ''}`,
+        `RESPIRATORY DECISION: ${respGuidance.decision}`,
+        wardNote
+      ].join('\n');
+
       return {
         mode: 'local',
         modality,
-        qualityNote: state.files.length ? `${state.files.length} file(s) loaded — confirm extracted values below.` : 'Confirmed structured blood gas values.',
-        tableRows: det.rows,
+        headerStatus,
+        topHeadline,
+        respGuidance,
+        actionCards,
+        shockTriggered,
+        shockText,
+        trend,
+        qualityNote: `${Object.keys(state.bgValues).filter(k => state.bgValues[k]).length} parameters extracted (${state.bgUnit}, ${state.bgSampleType.toUpperCase()})${det.missing.length ? ' • Not supplied: ' + det.missing.slice(0, 4).join(', ') : ''}.`,
+        tableRows: rowsWithTrend,
         calculations: det.calculations,
         alerts: det.alerts,
-        cards: { whatThisMeans, immediateActions: actions.join('\n\n'), treatmentAims: aims, wardNotes: wardNote },
+        cards: { whatThisMeans, immediateActions: actions.join('\n\n'), treatmentAims: aims, wardNotes: enrichedWardNote },
         kb,
         citationAudit: { ok: true, unverified: [], hasRawLatex: false }
       };
@@ -1691,6 +2170,210 @@
     const refs = kb.allowedReferences || [];
     const isBg = res.modality === 'blood_gas';
 
+    if (isBg) {
+      const hStat = res.headerStatus || 'NEUTRAL';
+      const hCardCls = hStat === 'CRITICAL'
+        ? 'bg-rose-50 border-rose-400 text-rose-950'
+        : (hStat === 'WARNING' ? 'bg-amber-50 border-amber-400 text-amber-950' : 'bg-slate-50 border-slate-300 text-slate-900');
+      const hBadgeCls = hStat === 'CRITICAL'
+        ? 'bg-rose-600 text-white'
+        : (hStat === 'WARNING' ? 'bg-amber-500 text-white' : 'bg-slate-700 text-white');
+      const rg = res.respGuidance || { supportLabel: 'Room Air', decision: 'REVIEW', sampleNote: '', steps: [] };
+      const aCards = res.actionCards || [];
+      const pinned = loadPinnedGasSession();
+
+      return `
+      <div class="space-y-4">
+        <!-- CARD 1: RESUSCITATION AND PHYSIOLOGICAL WARNING HEADER -->
+        <div class="rounded-2xl border-2 shadow-sm p-4 sm:p-5 space-y-3 ${hCardCls}">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg ${hBadgeCls} text-xs font-extrabold flex items-center justify-center">1</span>
+              <h3 class="text-sm font-extrabold">Resuscitation and Physiological Warning Header</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${hBadgeCls}">${esc(hStat)}</span>
+              ${res.trend ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-700 text-white">TREND: ${esc(res.trend.direction)}</span>` : ''}
+            </div>
+          </div>
+          <div class="text-sm sm:text-base font-extrabold leading-snug">${esc(san().sanitiseText(res.topHeadline || ''))}</div>
+
+          <div class="rounded-xl bg-white/90 border border-slate-200 p-3 space-y-1.5 text-slate-900">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-extrabold uppercase tracking-wide text-slate-700">Respiratory Support: ${esc(rg.supportLabel)}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${rg.severity === 'CRITICAL' ? 'bg-rose-600 text-white' : (rg.severity === 'WARNING' ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-800')}">${esc(rg.decision)}</span>
+            </div>
+            <div class="text-[11px] text-slate-600">${san().renderHtml(rg.sampleNote || '')}</div>
+            <div class="space-y-1 text-xs text-slate-900 leading-relaxed">
+              ${(rg.steps || []).map(st => `<div>• ${san().renderHtml(st)}</div>`).join('')}
+            </div>
+          </div>
+
+          ${res.shockTriggered && res.shockText ? `
+            <div class="rounded-xl bg-rose-600 text-white p-3 text-xs leading-relaxed font-semibold">
+              ${san().renderHtml(res.shockText)}
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- CARD 2: CRITICAL ABNORMALITY AND VERIFIED LOCAL GUIDELINE CARDS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-rose-700 text-white text-xs font-extrabold flex items-center justify-center">2</span>
+              <h3 class="text-sm font-extrabold text-slate-900">Critical Abnormality and Verified Local Guideline Cards</h3>
+            </div>
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${state.bgWeight ? 'Weight: ' + esc(state.bgWeight) + ' kg' : 'Enter Weight for Exact mL/mg'}</span>
+          </div>
+          ${aCards.length ? `
+            <div class="space-y-2.5">
+              ${aCards.map(c => `
+                <div class="rounded-xl border-l-4 p-3 space-y-1.5 ${c.level === 'CRITICAL' ? 'bg-rose-50 border-rose-600 text-rose-950' : 'bg-amber-50 border-amber-500 text-amber-950'}">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold">
+                      <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-extrabold mr-1.5 ${c.level === 'CRITICAL' ? 'bg-rose-600 text-white' : 'bg-amber-500 text-white'}">${esc(c.level)}</span>
+                      ${esc(san().sanitiseText(c.title))}
+                    </div>
+                  </div>
+                  <div class="text-xs leading-relaxed">${san().renderHtml(c.body)}</div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <span class="text-[10px] font-semibold opacity-80">Source: ${esc(c.citation)}</span>
+                    ${c.links && c.links.length ? `<div class="flex flex-wrap gap-1.5">${c.links.map(l => `<button type="button" onclick="${l.action}" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold">${esc(l.label)}</button>`).join('')}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="text-xs text-slate-600">No critical electrolyte, glucose, lactate, or pH drug triggers fired on this blood gas.</div>'}
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="HUB.navigate('fluids-dka')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Fluids &amp; DKA Engine &rarr;</button>
+            <button type="button" onclick="HUB.navigate('dosing-calc')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Formulary &rarr;</button>
+            <button type="button" onclick="HUB.navigate('apls')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open APLS Chart &rarr;</button>
+            <button type="button" onclick="SCANNER_MODULE.openInBloodGas()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-teal-50 border border-slate-200 text-[11px] font-bold text-slate-800">Open Blood Gas Interpreter &rarr;</button>
+          </div>
+        </div>
+
+        <!-- CARD 3: RESULTS SNAPSHOT -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-extrabold flex items-center justify-center">3</span>
+              <h3 class="text-sm font-extrabold text-slate-900">Results Snapshot</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-cyan-100 text-cyan-800">EXTRACTED</span>
+              ${res.calculations && res.calculations.length ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-800">CALCULATED</span>' : ''}
+              <button type="button" id="pinGasSessionBtn" onclick="SCANNER_MODULE.pinCurrentGas()" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[10px] font-bold">
+                ${pinned ? 'Update Pinned Gas (Session)' : 'Pin as Previous Gas (This Session Only)'}
+              </button>
+              ${pinned ? `<button type="button" onclick="SCANNER_MODULE.clearPinnedGas()" class="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 text-[10px] font-bold">Clear Pin</button>` : ''}
+            </div>
+          </div>
+          <div class="text-xs text-slate-600">${esc(san().sanitiseText(res.qualityNote || ''))}${pinned ? ` • Comparing against pinned ${esc(pinned.sampleType.toUpperCase())} gas from ${esc(pinned.timestamp)} (sessionStorage only).` : ''}</div>
+
+          ${res.tableRows && res.tableRows.length ? san().renderMobileTable(res.tableRows, 'Blood Gas & Electrolyte Snapshot') : ''}
+
+          ${res.calculations && res.calculations.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              ${res.calculations.map(c => `
+                <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 space-y-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold text-indigo-950">${esc(san().sanitiseText(c.label))}</span>
+                    <span class="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[9px] font-extrabold">CALCULATED</span>
+                  </div>
+                  <div class="text-base font-extrabold font-mono text-indigo-900">${esc(san().sanitiseText(c.result))}</div>
+                  <div class="text-[10px] text-indigo-800/80">${esc(san().sanitiseText(c.formula))} (${esc(san().sanitiseText(c.inputs))})</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <details class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+            <summary class="text-xs font-extrabold text-cyan-900 cursor-pointer">Edit / Confirm Extracted Blood Gas Values (${state.bgUnit})</summary>
+            <div class="mt-3 space-y-2.5">
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <select onchange="SCANNER_MODULE.setBgUnit(this.value)" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold">
+                  <option value="mmHg" ${state.bgUnit === 'mmHg' ? 'selected' : ''}>Gas Units: mmHg</option>
+                  <option value="kPa" ${state.bgUnit === 'kPa' ? 'selected' : ''}>Gas Units: kPa (auto-converts)</option>
+                </select>
+                <button type="button" onclick="SCANNER_MODULE.rerunBloodGas()" class="px-3 py-1 rounded-lg bg-cyan-700 hover:bg-cyan-800 text-white font-bold">Recalculate</button>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                ${BLOOD_GAS_FIELDS.map(f => `
+                  <label class="block bg-white rounded-lg border border-slate-200 p-1.5">
+                    <span class="block text-[10px] font-bold text-slate-600">${esc(f.label)} ${f.unit ? `<span class="text-slate-400">(${esc(f.key === 'pco2' || f.key === 'po2' ? state.bgUnit : f.unit)})</span>` : ''}</span>
+                    <input type="text" value="${esc(state.bgValues[f.key] || '')}" placeholder="${esc(f.placeholder)}" onchange="SCANNER_MODULE.setBgValue('${f.key}', this.value)" class="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-xs font-mono" />
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- CARD 4: WHAT THIS MEANS -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-teal-700 text-white text-xs font-extrabold flex items-center justify-center">4</span>
+            <h3 class="text-sm font-extrabold text-slate-900">What This Means</h3>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-8">${san().renderHtml(res.cards.whatThisMeans)}</div>
+        </div>
+
+        <!-- CARD 5: PHYSIOLOGICAL GOALS AND MONITORING -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-lg bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center">5</span>
+            <h3 class="text-sm font-extrabold text-slate-900">Physiological Goals and Monitoring</h3>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-700 leading-relaxed pl-8">${san().renderHtml(res.cards.treatmentAims)}</div>
+        </div>
+
+        <!-- CARD 6: EDUCATIONAL WARD NOTE (1-CLICK COPY) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center">6</span>
+              <h3 class="text-sm font-extrabold text-slate-900">Educational Ward Note</h3>
+            </div>
+            <button type="button" id="copyWardNotesBtn" onclick="SCANNER_MODULE.copyWardNotes()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">
+              ${state.copiedNote ? 'Copied ✓' : 'Copy Ward Note'}
+            </button>
+          </div>
+          <pre class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-mono text-slate-800 whitespace-pre-wrap leading-relaxed">${esc(san().sanitiseText(res.cards.wardNotes))}</pre>
+        </div>
+
+        <!-- CARD 7: VERIFIED LOCAL REFERENCES -->
+        <div class="bg-white rounded-2xl border border-teal-200 shadow-sm p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-teal-800 text-white text-xs font-extrabold flex items-center justify-center">7</span>
+              <h3 class="text-sm font-extrabold text-teal-950">Verified Local References</h3>
+            </div>
+            <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">SA STG &rarr; APLS &rarr; Bara PICU &rarr; Formulary</span>
+          </div>
+          ${refs.length ? `
+            <div class="space-y-2">
+              ${refs.map(r => `
+                <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-wrap items-start justify-between gap-2">
+                  <div class="space-y-0.5 flex-1 min-w-[200px]">
+                    <div class="text-xs font-extrabold text-slate-900"><span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 mr-1.5">Tier ${r.tier}</span>${esc(r.title)}</div>
+                    <div class="text-[11px] text-slate-600">${esc(san().sanitiseText(r.snippet || r.ref))}</div>
+                    <div class="text-[10px] text-slate-400 font-semibold">${esc(r.ref)}</div>
+                  </div>
+                  ${r.action ? `<button type="button" onclick="${r.action}" class="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shrink-0">${esc(r.linkLabel || 'Open')} &rarr;</button>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : '<div class="text-xs text-slate-500 italic">No local dataset entry matched automatically; search the SA Paediatric STG &amp; EML tab directly.</div>'}
+        </div>
+
+        <!-- SINGLE SUBTLE FOOTER DISCLAIMER -->
+        <div class="text-[11px] text-slate-500 text-center px-2">
+          Guideline-grounded study &amp; decision-support aid — verify all doses and management against SA STG and senior clinical judgement.
+        </div>
+      </div>
+      `;
+    }
+
     return `
       <div class="space-y-4">
         <!-- CARD 1: RESULTS SNAPSHOT (ABNORMAL FIRST) -->
@@ -1969,6 +2652,48 @@
                 ${CATEGORIES.map(c => `<option value="${c.id}" ${state.category === c.id ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
               </select>
 
+              <!-- Pre-Scan ABG / VBG Context Controls (1-Tap Pills + Quick Weight/FiO2/Age) -->
+              <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Sample Type (ABG / VBG / Capillary)</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${SAMPLE_TYPE_OPTIONS.map(o => `
+                      <button type="button" onclick="SCANNER_MODULE.setBgSampleType('${o.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.bgSampleType === o.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${esc(o.label)}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Current Respiratory Support</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${RESP_SUPPORT_OPTIONS.map(o => `
+                      <button type="button" onclick="SCANNER_MODULE.setBgRespSupport('${o.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.bgRespSupport === o.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-teal-50'}">${esc(o.label)}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">Physiology Modifiers (Multi-Select Guardrails)</div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${PHYS_MODIFIER_OPTIONS.map(o => `
+                      <button type="button" onclick="SCANNER_MODULE.toggleBgModifier('${o.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${state.bgModifiers[o.id] ? 'bg-rose-700 text-white border-rose-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-rose-50'}">${state.bgModifiers[o.id] ? '✓ ' : ''}${esc(o.label)}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <label class="block">
+                    <span class="block text-[10px] font-bold text-slate-600">Weight (kg)</span>
+                    <input type="number" step="0.1" min="0.4" value="${esc(state.bgWeight)}" placeholder="e.g. 3.5" oninput="SCANNER_MODULE.setBgWeight(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
+                  </label>
+                  <label class="block">
+                    <span class="block text-[10px] font-bold text-slate-600">FiO₂ (%)</span>
+                    <input type="number" min="21" max="100" value="${esc(state.bgFio2)}" placeholder="21" oninput="SCANNER_MODULE.setBgFio2(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
+                  </label>
+                  <label class="block">
+                    <span class="block text-[10px] font-bold text-slate-600">Age (opt)</span>
+                    <input type="text" value="${esc(state.bgAge)}" placeholder="e.g. 14d" oninput="SCANNER_MODULE.setField('bgAge', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs" />
+                  </label>
+                </div>
+              </div>
+
               <textarea rows="3" oninput="SCANNER_MODULE.setField('clinicalContext', this.value)" placeholder="De-identified age/context or paste blood gas / lab values…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(state.clinicalContext)}</textarea>
 
               <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
@@ -2012,7 +2737,14 @@
     toggleRedact() { state.redactMode = !state.redactMode; rerender(); },
     resetImageEdits() { const f = state.files[state.activeFileIdx]; if (!f || f.isPdf) return; f.rotation = 0; f.brightness = 100; f.contrast = 100; f.grayscale = false; f.cropPreset = 'full'; f.redactions = []; renderEditedCanvas(f, rerender); },
     toggleLightbox(o) { state.lightboxOpen = !!o; rerender(); },
-    setBgUnit(u) { state.bgUnit = u; rerender(); },
+    setBgUnit(u) { state.bgUnit = u; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
+    setBgSampleType(t) { state.bgSampleType = t; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
+    setBgRespSupport(s) { state.bgRespSupport = s; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
+    toggleBgModifier(m) { state.bgModifiers[m] = !state.bgModifiers[m]; if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } else { rerender(); } },
+    setBgWeight(w) { state.bgWeight = String(w || '').trim(); if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } },
+    setBgFio2(f) { state.bgFio2 = String(f || '').trim(); if (state.result && state.result.modality === 'blood_gas') { this.rerunBloodGas(); } },
+    pinCurrentGas: pinCurrentGasSession,
+    clearPinnedGas: clearPinnedGasSession,
     setBgValue(k, v) { state.bgValues[k] = String(v || '').trim(); },
     rerunBloodGas() {
       const kb = (state.result && state.result.kb) || (window.SCANNER_KB ? window.SCANNER_KB.retrieve('blood gas', 'blood_gas') : { allowedReferences: [] });
@@ -2053,6 +2785,9 @@
       detectUnsupportedImaging,
       parseBloodGasText,
       computeBloodGasDeterministic,
+      buildRespiratoryGuidance,
+      buildCriticalActionCards,
+      computeGasTrend,
       parseLabTableText,
       parseLabMeta,
       classifyLabStatus,

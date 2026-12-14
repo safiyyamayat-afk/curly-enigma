@@ -116,6 +116,7 @@ assert(brokenImgRefs === 0, `All ${checkedImgRefs} image path references across 
 
 // 3. Load Clinical Modules & Consolidated Data into Sandbox for Safety & Math Benchmarks
 const _lsStore = {};
+const _ssStore = {};
 const sandbox = {
   window: {},
   console,
@@ -124,6 +125,11 @@ const sandbox = {
     getItem: (k) => (_lsStore.hasOwnProperty(k) ? _lsStore[k] : null),
     setItem: (k, v) => { _lsStore[k] = String(v); },
     removeItem: (k) => { delete _lsStore[k]; }
+  },
+  sessionStorage: {
+    getItem: (k) => (_ssStore.hasOwnProperty(k) ? _ssStore[k] : null),
+    setItem: (k, v) => { _ssStore[k] = String(v); },
+    removeItem: (k) => { delete _ssStore[k]; }
   }
 };
 sandbox.globalThis = sandbox.window;
@@ -455,15 +461,70 @@ assert(missingRefStatus === 'REQUIRES CONTEXT', 'Blood Tests: Never fabricates a
 // CP1-Test 5: Rendered 6-Card Mobile/Desktop UI Verification (Neonatal Blood Gas + Lab Report)
 SC.loadSynthetic('neonatal_cah_abg');
 const neoHtml = SC.renderView();
-assert(
-  neoHtml.includes('Results Snapshot') &&
-  neoHtml.includes('What This Means') &&
-  neoHtml.includes('Immediate Actions') &&
-  neoHtml.includes('What Treatment Aims To Do') &&
-  neoHtml.includes('Ward Notes To Make') &&
-  neoHtml.includes('Verified Local References'),
-  'Rendered Blood Gas view displays all 6 mandatory clinical cards'
-);
+// Final ABG/VBG 7-Card Strict Order & Verification Gate (Weight = 3.5 kg across CPAP, Conv Vent, HFOV + 5 Guardrails)
+SC.setBgWeight('3.5');
+SC.setBgSampleType('arterial');
+SC.setBgRespSupport('cpap_hfnc');
+SC.rerunBloodGas();
+const neoCpapHtml = SC.renderView();
+const cardTitles = [
+  'Resuscitation and Physiological Warning Header',
+  'Critical Abnormality and Verified Local Guideline Cards',
+  'Results Snapshot',
+  'What This Means',
+  'Physiological Goals and Monitoring',
+  'Educational Ward Note',
+  'Verified Local References'
+];
+const cardIdxs = cardTitles.map(t => neoCpapHtml.indexOf(t));
+assert(cardIdxs.every(i => i > -1) && cardIdxs.every((v, i) => i === 0 || v > cardIdxs[i - 1]), 'ABG/VBG Override: Renders all 7 cards in strict top-to-bottom clinical order (1->7)');
+assert(neoCpapHtml.includes('1.75 mL') && neoCpapHtml.includes('10.5–17.5 mL') && neoCpapHtml.includes('7 mg') && neoCpapHtml.includes('Do NOT give routine NaHCO₃'), 'ABG/VBG Override: Weight-calculated doses (CaGluc 1.75 mL, 3% NaCl 10.5–17.5 mL, Hydrocortisone 7 mg) & AMBER NaHCO₃ guardrail verified');
+assert(neoCpapHtml.includes('DO NOT just turn up FiO₂') && neoCpapHtml.includes('CPAP cannot clear CO₂'), 'ABG/VBG Override (CPAP): Warns not to just turn up FiO₂ and explains why');
+
+// Test Conventional Ventilator + Hyperoxia (pO2 170 mmHg)
+SC.setBgValue('po2', '170');
+SC.setBgFio2('60');
+SC.setBgRespSupport('conv_vent');
+SC.rerunBloodGas();
+const neoVentHtml = SC.renderView();
+assert(neoVentHtml.includes('DOPES') && neoVentHtml.includes('RR × Vt') && neoVentHtml.includes('Wean FiO₂ first') && neoVentHtml.includes('P/F Ratio'), 'ABG/VBG Override (Conv Vent + pO₂ 170): Triggers DOPES, minute ventilation, hyperoxia weaning & P/F ratio');
+
+// Test Oscillator (HFOV)
+SC.setBgRespSupport('hfov');
+SC.rerunBloodGas();
+const neoHfovHtml = SC.renderView();
+assert(neoHfovHtml.includes('chest wiggle') && neoHfovHtml.includes('Amplitude (ΔP)') && neoHfovHtml.includes('Wean FiO₂ first'), 'ABG/VBG Override (HFOV): Checks chest wiggle, Amplitude (ΔP)/Hz, and hyperoxia weaning');
+assert(!rawLatexRe.test(neoHfovHtml.replace(/<[^>]+>/g, ' ')), 'ABG/VBG Override: Rendered 7-card DOM contains ZERO raw LaTeX');
+
+// Guardrail 1 & 4: Capillary/Venous sample suppresses pO2 hypoxia escalation + appends Haemolysis Check for K+ >= 6.0
+SC.setBgSampleType('capillary');
+SC.rerunBloodGas();
+const neoCapHtml = SC.renderView();
+assert(neoCapHtml.includes('hypoxia / FiO₂ escalation commands based on pO₂ are suppressed') && neoCapHtml.includes('squeezed heel-prick/haemolysed'), 'Guardrails 1 & 4: Capillary sample suppresses pO₂ hypoxia commands & appends K⁺ haemolysis check');
+
+// Guardrail 2: Physiology Modifiers (SAM, DKA, Cyanotic CHD, Neonate)
+SC.toggleBgModifier('sam');
+SC.toggleBgModifier('dka');
+SC.toggleBgModifier('cyanotic_chd');
+SC.setBgSampleType('arterial');
+SC.setBgValue('po2', '40');
+SC.rerunBloodGas();
+const modHtml = SC.renderView();
+assert(modHtml.includes('NO Standard 20 mL/kg Bolus') && modHtml.includes('DKA Cerebral Oedema Guardrail') && modHtml.includes('target SpO₂ 75–85%'), 'Guardrail 2: SAM bolus lockout, DKA guardrail, and Cyanotic CHD pO₂ 35–45 suppression active');
+SC.toggleBgModifier('sam');
+SC.toggleBgModifier('dka');
+SC.toggleBgModifier('cyanotic_chd');
+
+// Guardrail 5: Session-Only Trend Comparison (Pin as Previous Gas -> sessionStorage only -> Improving delta)
+SC.pinCurrentGas();
+assert(Boolean(_ssStore['mayat_scanner_pinned_gas_session']) && !_lsStore['mayat_scanner_pinned_gas_session'], 'Guardrail 5: Pinned gas stored exclusively in sessionStorage (zero localStorage persistence)');
+SC.setBgValue('ph', '7.220');
+SC.setBgValue('lac', '2.1');
+SC.setBgValue('k', '5.1');
+SC.rerunBloodGas();
+const trendHtml = SC.renderView();
+assert(trendHtml.includes('TREND: IMPROVING') && trendHtml.includes('↑ +0.292'), 'Guardrail 5: Repeat gas computes ↑/↓ trend deltas and passes IMPROVING trend to Card 1');
+SC.clearPinnedGas();
 assert(neoHtml.includes('copyWardNotes') && neoHtml.includes('EXTRACTED') && neoHtml.includes('CALCULATED'), 'Rendered view includes 1-click Copy Ward Notes button & EXTRACTED vs CALCULATED badges');
 assert(!rawLatexRe.test(neoHtml.replace(/<[^>]+>/g, ' ')), 'Rendered 6-card Blood Gas HTML contains ZERO raw LaTeX');
 assert((neoHtml.match(/Guideline-grounded study &amp; decision-support aid/g) || []).length === 1, 'Rendered view displays exactly ONE subtle non-repetitive footer disclaimer');
