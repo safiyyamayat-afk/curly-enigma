@@ -381,6 +381,7 @@
     calcBurnsParkland,
     calcProtocolsDoses,
     setTab(t) { state.activeTab = t; rerender(); },
-    setField(k, v) { state[k] = String(v); rerender(); }
+    setField(k, v) { state[k] = String(v); rerender(); },
+    setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); }
   };
 })();

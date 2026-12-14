@@ -347,7 +347,10 @@ html.dark {
   --hub-border: #334155;
   --hub-accent: #14b8a6;
 }
-html.ward-mode #mainNav .nav-item:not([data-mode-group="ward"]) {
+html.ward-mode #mainNav .nav-item:not([data-mode-group="ward"]):not([data-mode-group="both"]) {
+  display: none !important;
+}
+html.home-mode #mainNav .nav-item:not([data-mode-group="home"]):not([data-mode-group="both"]) {
   display: none !important;
 }
 html.dark .bg-sky-50, html.dark .bg-indigo-50, html.dark .bg-violet-50, html.dark .bg-cyan-50 {

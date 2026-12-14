@@ -131,6 +131,12 @@
   };
 
   let apiKeyMemory = '';
+  let claudeKeyMemory = '';
+  let visionProvider = 'gemini';
+  try {
+    const rtKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+    if (rtKeys && rtKeys.claude) claudeKeyMemory = String(rtKeys.claude).trim();
+  } catch (e) {}
   let state = {
     tab: 'scanner',
     category: 'auto',
@@ -161,7 +167,9 @@
     labRows: [],
     labMeta: { age: '', date: '' },
     labDet: null,
+    ecgValues: {},
     ecgDet: null,
+    imagingValues: { studyType: 'cxr' },
     imagingDet: null,
     docDet: null,
     followUps: [],
@@ -190,7 +198,7 @@
   function esc(s) { return san().esc(s); }
 
   function hasLiveVision() {
-    return Boolean((apiKeyMemory && apiKeyMemory.trim().length > 10) || (state.proxyUrl && state.proxyUrl.trim().startsWith('http')));
+    return Boolean((visionProvider === 'claude' ? (claudeKeyMemory && claudeKeyMemory.trim().length > 10) : (apiKeyMemory && apiKeyMemory.trim().length > 10)) || (state.proxyUrl && state.proxyUrl.trim().startsWith('http')));
   }
 
   function rerender() {
@@ -852,12 +860,112 @@
     if (rawEcg.rhythm) rows.push({ parameter: 'Rhythm Description', result: rawEcg.rhythm, refRange: 'Sinus rhythm', status: isSvtPattern || isWideComplexTachy ? 'CRITICAL' : (/sinus/i.test(rawEcg.rhythm) ? 'NORMAL' : 'REQUIRES CONTEXT'), badge: 'EXTRACTED' });
     if (rawEcg.stT) rows.push({ parameter: 'ST / T-Wave', result: rawEcg.stT, refRange: 'V1–V3 T-inv normal <8y', status: isHyperKEcg || /elevat/i.test(rawEcg.stT) ? 'CRITICAL' : 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
 
+    const rv1 = num(rawEcg.rV1mm);
+    const sv1 = num(rawEcg.sV1mm);
+    const rv6 = num(rawEcg.rV6mm);
+    const sv6 = num(rawEcg.sV6mm);
+    if (rv1 !== null) rows.push({ parameter: 'R in V1', result: `${rv1} mm`, refRange: 'Compare vs Park 98th% for age', status: rv1 > 20 ? 'HIGH' : 'NORMAL', badge: 'EXTRACTED' });
+    if (sv1 !== null) rows.push({ parameter: 'S in V1', result: `${sv1} mm`, refRange: 'Compare vs Park 98th% for age', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    if (rv6 !== null) rows.push({ parameter: 'R in V6', result: `${rv6} mm`, refRange: 'Compare vs Park 98th% for age', status: rv6 > 25 ? 'HIGH' : 'NORMAL', badge: 'EXTRACTED' });
+    if (sv6 !== null) rows.push({ parameter: 'S in V6', result: `${sv6} mm`, refRange: 'Compare vs Park 98th% for age', status: sv6 > 12 ? 'HIGH' : 'NORMAL', badge: 'EXTRACTED' });
+
+    const ecgMod = (window.HUB_CURATED && window.HUB_CURATED.procedures_imaging && window.HUB_CURATED.procedures_imaging.modules || []).find(m => m.id === 'paediatric-ecg');
+    const ageNormsList = (ecgMod && Array.isArray(ecgMod.age_norms)) ? ecgMod.age_norms : [];
+    const matchedBookNorm = (() => {
+      if (!band || !ageNormsList.length) return null;
+      const mapId = { neonate: '0-1m', infant: '1-3m', toddler: '1-3y', child: '3-5y', older_child: '8-12y', adolescent: '12-16y' };
+      return ageNormsList.find(n => n.id === mapId[band.id]) || ageNormsList[0];
+    })();
+
+    const bookRv1Max = matchedBookNorm ? Math.max(num(matchedBookNorm.rv1_m) || 20, num(matchedBookNorm.rv1_f) || 20) : null;
+    const bookRv6Max = matchedBookNorm ? Math.max(num(matchedBookNorm.rv6_m) || 22, num(matchedBookNorm.rv6_f) || 22) : null;
+    const bookSv6Max = matchedBookNorm ? Math.max(num(matchedBookNorm.sv6_m) || 10, num(matchedBookNorm.sv6_f) || 10) : null;
+
+    const rvhDetected = (rv1 !== null && bookRv1Max !== null && rv1 > bookRv1Max) ||
+      (sv6 !== null && bookSv6Max !== null && sv6 > bookSv6Max) ||
+      /upright\s*t.*v1|rsr|qR.*v1/i.test(`${rawEcg.tWaveV1 || ''} ${rawEcg.rsrV1 || ''} ${rawEcg.stT || ''}`);
+    const lvhDetected = (rv6 !== null && bookRv6Max !== null && rv6 > bookRv6Max) ||
+      (sv1 !== null && rv6 !== null && (sv1 + rv6) > 45);
+    const alcapaFlag = /alcapa|deep\s*q.*(i|avl)/i.test(`${rawEcg.qWaves || ''} ${contextText || ''}`);
+    const wpWFlag = (pr !== null && band && pr < band.pr[0]) || /delta/i.test(`${rawEcg.deltaWave || ''} ${rawEcg.rhythm || ''} ${contextText || ''}`);
+    const superiorAxis = axis !== null && axis < -30;
+
+    const pointByPoint = [
+      {
+        step: '1. Technical Quality & Calibration',
+        status: (speed !== null && Math.abs(speed - 25) >= 0.5) || (cal !== null && Math.abs(cal - 10) >= 0.5) ? 'ABNORMAL' : (speed !== null && cal !== null ? 'NORMAL' : 'CHECK'),
+        finding: `Speed: ${speed !== null ? speed + ' mm/s' : 'Not confirmed'} • Gain: ${cal !== null ? cal + ' mm/mV' : 'Not confirmed'}.`,
+        bookRule: 'Mikrou 2021 / Park: Confirm 25 mm/s (1 small box = 40 ms, 1 big box = 200 ms) and 10 mm/mV (half-standard 5 mm/mV halves voltage cutoffs!). Check Lead I & aVR for limb-lead reversal (P/QRS should be negative in aVR).',
+        checkNext: 'Verify calibration square wave at left edge (2 big boxes tall = 10 mm/mV) and check aVR is negative.'
+      },
+      {
+        step: '2. Heart Rate & Age-Band Norms',
+        status: isSvtPattern || isSevereBrady || isWideComplexTachy ? 'CRITICAL' : (hr !== null && band ? (hr > band.hr[1] || hr < band.hr[0] ? 'ABNORMAL' : 'NORMAL') : 'CHECK'),
+        finding: hr !== null ? `HR ${hr} bpm${band ? ` vs ${band.label} normal ${band.hr[0]}–${band.hr[1]} bpm` : ' (Age required for paediatric range)'}.` : 'HR not extracted — compute 1500 / RR (small boxes) or 300 / big boxes.',
+        bookRule: `APLS / Park: ${band ? `${band.label} normal HR ${band.hr[0]}–${band.hr[1]} bpm; SVT threshold ≥ ${band.svtFloor} bpm.` : 'Never apply adult 60–100 bpm norms to children.'}`,
+        checkNext: 'Count RR interval in small boxes if irregular (measure across 6 seconds × 10).'
+      },
+      {
+        step: '3. Rhythm & P-Wave Axis',
+        status: isSvtPattern || isWideComplexTachy ? 'CRITICAL' : (/sinus/i.test(rawEcg.rhythm || '') ? 'NORMAL' : 'CHECK'),
+        finding: `${rawEcg.rhythm || 'Rhythm not stated'}${rawEcg.pWaveAxis ? ' • P-axis: ' + rawEcg.pWaveAxis : ''}.`,
+        bookRule: 'Sinus rhythm requires: (1) P before every QRS, (2) uniform PR, (3) upright P in I & aVF (axis 0°–90°). Inverted P in II/III/aVF = low atrial rhythm; inverted P in I = situs inversus or lead reversal.',
+        checkNext: 'Check Lead II & V1 for P-wave visibility; in SVT look for retrograde P waves buried in ST/T.'
+      },
+      {
+        step: '4. P-Waves (Atrial Enlargement)',
+        status: /rae|lae|peaked|m-shaped|pulmonale|mitrale/i.test(rawEcg.pMorphology || '') ? 'ABNORMAL' : (rawEcg.pMorphology ? 'NORMAL' : 'CHECK'),
+        finding: rawEcg.pMorphology || 'P-wave height & duration not yet measured.',
+        bookRule: `Park: RAE (P-pulmonale) = peaked P > 2.5 mm in Lead II (Ebstein, PS, PHTN). LAE (P-mitrale) = wide/notched P > ${matchedBookNorm ? matchedBookNorm.p_m : '100–120'} ms or deep negative terminal P in V1 (L→R shunt, MR/MS).`,
+        checkNext: 'Measure P height in Lead II (< 2.5 mm) and P width/terminal negativity in V1.'
+      },
+      {
+        step: '5. PR Interval & AV Conduction',
+        status: wpWFlag ? 'CRITICAL' : (pr !== null && band ? (pr > band.pr[1] || pr < band.pr[0] ? 'ABNORMAL' : 'NORMAL') : 'CHECK'),
+        finding: pr !== null ? `PR ${pr} ms${band ? ` (normal ${band.pr[0]}–${band.pr[1]} ms for ${band.label})` : ''}${rawEcg.deltaWave ? ' • Delta wave: ' + rawEcg.deltaWave : ''}.` : 'PR interval not yet measured.',
+        bookRule: 'Short PR (< lower limit for age) + slurred QRS upstroke (delta wave) = WPW / GSD. Prolonged PR = 1° AV block (Acute Rheumatic Fever, myocarditis, Lyme, digoxin, hyperK). Variable PR = Wenckebach / CHB.',
+        checkNext: 'Inspect QRS upstroke in V4–V6/I/II for delta waves and confirm 1:1 AV conduction.'
+      },
+      {
+        step: '6. QRS Axis & Hemiblocks',
+        status: superiorAxis ? 'CRITICAL' : (axis !== null && band ? ((axis < band.axis[0] || axis > band.axis[1]) ? 'ABNORMAL' : 'NORMAL') : 'CHECK'),
+        finding: axis !== null ? `QRS Axis ${axis >= 0 ? '+' : ''}${axis}°${band ? ` (normal ${band.axis[0]}° to +${band.axis[1]}°)` : ''}.` : 'QRS Axis not extracted — check net QRS polarity in Leads I & aVF.',
+        bookRule: 'Park: Axis shifts from +125° at birth (+30° to +180°) to +50° by age 3 yr (−10° to +110°). Superior / Northwest axis (−90° to −180° / LAD) is ABNORMAL → AVSD (endocardial cushion defect), Tricuspid Atresia, large VSD!',
+        checkNext: 'Lead I (+) & aVF (+) = Normal; I (−) & aVF (+) = RAD; I (+) & aVF (−) = LAD (check Lead II).'
+      },
+      {
+        step: '7. QRS Duration, Q-Waves & Chamber Voltages (RVH / LVH)',
+        status: alcapaFlag || isWideComplexTachy ? 'CRITICAL' : (rvhDetected || lvhDetected || (qrs !== null && band && qrs > band.qrsMax) ? 'ABNORMAL' : 'CHECK'),
+        finding: `QRS ${qrs !== null ? qrs + ' ms' : '—'}${rv1 !== null ? ` • R-V1 ${rv1} mm` : ''}${sv1 !== null ? ` • S-V1 ${sv1} mm` : ''}${rv6 !== null ? ` • R-V6 ${rv6} mm` : ''}${sv6 !== null ? ` • S-V6 ${sv6} mm` : ''}${rawEcg.qWaves ? ' • Q-waves: ' + rawEcg.qWaves : ''}.`,
+        bookRule: `Park 98th%${matchedBookNorm ? ` (${matchedBookNorm.label}): R-V1 ≤ ${bookRv1Max} mm, R-V6 ≤ ${bookRv6Max} mm, S-V6 ≤ ${bookSv6Max} mm` : ''}. Deep Q in I & aVL (> 2 mm deep, > 40 ms wide) = ALCAPA! Q in V1–V3 = ccTGA/severe RVH. Low limb voltage (< 5 mm) = pericardial effusion, myocarditis, DCM, hypothyroidism.`,
+        checkNext: 'Measure R & S in V1 and V6; check I & aVL for pathological Q waves; check V1 for rSR′ (ASD / iRBBB).'
+      },
+      {
+        step: '8. ST Segments, T-Waves (V1–V6) & U-Waves',
+        status: isHyperKEcg || /elevat/i.test(rawEcg.stSegment || rawEcg.stT || '') ? 'CRITICAL' : (rvhDetected ? 'ABNORMAL' : 'CHECK'),
+        finding: `${rawEcg.stSegment || rawEcg.stT || 'ST/T not fully described'}${rawEcg.tWaveV1 ? ' • V1 T: ' + rawEcg.tWaveV1 : ''}${rawEcg.tWaveV5V6 ? ' • V5–V6 T: ' + rawEcg.tWaveV5V6 : ''}${rawEcg.uWaves ? ' • U-waves: ' + rawEcg.uWaves : ''}.`,
+        bookRule: 'Mikrou 2021 / Park: V1 T-wave MUST be inverted from Day 7 to ~10 years (upright T in V1 = RVH!). V5–V6 T-waves are NEVER normally inverted. Concave ST elevation = pericarditis; convex = ischaemia; sagging ST = digoxin; peaked T = hyperK; flat T + U-wave = hypoK.',
+        checkNext: 'Explicitly check T-wave direction in V1 (inverted vs upright) and V5–V6 (upright vs inverted).'
+      },
+      {
+        step: '9. QT / Dual QTc & Book-Matched Differentials',
+        status: isLongQtc ? 'CRITICAL' : (qtcBazett ? (qtcBazett < 370 ? 'ABNORMAL' : 'NORMAL') : 'CHECK'),
+        finding: qtcBazett ? `QT ${qt} ms → QTc Bazett ${qtcBazett} ms | Fridericia ${qtcFridericia} ms.` : (qt ? `Raw QT ${qt} ms (enter HR/RR to calculate QTc).` : 'QT interval not yet measured (measure in Lead II or V5 from QRS onset to T-wave end via tangent method).'),
+        bookRule: 'Normal QTc ≤ 440 ms (≤ 450 ms adolescent F, ≤ 460 ms neonate); ≥ 460 ms = prolonged (LQTS / hypoK / hypoCa / hypoMg / drugs); ≥ 500 ms = high Torsades risk; < 370 ms = Short QT. Use Fridericia when HR > 100 bpm.',
+        checkNext: `${rawEcg.patternImpression ? 'Pattern noted: ' + rawEcg.patternImpression : 'Correlate voltages, axis, and intervals with age and bedside haemodynamics.'}`
+      }
+    ];
+
     return {
-      valid: rows.length > 0,
+      valid: rows.length > 0 || pointByPoint.length > 0,
       ageBand: band,
+      matchedBookNorm,
       hr, pr, qrs, qt, rrMs, axis, speed, cal,
+      rv1, sv1, rv6, sv6,
       qtcBazett, qtcFridericia,
       isSvtPattern, isSevereBrady, isWideComplexTachy, isLongQtc, isHyperKEcg,
+      rvhDetected, lvhDetected, alcapaFlag, wpWFlag, superiorAxis,
+      pointByPoint,
       rows: san().sortRowsAbnormalFirst(rows),
       calculations,
       alerts,
@@ -943,14 +1051,118 @@
       differentials.push('Congestive cardiac failure / congenital heart disease / myocarditis (note: AP view artificially widens CTR)');
     }
 
-    if (!findings.length) {
-      rows.push({ parameter: 'Radiographic Features', result: 'Awaiting visual review', refRange: '14-point systematic check', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    const isNec = /pneumatosis|portal\s*venous\s*gas|rigler|double[- ]wall|football\s*sign|nec/i.test(s);
+    const isMalrot = /double\s*bubble|malrotation|volvulus|corkscrew/i.test(s);
+    const isCdh = /congenital\s*diaphragmatic|cdh|bowel\s*loops?\s*in\s*(?:chest|thorax|hemithorax)/i.test(s);
+    const isRds = /rds|hyaline\s*membrane|ground[- ]glass.*air\s*bronchogram|reticulogranular/i.test(s);
+    const isTtn = /ttn|transient\s*tachypnoea|fluid\s*in\s*(?:horizontal\s*)?fissure/i.test(s);
+    const isNaiBone = /posterior\s*rib\s*fracture|metaphyseal\s*corner|bucket[- ]handle|salter[- ]harris|nai/i.test(s);
+
+    if (isNec) {
+      rows.push({ parameter: 'Abdominal / NEC', result: 'Pneumatosis / Portal venous gas / Free air', refRange: 'Normal bowel gas', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'AXR_NEC', text: 'NEC / bowel perforation signs flagged — NPO, NGT free drainage, triple IV antibiotics (Amp + Gent + Metronidazole), urgent paediatric surgery.' });
+      findings.push('NEC / pneumatosis / free air features');
+      differentials.push('Necrotising Enterocolitis (Bell Stage II/III) or intestinal perforation');
     }
+    if (isMalrot) {
+      rows.push({ parameter: 'Abdominal / Obstruction', result: 'Double-bubble / Malrotation pattern', refRange: 'Normal gas distribution', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'AXR_VOLVULUS', text: 'Suspected proximal obstruction / malrotation-volvulus — surgical emergency; NPO, NGT, IV resuscitation, urgent surgical consult.' });
+      findings.push('Double-bubble / proximal bowel obstruction');
+      differentials.push('Malrotation with midgut volvulus or duodenal atresia');
+    }
+    if (isCdh) {
+      rows.push({ parameter: 'Thorax / Diaphragm', result: 'Bowel loops in hemithorax (CDH)', refRange: 'Intact hemidiaphragms', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'CXR_CDH', text: 'Suspected Congenital Diaphragmatic Hernia — immediate intubation (NO bag-mask PPV!), large-bore NGT decompression, gentle ventilation.' });
+      findings.push('Suspected CDH');
+      differentials.push('Congenital Diaphragmatic Hernia (Bochdalek left > right)');
+    }
+    if (isRds) {
+      rows.push({ parameter: 'Neonatal Lung', result: 'Ground-glass + air bronchograms (RDS)', refRange: 'Clear aerated lungs', status: 'HIGH', badge: 'EXTRACTED' });
+      findings.push('Ground-glass opacification with air bronchograms (RDS)');
+      differentials.push('Neonatal Respiratory Distress Syndrome (surfactant deficiency — CPAP / INSURE / LISA)');
+    }
+    if (isTtn) {
+      rows.push({ parameter: 'Neonatal Lung', result: 'Fluid in fissures / perihilar streaking (TTN)', refRange: 'Clear fissures', status: 'HIGH', badge: 'EXTRACTED' });
+      findings.push('Fluid in horizontal fissure / hyperinflation (TTN)');
+      differentials.push('Transient Tachypnoea of the Newborn (TTN — supportive O₂ / CPAP, resolves 24–72 h)');
+    }
+    if (isNaiBone) {
+      rows.push({ parameter: 'MSK / Bones', result: 'High-specificity fracture / physeal injury', refRange: 'Intact cortex & physis', status: 'CRITICAL', badge: 'EXTRACTED' });
+      alerts.push({ level: 'CRITICAL', code: 'MSK_NAI', text: 'Posterior rib or metaphyseal corner/bucket-handle fractures have high specificity for Non-Accidental Injury (NAI) — Form 22 & skeletal survey (< 2 yr) required.' });
+      findings.push('High-specificity paediatric fracture pattern');
+      differentials.push('Non-Accidental Injury (NAI) or Salter-Harris physeal injury');
+    }
+
+    if (!findings.length) {
+      rows.push({ parameter: 'Radiographic Features', result: 'Awaiting visual review', refRange: '7-domain I ♥ RICE check', status: 'REQUIRES CONTEXT', badge: 'EXTRACTED' });
+    }
+
+    const imgV = state.imagingValues || {};
+    const studyType = imgV.studyType || (/abdo|axr|supine\s*abdomen|nec|volvulus/i.test(s) ? 'axr' : (/msk|bone|fracture|wrist|femur|humerus|rib/i.test(s) ? 'msk' : 'cxr'));
+    const hasPtx = /pneumothorax|mediastinal\s*shift/i.test(s) && !/no\s+pneumothorax/i.test(s);
+
+    const pointByPoint = [
+      {
+        step: '1. Technical Quality (I ♥ RICE)',
+        status: projMatch || rotMatch || inspMatch || penMatch ? 'NORMAL' : 'CHECK',
+        finding: `Study: ${studyType.toUpperCase()} • View: ${imgV.projection || (projMatch ? projMatch[1].trim() : 'Confirm AP/PA/Lateral')} • Rotation: ${imgV.rotation || (rotMatch ? rotMatch[1].trim() : 'Check clavicles')} • Inspiration: ${imgV.inspiration || (inspMatch ? inspMatch[1].trim() : 'Count 6 ant / 8–9 post ribs')}.`,
+        bookRule: 'Kashiram 2025 / Brody: AP supine films magnify the heart & widen the superior mediastinum. Horizontal rotation makes the side turned toward appear darker. Adequate inspiration = 6 anterior or 8–9 posterior ribs.',
+        checkNext: 'Confirm L/R marker, age, projection (AP vs PA), and whether a lateral CXR is needed (mandatory for SA TB!).'
+      },
+      {
+        step: '2. Lines, Tubes & Devices FIRST',
+        status: tubeMatch || imgV.linesTubes ? (/normal|satisfactory|good|none/i.test(imgV.linesTubes || (tubeMatch ? tubeMatch[1] : '')) ? 'NORMAL' : 'ABNORMAL') : 'CHECK',
+        finding: imgV.linesTubes || (tubeMatch ? tubeMatch[1].trim() : 'Verify every ETT, NG/OG, UVC, UAC, PICC, and ICD tip before reading lungs/abdomen.'),
+        bookRule: 'SA Procedure Sheet #22: ETT = T2–T3 (neonate) / 1–2 cm above carina; NGT = clearly below diaphragm in stomach; UVC = IVC–RA junction (T8–T9, NEVER portal vein); UAC = High T6–T9 or Low L3–L4 (NEVER L1 renal arteries).',
+        checkNext: 'Trace each tube from entry to tip; check for coiled NGT or right mainstem ETT.'
+      },
+      {
+        step: '3. Airway, Mediastinum & Infant Thymus',
+        status: /hilar|mediastinal|doughnut|adenopath|tracheal\s*dev/i.test(s + ' ' + (imgV.airwayMediastinum || '')) ? 'ABNORMAL' : (imgV.airwayMediastinum ? 'NORMAL' : 'CHECK'),
+        finding: imgV.airwayMediastinum || (/hilar|mediastinal|adenopath/i.test(s) ? 'Hilar/mediastinal fullness noted — evaluate for SA TB adenopathy vs thymus.' : 'Check trachea, carina, paratracheal stripe, and thymic contour.'),
+        bookRule: 'SA NDoH TB Priority: Look for hilar/mediastinal nodes ("doughnut sign" inferior/posterior to bronchus intermedius on lateral CXR) and tracheal compression. In < 2–3 yr, normal thymus shows a wavy "sail sign" (does NOT compress airway).',
+        checkNext: 'Check tracheal air column for buckling (normal expiratory) vs true deviation/compression.'
+      },
+      {
+        step: '4. Cardiac Silhouette & Pulmonary Vascularity',
+        status: /cardiomegal|bat[- ]wing|oedema|plethora|oligaemia/i.test(s + ' ' + (imgV.heartCtr || '')) ? 'ABNORMAL' : (imgV.heartCtr ? 'NORMAL' : 'CHECK'),
+        finding: imgV.heartCtr || (/cardiomegal/i.test(s) ? 'Cardiomegaly / pulmonary venous congestion flagged.' : 'Assess CTR, cardiac borders, and pulmonary vascular markings.'),
+        bookRule: 'CTR thresholds: < 0.60 (neonate), < 0.55 (infant), < 0.50 (child on PA film). Classic CHD shapes: Boot-shaped (TOF), Egg-on-string (TGA), Snowman (supracardiac TAPVC).',
+        checkNext: 'Remember AP supine & expiratory films artificially enlarge the apparent CTR.'
+      },
+      {
+        step: '5. Lung Parenchyma / Abdominal Gas / Bone Patterns',
+        status: isNec || isMalrot || isCdh ? 'CRITICAL' : (findings.length || imgV.lungsParenchyma ? 'ABNORMAL' : 'CHECK'),
+        finding: imgV.lungsParenchyma || (findings.length ? findings.join('; ') : 'Evaluate zones systematically (apices, hila, perihilar, bases, bowel gas, or bone cortices).'),
+        bookRule: studyType === 'axr'
+          ? 'Neonatal GI Notes: Look for pneumatosis intestinalis, portal venous gas, Rigler double-wall sign (NEC), or double-bubble (duodenal atresia / malrotation-volvulus).'
+          : (studyType === 'msk'
+            ? 'MSK / NAI Notes: Classify physeal injuries via Salter-Harris (SALTER). Posterior rib & metaphyseal corner/bucket-handle fractures have high specificity for NAI.'
+            : 'SA CXR Patterns: RDS (ground-glass + air bronchograms + low volume), TTN (fissure fluid + hyperinflation), MAS (patchy coarse + air leaks), Bronchiolitis (hyperinflation + peribronchial), Miliary TB (uniform 1–2 mm nodules).'),
+        checkNext: 'Compare left vs right lung/quadrant symmetry and correlate with clinical exam & SpO₂.'
+      },
+      {
+        step: '6. Pleura, Costophrenic Angles & Diaphragm',
+        status: hasPtx || isCdh ? 'CRITICAL' : (/effusion|blunting|meniscus|free\s*air/i.test(s + ' ' + (imgV.pleuraDiaphragm || '')) ? 'ABNORMAL' : 'CHECK'),
+        finding: imgV.pleuraDiaphragm || (hasPtx ? 'Pneumothorax / pleural shift flagged.' : 'Check peripheral lung markings, CP angles, and subdiaphragmatic space.'),
+        bookRule: 'In supine neonates, pneumothorax collects anteriorly (deep sulcus sign / sharp mediastinal edge). Look for meniscus sign (effusion), bowel loops in chest (CDH), or free air under diaphragm (perforation).',
+        checkNext: 'Trace the pleural line all the way to the chest wall and check both costophrenic angles.'
+      },
+      {
+        step: '7. Bones, Soft Tissues & Blind Spots',
+        status: isNaiBone ? 'CRITICAL' : (imgV.bonesSoftTissue ? 'NORMAL' : 'CHECK'),
+        finding: imgV.bonesSoftTissue || (isNaiBone ? 'High-specificity fracture flagged!' : 'Check ribs, clavicles, vertebral bodies, humeral heads, soft tissues, and blind spots.'),
+        bookRule: 'Blind Spots: Retrocardiac left lower lobe, lung apices, subdiaphragmatic area, and posterior ribs (subtle healing calluses = NAI; clavicular fracture = birth trauma; rickets = metaphyseal cupping/fraying).',
+        checkNext: 'Follow every rib posteriorly and inspect behind the heart shadow.'
+      }
+    ];
 
     return {
       valid: true,
       isUnsupportedImaging: false,
       hasImage: !!hasImage,
+      studyType,
+      pointByPoint,
       rows: san().sortRowsAbnormalFirst(rows),
       alerts,
       findings,
@@ -1607,8 +1819,9 @@
 
     // MODALITY C: PAEDIATRIC ECG (CHECKPOINT 2 — DETERMINISTIC AGE-BANDED + QTc)
     if (modality === 'ecg') {
-      const parsedEcg = parseEcgText(combinedText);
-      const det = computeEcgDeterministic(parsedEcg, combinedText);
+      const parsedEcg = Object.assign({}, parseEcgText(combinedText), Object.fromEntries(Object.entries(state.ecgValues || {}).filter(([, v]) => v != null && String(v).trim() !== '')));
+      const ecgAgeCtx = [combinedText, state.ecgValues && state.ecgValues.ageText ? ('Age: ' + state.ecgValues.ageText) : ''].filter(Boolean).join(' ');
+      const det = computeEcgDeterministic(parsedEcg, ecgAgeCtx);
       state.ecgDet = det;
 
       const whatParts = [];
@@ -1799,6 +2012,52 @@
   // LIVE GEMINI 3.5 FLASH-LITE VISION API (DETERMINISTIC-FIRST + REFERENCE LOCK)
   // ============================================================================
   async function callVisionApi(contents) {
+    if (visionProvider === 'claude') {
+      const key = (claudeKeyMemory || '').trim();
+      if (key.length <= 10 && !(state.proxyUrl && state.proxyUrl.trim().startsWith('http'))) {
+        throw new Error('No live Claude API key or proxy configured.');
+      }
+      const parts = (contents && contents[0] && contents[0].parts) || [];
+      const claudeContent = parts.map(p => {
+        if (p.inlineData && p.inlineData.data) {
+          return {
+            type: 'image',
+            source: { type: 'base64', media_type: p.inlineData.mimeType || 'image/jpeg', data: p.inlineData.data }
+          };
+        }
+        return { type: 'text', text: p.text || '' };
+      });
+      const claudeBody = {
+        model: 'claude-sonnet-4-6',
+        max_tokens: 4096,
+        temperature: 0.2,
+        messages: [{ role: 'user', content: claudeContent }]
+      };
+      const useProxy = state.proxyUrl && state.proxyUrl.trim().startsWith('http');
+      const url = useProxy ? state.proxyUrl.trim() : 'https://api.anthropic.com/v1/messages';
+      const headers = useProxy
+        ? { 'Content-Type': 'application/json' }
+        : {
+            'Content-Type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          };
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(useProxy ? { provider: 'claude', model: 'claude-sonnet-4-6', body: claudeBody } : claudeBody)
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        const msg = (data && data.error && (data.error.message || data.error)) || `HTTP ${resp.status}`;
+        throw new Error(`Claude Vision API error: ${msg}`);
+      }
+      const text = Array.isArray(data.content) ? data.content.map(c => c.text || '').join('\n') : '';
+      if (!text.trim()) throw new Error('Claude Vision API returned an empty response.');
+      return text.trim();
+    }
+
     const body = {
       contents,
       generationConfig: { temperature: 0.2, maxOutputTokens: 4096 }
@@ -1918,8 +2177,8 @@
         '- NEVER invent reference intervals, missing values, units, doses, or citations.',
         effectiveCat === 'blood_gas' ? '- If reading values from an image, include a ```json_bg {...}``` block with ONLY clearly visible keys from: ph, pco2, po2, hco3, sbe, na, k, cl, ca, glu, lac, hb, fhbf, so2, alb.' : '',
         ['fbc', 'ue', 'lft', 'inflammatory', 'other_lab'].includes(effectiveCat) ? '- If reading lab values from an image, include a ```json_labs [{"test","value","unit","refRange"}]``` block with ONLY printed values and printed lab intervals.' : '',
-        effectiveCat === 'ecg' ? '- For paediatric ECG images: validate calibration (10 mm/mV) and paper speed (25 mm/s) first; NEVER apply adult cutoffs blindly; include a ```json_ecg {"hr":"","pr":"","qrs":"","qt":"","axis":"","speed":"","calibration":"","rhythm":"","stT":""}``` block with ONLY clearly measurable values (leave unreadable fields empty).' : '',
-        effectiveCat === 'cxr' ? '- For paediatric X-Ray images: assess technical quality (RIPE: rotation, inspiration, penetration, AP vs PA projection) first, check tubes/lines, clearly distinguish directly observable radiographic features from possible differentials and limitations; NEVER fabricate unseen findings.' : '',
+        effectiveCat === 'ecg' ? '- For paediatric ECG images: perform a COMPLETE, IN-DEPTH, POINT-BY-POINT review using the uploaded Paediatric ECG Book 7-step method (1. Technical quality/25 mm/s/10 mm/mV & lead reversal, 2. Rate vs age band, 3. Rhythm & P-wave axis, 4. P-wave morphology RAE/LAE, 5. PR interval & WPW delta wave, 6. QRS axis & superior/LAD check, 7. QRS duration, Q-waves [ALCAPA I/aVL, ccTGA V1-V3], and V1/V6 RVH/LVH voltages vs age 98th%, 8. ST segments, V1 T-wave polarity & V5-V6 T-waves, U-waves, 9. QT/QTc & differential diagnosis). NEVER apply adult cutoffs blindly. Include a ```json_ecg {"hr":"","pr":"","qrs":"","qt":"","axis":"","speed":"","calibration":"","rhythm":"","pWaveAxis":"","pMorphology":"","qWaves":"","rV1mm":"","sV1mm":"","rV6mm":"","sV6mm":"","rsrV1":"","stSegment":"","tWaveV1":"","tWaveV5V6":"","uWaves":"","deltaWave":"","stT":"","patternImpression":""}``` block with ONLY clearly measurable values (leave unreadable fields empty).' : '',
+        effectiveCat === 'cxr' ? '- For paediatric X-Ray images (CXR, Abdominal, MSK): perform a COMPLETE, IN-DEPTH, POINT-BY-POINT 7-domain review using the uploaded Paediatric X-Ray & Neonatal Imaging notes (1. I LOVE RICE technical quality/AP vs PA/rotation/inspiration/penetration, 2. Lines & Tubes tips [ETT T2-T3, NGT, UVC T8-T9, UAC T6-T9 or L3-L4], 3. Airway/Mediastinum/Thymus sail sign vs SA TB doughnut lymphadenopathy, 4. Cardiac CTR & CHD silhouettes, 5. Lung/Bowel/Bone patterns [RDS/TTN/MAS/TB/NEC/Volvulus/Salter-Harris/NAI], 6. Pleura/CP angles/Diaphragm/CDH, 7. Bones/Soft tissues/Blind spots). NEVER fabricate unseen findings. Include a ```json_imaging {"studyType":"cxr|axr|msk","projection":"","rotation":"","inspiration":"","penetration":"","linesTubes":"","airwayMediastinum":"","heartCtr":"","lungsParenchyma":"","pleuraDiaphragm":"","bonesSoftTissue":"","impression":""}``` block with ONLY clearly observable details.' : '',
         effectiveCat === 'document' ? '- For clinical documents / textbook pages: extract key facts, thresholds, and tables concisely; explicitly flag any conflict with South African Paediatric STG & EML.' : '',
         '',
         'DETERMINISTIC JAVASCRIPT CALCULATIONS (AUTHORITATIVE NUMERICAL TRUTH — DO NOT CONTRADICT):',
@@ -1969,10 +2228,29 @@
           localResult.alerts = refreshedLab.critical.map(c => ({ level: 'CRITICAL', code: 'LAB_CRIT', text: `Critical value: ${c.parameter} = ${c.result} (Ref: ${c.refRange})` }));
         }
       }
+      if (effectiveCat === 'cxr') {
+        const imgJson = extractJsonBlock(aiText, 'json_imaging');
+        if (imgJson && typeof imgJson === 'object') {
+          Object.keys(imgJson).forEach(k => {
+            if (imgJson[k] != null && String(imgJson[k]).trim() !== '') state.imagingValues[k] = String(imgJson[k]).trim();
+          });
+          const imgCtx = [combinedText, Object.entries(state.imagingValues).map(([k, v]) => `${k}: ${v}`).join('\n')].filter(Boolean).join('\n');
+          const refreshedImg = computeImagingDeterministic(imgCtx, state.files.some(f => !f.isPdf));
+          state.imagingDet = refreshedImg;
+          if (refreshedImg.valid && !refreshedImg.isUnsupportedImaging) {
+            localResult.tableRows = refreshedImg.rows;
+            localResult.alerts = refreshedImg.alerts;
+          }
+        }
+      }
       if (effectiveCat === 'ecg') {
         const ecgJson = extractJsonBlock(aiText, 'json_ecg');
         if (ecgJson && typeof ecgJson === 'object') {
-          const refreshedEcg = computeEcgDeterministic(ecgJson, combinedText);
+          Object.keys(ecgJson).forEach(k => {
+            if (ecgJson[k] != null && String(ecgJson[k]).trim() !== '') state.ecgValues[k] = String(ecgJson[k]).trim();
+          });
+          const ecgAgeCtx = [combinedText, state.ecgValues && state.ecgValues.ageText ? ('Age: ' + state.ecgValues.ageText) : ''].filter(Boolean).join(' ');
+          const refreshedEcg = computeEcgDeterministic(Object.assign({}, ecgJson, state.ecgValues), ecgAgeCtx);
           state.ecgDet = refreshedEcg;
           if (refreshedEcg.valid) {
             localResult.tableRows = refreshedEcg.rows;
@@ -2323,6 +2601,8 @@
               <button type="button" id="pinGasSessionBtn" onclick="SCANNER_MODULE.pinCurrentGas()" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[10px] font-bold">
                 ${pinned ? 'Update Pinned Gas (Session)' : 'Pin as Previous Gas (This Session Only)'}
               </button>
+              <button type="button" onclick="SCANNER_MODULE.pinT1ToActiveBed()" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-bold">Pin as T1 (Bed)</button>
+              ${(window.WARD_BEDS_MODULE && window.WARD_BEDS_MODULE.getActiveBed()?.pinnedT1) ? '<button type="button" onclick="SCANNER_MODULE.compareWithPinnedT1()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-bold">Compare vs Pinned T1 (Δ)</button>' : ''}
               ${pinned ? `<button type="button" onclick="SCANNER_MODULE.clearPinnedGas()" class="px-2 py-1 rounded-lg bg-slate-200 text-slate-700 text-[10px] font-bold">Clear Pin</button>` : ''}
             </div>
           </div>
@@ -2460,6 +2740,35 @@
             </div>
           ` : ''}
 
+          ${res.modality === 'cxr' && !res.isUnsupportedImaging && state.imagingDet && state.imagingDet.pointByPoint && state.imagingDet.pointByPoint.length ? `
+            <div class="rounded-2xl border-2 border-teal-200 bg-white p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Uploaded X-Ray &amp; Neonatal Imaging Notes • I ♥ RICE</div>
+                  <h4 class="text-sm font-extrabold text-slate-900">Point-by-Point 7-Domain Paediatric X-Ray Review</h4>
+                </div>
+                <button type="button" onclick="HUB.navigate('procedures')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold">Open X-Ray Guide →</button>
+              </div>
+              <div class="space-y-2">
+                ${state.imagingDet.pointByPoint.map(p => {
+                  const pCls = p.status === 'CRITICAL' ? 'bg-rose-50 border-rose-300' : (p.status === 'ABNORMAL' ? 'bg-amber-50 border-amber-300' : (p.status === 'NORMAL' ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'));
+                  const bCls = p.status === 'CRITICAL' ? 'bg-rose-600 text-white' : (p.status === 'ABNORMAL' ? 'bg-amber-500 text-white' : (p.status === 'NORMAL' ? 'bg-emerald-700 text-white' : 'bg-slate-600 text-white'));
+                  return `
+                    <div class="rounded-xl border p-3 space-y-1 ${pCls}">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-slate-900">${esc(p.step)}</span>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${bCls}">${esc(p.status)}</span>
+                      </div>
+                      <div class="text-xs font-semibold text-slate-900">${esc(p.finding)}</div>
+                      <div class="text-[11px] text-slate-700 leading-relaxed"><strong>Book Rule:</strong> ${esc(p.bookRule)}</div>
+                      <div class="text-[11px] text-teal-900"><strong>Check on Film:</strong> ${esc(p.checkNext)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+
           ${res.modality === 'cxr' && res.cxrVentFindings && res.cxrVentFindings.length ? `
             <div class="rounded-2xl border-2 border-teal-300 bg-teal-50/70 p-4 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2481,7 +2790,67 @@
             </div>
           ` : ''}
 
-          ${res.tableRows && res.tableRows.length ? san().renderMobileTable(res.tableRows, isBg ? 'Blood Gas & Electrolyte Snapshot' : 'Laboratory Results Snapshot') : ''}
+          ${res.tableRows && res.tableRows.length ? san().renderMobileTable(res.tableRows, isBg ? 'Blood Gas & Electrolyte Snapshot' : (res.modality === 'ecg' ? 'Paediatric ECG Measurements & Age Norms' : 'Laboratory Results Snapshot')) : ''}
+
+          ${res.modality === 'ecg' && state.ecgDet && state.ecgDet.pointByPoint && state.ecgDet.pointByPoint.length ? `
+            <div class="rounded-2xl border-2 border-teal-200 bg-white p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Uploaded ECG Book • Park’s / Deal / Mikrou 2021</div>
+                  <h4 class="text-sm font-extrabold text-slate-900">Point-by-Point 9-Domain Paediatric ECG Review</h4>
+                </div>
+                <button type="button" onclick="HUB.navigate('ecg')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-bold">Open ECG Book →</button>
+              </div>
+              <div class="space-y-2">
+                ${state.ecgDet.pointByPoint.map(p => {
+                  const pCls = p.status === 'CRITICAL' ? 'bg-rose-50 border-rose-300' : (p.status === 'ABNORMAL' ? 'bg-amber-50 border-amber-300' : (p.status === 'NORMAL' ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'));
+                  const bCls = p.status === 'CRITICAL' ? 'bg-rose-600 text-white' : (p.status === 'ABNORMAL' ? 'bg-amber-500 text-white' : (p.status === 'NORMAL' ? 'bg-emerald-700 text-white' : 'bg-slate-600 text-white'));
+                  return `
+                    <div class="rounded-xl border p-3 space-y-1 ${pCls}">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-slate-900">${esc(p.step)}</span>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold ${bCls}">${esc(p.status)}</span>
+                      </div>
+                      <div class="text-xs font-semibold text-slate-900">${esc(p.finding)}</div>
+                      <div class="text-[11px] text-slate-700 leading-relaxed"><strong>Book Rule:</strong> ${esc(p.bookRule)}</div>
+                      <div class="text-[11px] text-teal-900"><strong>Check on Trace:</strong> ${esc(p.checkNext)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+              <details class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                <summary class="text-xs font-extrabold text-teal-900 cursor-pointer">Edit / Enter ECG Calipers &amp; Age (Offline or Post-Scan Recalculate)</summary>
+                <div class="mt-3 space-y-2.5">
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    ${[
+                      ['ageText', 'Patient Age', 'e.g. 6m or 4y'],
+                      ['hr', 'HR (bpm)', '140'],
+                      ['pr', 'PR (ms)', '120'],
+                      ['qrs', 'QRS (ms)', '70'],
+                      ['qt', 'QT (ms)', '320'],
+                      ['axis', 'QRS Axis (°)', '+60'],
+                      ['speed', 'Speed (mm/s)', '25'],
+                      ['calibration', 'Gain (mm/mV)', '10'],
+                      ['rV1mm', 'R in V1 (mm)', '12'],
+                      ['sV1mm', 'S in V1 (mm)', '8'],
+                      ['rV6mm', 'R in V6 (mm)', '14'],
+                      ['sV6mm', 'S in V6 (mm)', '4'],
+                      ['tWaveV1', 'V1 T-Wave', 'inverted / upright'],
+                      ['qWaves', 'Q-Waves', 'none / deep I,aVL'],
+                      ['rhythm', 'Rhythm', 'sinus / SVT'],
+                      ['stSegment', 'ST / U-Waves', 'isoelectric']
+                    ].map(([k, lbl, ph]) => `
+                      <label class="block bg-white rounded-lg border border-slate-200 p-1.5">
+                        <span class="block text-[10px] font-bold text-slate-600">${esc(lbl)}</span>
+                        <input type="text" value="${esc((state.ecgValues && state.ecgValues[k]) || '')}" placeholder="${esc(ph)}" onchange="SCANNER_MODULE.setEcgValue('${k}', this.value)" class="mt-0.5 w-full rounded border border-slate-300 px-1.5 py-0.5 text-xs font-mono" />
+                      </label>
+                    `).join('')}
+                  </div>
+                  <button type="button" onclick="SCANNER_MODULE.rerunEcg()" class="px-4 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Recalculate Point-by-Point ECG</button>
+                </div>
+              </details>
+            </div>
+          ` : ''}
 
           ${res.calculations && res.calculations.length ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
@@ -2680,15 +3049,28 @@
 
         ${state.tab === 'library' ? renderLibraryTab() : `
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 space-y-2.5">
-            <div class="flex items-center gap-2 text-xs font-extrabold text-slate-900">
-              <span class="w-2.5 h-2.5 rounded-full ${visionReady ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
-              <span>${visionReady ? 'Live Multimodal Vision Connected (Gemini 3.5 Flash-Lite)' : 'Local Deterministic Mode — Paste Free Gemini API Key or Proxy URL for Photo Vision'}</span>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs font-extrabold text-slate-900">
+                <span class="w-2.5 h-2.5 rounded-full ${visionReady ? 'bg-emerald-500' : 'bg-amber-400'}"></span>
+                <span>${visionReady ? (visionProvider === 'claude' ? 'Live Multimodal Vision Connected (Claude Sonnet 4.6)' : 'Live Multimodal Vision Connected (Gemini 3.5 Flash-Lite)') : 'Local Deterministic Mode — Select Gemini or Claude Vision Key'}</span>
+              </div>
+              <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                <button type="button" onclick="SCANNER_MODULE.setProvider('gemini')" class="px-2.5 py-1 rounded-lg ${visionProvider === 'gemini' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-700'}">Gemini Vision</button>
+                <button type="button" onclick="SCANNER_MODULE.setProvider('claude')" class="px-2.5 py-1 rounded-lg ${visionProvider === 'claude' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-700'}">Claude Sonnet</button>
+              </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
-              <div class="flex gap-2">
-                <input type="password" id="scannerApiKeyInput" value="${esc(apiKeyMemory)}" placeholder="Paste Gemini API Key (RAM only — never saved)" onchange="SCANNER_MODULE.setApiKey(this.value)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
-                <button type="button" onclick="SCANNER_MODULE.setApiKey(document.getElementById('scannerApiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Connect</button>
-              </div>
+              ${visionProvider === 'claude' ? `
+                <div class="flex gap-2">
+                  <input type="password" id="scannerClaudeKeyInput" value="${esc(claudeKeyMemory)}" placeholder="Paste Anthropic Claude API Key (sk-ant-...)" onchange="SCANNER_MODULE.setClaudeKey(this.value)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+                  <button type="button" onclick="SCANNER_MODULE.setClaudeKey(document.getElementById('scannerClaudeKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">Connect</button>
+                </div>
+              ` : `
+                <div class="flex gap-2">
+                  <input type="password" id="scannerApiKeyInput" value="${esc(apiKeyMemory)}" placeholder="Paste Gemini API Key (RAM only — never saved)" onchange="SCANNER_MODULE.setApiKey(this.value)" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
+                  <button type="button" onclick="SCANNER_MODULE.setApiKey(document.getElementById('scannerApiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">Connect</button>
+                </div>
+              `}
               <input type="url" value="${esc(state.proxyUrl)}" placeholder="Or optional Cloudflare Worker Proxy URL" onchange="SCANNER_MODULE.setProxyUrl(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
             </div>
           </div>
@@ -2777,7 +3159,34 @@
                 </div>
               </div>
 
-              <textarea rows="3" oninput="SCANNER_MODULE.setField('clinicalContext', this.value)" placeholder="De-identified age/context or paste blood gas / lab values…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(state.clinicalContext)}</textarea>
+              ${state.category === 'cxr' ? `
+                <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-teal-900">X-Ray &amp; Imaging Book Mode (I ♥ RICE)</span>
+                    <button type="button" onclick="HUB.navigate('procedures')" class="text-[11px] font-bold text-teal-700 hover:underline">Open X-Ray Notes →</button>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${[['cxr', 'Chest X-Ray (CXR)'], ['axr', 'Abdominal X-Ray (AXR)'], ['msk', 'MSK / Bone / NAI']].map(([id, lbl]) => `
+                      <button type="button" onclick="SCANNER_MODULE.setImagingValue('studyType', '${id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${(state.imagingValues && state.imagingValues.studyType ? state.imagingValues.studyType : 'cxr') === id ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300'}">${lbl}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+              ${state.category === 'ecg' ? `
+                <div class="rounded-xl bg-teal-50/70 border border-teal-200 p-3 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-teal-900">Paediatric ECG Book Mode (7-Step + Park’s)</span>
+                    <button type="button" onclick="HUB.navigate('ecg')" class="text-[11px] font-bold text-teal-700 hover:underline">Open ECG Book →</button>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                    <label class="block"><span class="block text-[10px] font-bold text-slate-600">Age (critical!)</span><input type="text" value="${esc((state.ecgValues && state.ecgValues.ageText) || '')}" placeholder="e.g. 5d, 6m, 4y" oninput="SCANNER_MODULE.setEcgValue('ageText', this.value)" class="mt-0.5 w-full rounded-lg border border-teal-300 bg-white px-2 py-1 text-xs" /></label>
+                    <label class="block"><span class="block text-[10px] font-bold text-slate-600">HR (opt)</span><input type="text" value="${esc((state.ecgValues && state.ecgValues.hr) || '')}" placeholder="bpm" oninput="SCANNER_MODULE.setEcgValue('hr', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" /></label>
+                    <label class="block"><span class="block text-[10px] font-bold text-slate-600">QT (opt ms)</span><input type="text" value="${esc((state.ecgValues && state.ecgValues.qt) || '')}" placeholder="ms" oninput="SCANNER_MODULE.setEcgValue('qt', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" /></label>
+                    <label class="block"><span class="block text-[10px] font-bold text-slate-600">Axis (opt °)</span><input type="text" value="${esc((state.ecgValues && state.ecgValues.axis) || '')}" placeholder="+60" oninput="SCANNER_MODULE.setEcgValue('axis', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" /></label>
+                  </div>
+                </div>
+              ` : ''}
+              <textarea rows="3" oninput="SCANNER_MODULE.setField('clinicalContext', this.value)" placeholder="De-identified age/context or paste blood gas / lab / ECG values…" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs">${esc(state.clinicalContext)}</textarea>
 
               <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
                 <input type="checkbox" ${state.privacyConfirmed ? 'checked' : ''} onchange="SCANNER_MODULE.setPrivacy(this.checked)" class="mt-0.5 accent-teal-700" />
@@ -2807,9 +3216,73 @@
     renderView() { return `<div id="scannerModuleRoot">${renderInner()}</div>`; },
     setTab(t) { state.tab = t; rerender(); },
     setCategory(c) { state.category = c; rerender(); },
+      setEcgValue(k, v) { if (!state.ecgValues) state.ecgValues = {}; state.ecgValues[k] = v; },
+      setImagingValue(k, v) { if (!state.imagingValues) state.imagingValues = {}; state.imagingValues[k] = v; rerender(); },
+      rerunEcg() {
+        state.category = 'ecg';
+        const ecgAgeCtx = [state.clinicalContext, state.ecgValues && state.ecgValues.ageText ? ('Age: ' + state.ecgValues.ageText) : ''].filter(Boolean).join(' ');
+        const parsed = Object.assign({}, parseEcgText(ecgAgeCtx), Object.fromEntries(Object.entries(state.ecgValues || {}).filter(([, v]) => v != null && String(v).trim() !== '')));
+        const det = computeEcgDeterministic(parsed, ecgAgeCtx);
+        state.ecgDet = det;
+        if (state.result && state.result.modality === 'ecg') {
+          state.result.tableRows = det.rows;
+          state.result.calculations = det.calculations;
+          state.result.alerts = det.alerts;
+        } else {
+          state.result = buildLocalStructuredResult('ecg', ecgAgeCtx, buildKbContext('ecg', ecgAgeCtx));
+        }
+        rerender();
+      },
     setField(k, v) { state[k] = v; },
     setPrivacy(v) { state.privacyConfirmed = !!v; state.errorMsg = ''; rerender(); },
+    setProvider(p) { visionProvider = (p === 'claude') ? 'claude' : 'gemini'; state.errorMsg = ''; rerender(); },
     setApiKey(k) { apiKeyMemory = String(k || '').trim(); state.errorMsg = ''; rerender(); },
+    setClaudeKey(k) {
+      claudeKeyMemory = String(k || '').trim();
+      try {
+        const cur = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
+        cur.claude = claudeKeyMemory;
+        localStorage.setItem('mayat_rtpt_keys_v1', JSON.stringify(cur));
+      } catch (e) {}
+      state.errorMsg = '';
+      rerender();
+    },
+    pinT1ToActiveBed() {
+      if (!window.WARD_BEDS_MODULE) return;
+      const v = state.bgValues || {};
+      const vals = {
+        ph: parseFloat(v.ph),
+        hco3: parseFloat(v.hco3),
+        na: parseFloat(v.na),
+        glu: parseFloat(v.glucose),
+        ag: (parseFloat(v.na) && parseFloat(v.cl) && parseFloat(v.hco3)) ? Math.round((parseFloat(v.na) - (parseFloat(v.cl) + parseFloat(v.hco3))) * 10) / 10 : null
+      };
+      const t1 = window.WARD_BEDS_MODULE.pinT1({
+        type: 'dka_abg',
+        weightKg: parseFloat(state.bgWeight) || 10,
+        label: 'ABG @ ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        values: vals
+      });
+      if (window.HUB && window.HUB.showToast) window.HUB.showToast('Pinned as T1 on active bed: ' + t1.label);
+      rerender();
+    },
+    compareWithPinnedT1() {
+      if (!window.WARD_BEDS_MODULE || !window.TRAJECTORY_ENGINE_MODULE) return;
+      const bed = window.WARD_BEDS_MODULE.getActiveBed();
+      if (!bed || !bed.pinnedT1) return;
+      const t1v = bed.pinnedT1.values || {};
+      const v = state.bgValues || {};
+      const t2v = {
+        ph: parseFloat(v.ph),
+        hco3: parseFloat(v.hco3),
+        na: parseFloat(v.na),
+        glu: parseFloat(v.glucose),
+        ag: (parseFloat(v.na) && parseFloat(v.cl) && parseFloat(v.hco3)) ? Math.round((parseFloat(v.na) - (parseFloat(v.cl) + parseFloat(v.hco3))) * 10) / 10 : null
+      };
+      const hrs = Math.max(0.5, Math.round(((Date.now() - new Date(bed.pinnedT1.timestamp).getTime()) / 3600000) * 10) / 10) || 4;
+      window.TRAJECTORY_ENGINE_MODULE.loadFromScanPair({ type: bed.pinnedT1.type || 'dka_abg', t1: t1v, t2: t2v, hours: hrs });
+      if (window.HUB && window.HUB.navigate) window.HUB.navigate('trajectory-engine');
+    },
     setProxyUrl(u) { state.proxyUrl = String(u || '').trim(); try { localStorage.setItem(PROXY_URL_KEY, state.proxyUrl); } catch (e) {} rerender(); },
     handleFiles: handleFilesSelected,
     selectFile(i) { state.activeFileIdx = i; rerender(); },
@@ -2880,7 +3353,7 @@
     },
     clearAll() {
       state.files = []; state.clinicalContext = ''; state.pastedText = ''; state.result = null;
-      state.bgValues = {}; state.bgDet = null; state.labRows = []; state.labDet = null; state.ecgDet = null; state.imagingDet = null; state.docDet = null;
+      state.bgValues = {}; state.bgDet = null; state.ecgValues = {}; state.imagingValues = { studyType: 'cxr' }; state.labRows = []; state.labDet = null; state.ecgDet = null; state.imagingDet = null; state.docDet = null;
       state.followUps = []; state.errorMsg = ''; state.redactMode = false; state.copiedNote = false;
       rerender();
     },

@@ -91,7 +91,7 @@
                 <h3 class="text-base font-extrabold text-slate-900">${esc(sc.title)}</h3>
                 <p class="text-xs text-slate-500"><strong>Likely pathogens:</strong> ${esc(sc.organisms)}</p>
               </div>
-              <button type="button" onclick="HUB.navigate('dosing-calculator')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Full Formulary →</button>
+              <div class="flex flex-wrap gap-1.5"><button type="button" onclick="ABX_STEWARDSHIP_MODULE.copyWardOrder()" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Copy Ward Order</button><button type="button" onclick="HUB.navigate('dosing-calculator')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">Full Formulary →</button></div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -137,7 +137,15 @@
     renderView,
     calcScenarioDoses,
     setScenario(id) { state.scenarioId = id; rerender(); },
-    setWeight(w) { state.weightKg = String(w || ''); rerender(); },
+    setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
+    copyWardOrder() {
+      const sc = calcScenarioDoses(state.scenarioId, state.weightKg);
+      if (!sc) return '';
+      const txt = `${sc.title} (${sc.weightKg} kg):\n` + sc.doses.map(d => `- ${d.drug}: ${d.calcMg} mg (${d.doseMgKg} mg/kg) ${d.freq}`).join('\n');
+      try { navigator.clipboard.writeText(txt); } catch (e) {}
+      if (window.HUB && window.HUB.showToast) window.HUB.showToast('Empiric Abx ward order copied');
+      return txt;
+    },
     toggleCheck(i) { state.checks[i] = !state.checks[i]; rerender(); }
   };
 })();

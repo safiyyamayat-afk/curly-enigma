@@ -657,6 +657,13 @@
     copySbar,
     clearPatient,
     setField(k, v) { state[k] = String(v); rerender(); },
+    syncFromBed(bed) {
+      if (!bed) return;
+      if (bed.weightKg != null) state.weightKg = String(bed.weightKg);
+      if (bed.ageVal != null) state.ageVal = String(bed.ageVal);
+      if (bed.ageUnit) state.ageUnit = String(bed.ageUnit);
+      if (bed.heightCm != null) state.heightCm = String(bed.heightCm);
+    },
     toggleDomain(id) { state.selectedDomains[id] = !state.selectedDomains[id]; rerender(); },
     setApiKey(k) { apiKeyMemory = String(k || '').trim(); }
   };

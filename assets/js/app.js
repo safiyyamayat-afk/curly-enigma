@@ -1311,6 +1311,18 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     window.HUB = {
       renderCurrentView() { render(); },
       cacheAllOffline,
+      openImagingScanner() {
+        if (window.SCANNER_MODULE && typeof window.SCANNER_MODULE.setCategory === 'function') {
+          window.SCANNER_MODULE.setCategory('cxr');
+        }
+        navigate('scanner');
+      },
+      openEcgScanner() {
+        if (window.SCANNER_MODULE && typeof window.SCANNER_MODULE.setCategory === 'function') {
+          window.SCANNER_MODULE.setCategory('ecg');
+        }
+        navigate('scanner');
+      },
       openVentDialSim() {
         if (window.VENTILATOR_MODULE && typeof window.VENTILATOR_MODULE.setTab === 'function') {
           window.VENTILATOR_MODULE.setTab('dial-sim');
@@ -1802,6 +1814,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     // ================= VIEW RENDERERS =================
 
     function renderDashboard() {
+      if (document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.renderWardCommandCenter === 'function') {
+        return window.WARD_BEDS_MODULE.renderWardCommandCenter();
+      }
       const st = getStats();
       const tbHivStats = (window.TB_HIV_CORNER_MODULE && typeof window.TB_HIV_CORNER_MODULE.getSummaryStats === 'function')
         ? window.TB_HIV_CORNER_MODULE.getSummaryStats()
@@ -4240,9 +4255,14 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
       const headerHtml = `
         <div class="bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white rounded-2xl p-6 shadow-md">
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">ZERO → PAEDIATRIC CARDIOLOGIST</span>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200">Mikrou 2021 • Deal Atlas • UTSW Bootcamp</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">ZERO → PAEDIATRIC CARDIOLOGIST</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200">Mikrou 2021 • Deal Atlas • UTSW Bootcamp</span>
+            </div>
+            <button type="button" onclick="HUB.openEcgScanner()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm transition">
+              Photo &amp; Analyse ECG (9-Step Book Review) →
+            </button>
           </div>
           <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Paediatric 12-Lead ECG Mastery</h2>
           <p class="text-xs sm:text-sm text-slate-200 mt-1.5 max-w-3xl leading-relaxed">Built so you can start knowing nothing about ECGs and walk out reading paediatric tracings like a cardiology registrar—from grid math and live QTc calculation through normal age evolution (1 day → 5 years), chamber hypertrophy, SVT/VT, pacemakers, worked patient tracings, and 12 diagnostic quiz cases.</p>
@@ -6105,6 +6125,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <p class="text-xs sm:text-sm text-teal-100 max-w-3xl leading-relaxed">${esc(mod.summary)}</p>
                 ${mod.source_citation ? `<p class="text-[11px] text-teal-300 pt-1">Source: ${esc(mod.source_citation)}</p>` : ''}
               </div>
+              <button type="button" onclick="HUB.openImagingScanner()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm shrink-0 transition">
+                Photo &amp; Analyse X-Ray (7-Step Book Review) →
+              </button>
             </div>
           </div>
 
@@ -6960,7 +6983,8 @@ create policy "Users manage own progress only"
           version: ver,
           exportedAt: new Date().toISOString(),
           user: getActiveUser(),
-          state
+          state,
+          wardBeds: (window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.exportBedsForBackup === 'function') ? window.WARD_BEDS_MODULE.exportBedsForBackup() : null
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -6983,6 +7007,9 @@ create policy "Users manage own progress only"
             if (incoming.attempts && typeof incoming.attempts !== 'object') throw new Error('Invalid attempts structure');
             if (incoming.flashcardProgress && typeof incoming.flashcardProgress !== 'object') throw new Error('Invalid flashcardProgress structure');
             state = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), incoming);
+            if (parsed.wardBeds && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.importBedsFromBackup === 'function') {
+              window.WARD_BEDS_MODULE.importBedsFromBackup(parsed.wardBeds);
+            }
             saveState(true); render(); showToast('Progress backup validated & restored!');
           } catch (e) { showToast('Import rejected: ' + (e.message || 'Invalid backup JSON')); }
         };
@@ -6994,17 +7021,65 @@ create policy "Users manage own progress only"
         render();
       },
       renderCurrentView() { render(); },
-      toggleWorkMode() {
-        const next = document.documentElement.classList.toggle('ward-mode');
-        try { localStorage.setItem('mayat_work_mode_v21', next ? 'ward' : 'study'); } catch (e) {}
-        const btn = document.getElementById('workModeToggleBtn');
-        if (btn) {
-          btn.textContent = next ? 'Ward Mode' : 'Study Mode';
-          btn.className = next
-            ? 'px-2.5 py-1 rounded-lg border border-rose-400 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px]'
-            : 'px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-[11px]';
+      getActiveUser() { return getActiveUser(); },
+      setAppMode(mode, fromGate) {
+        const isWork = mode === 'work' || mode === 'ward';
+        document.documentElement.classList.toggle('ward-mode', isWork);
+        document.documentElement.classList.toggle('home-mode', !isWork);
+        try {
+          localStorage.setItem('mayat_work_mode_v21', isWork ? 'ward' : 'home');
+          sessionStorage.setItem('mayat_mode_selected_v26_1', '1');
+        } catch (e) {}
+        const hBtn = document.getElementById('modeBtnHome');
+        const wBtn = document.getElementById('modeBtnWork');
+        if (hBtn && wBtn) {
+          hBtn.className = !isWork
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 bg-teal-700 text-white shadow-sm'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 text-slate-700 hover:text-slate-900';
+          wBtn.className = isWork
+            ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 bg-teal-700 text-white shadow-sm'
+            : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 text-slate-700 hover:text-slate-900';
         }
-        showToast(next ? 'Ward Call Mode: Bedside tools prioritised' : 'Study Mode: Full paediatric curriculum visible');
+        // Hide empty sidebar section containers in current mode
+        const nav = document.getElementById('mainNav');
+        if (nav) {
+          nav.querySelectorAll(':scope > div').forEach(sec => {
+            const items = Array.from(sec.querySelectorAll('.nav-item'));
+            const anyVisible = items.some(it => {
+              const g = it.getAttribute('data-mode-group') || 'home';
+              return g === 'both' || (isWork ? g === 'ward' : g === 'home');
+            });
+            sec.style.display = anyVisible ? '' : 'none';
+          });
+        }
+        if (fromGate) {
+          const gate = document.getElementById('modeGateModal');
+          if (gate) gate.classList.add('hidden');
+          currentView = 'dashboard';
+        }
+        if (isWork && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.syncActiveBedToModules === 'function') {
+          window.WARD_BEDS_MODULE.syncActiveBedToModules();
+        }
+        render();
+        if (!fromGate) {
+          showToast(isWork ? '@Work Mode: Ward beds, dosing & bedside tools active' : '@Home Mode: Study guides, books, MCQs & SRS active');
+        }
+      },
+      selectEntryMode(mode) {
+        this.setAppMode(mode, true);
+      },
+      toggleWorkMode() {
+        const isWork = document.documentElement.classList.contains('ward-mode');
+        this.setAppMode(isWork ? 'home' : 'work', false);
+      },
+      onWardBedChanged() {
+        const stripRoot = document.getElementById('wardBedStripRoot');
+        if (stripRoot && document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && currentView !== 'dashboard' && currentView !== 'account') {
+          stripRoot.innerHTML = window.WARD_BEDS_MODULE.renderBedStrip();
+        }
+        if (currentView === 'dashboard' || ['dosing-calculator', 'fluids-dka', 'crash-card', 'abx-stewardship', 'paed-protocols', 'realtime-pt'].includes(currentView)) {
+          render();
+        }
       },
       openEmergency(key) {
         if (key === 'dka') {
@@ -7088,15 +7163,39 @@ create policy "Users manage own progress only"
       const inp = document.getElementById('globalSearchInput');
       const box = document.getElementById('globalSearchResults');
       if (!inp || !box) return;
-      // Restore saved Ward/Study mode on startup
+      // Restore saved @Home/@Work mode & show Entry Gate once per session
       try {
-        if (localStorage.getItem('mayat_work_mode_v21') === 'ward') {
-          document.documentElement.classList.add('ward-mode');
-          const wmBtn = document.getElementById('workModeToggleBtn');
-          if (wmBtn) {
-            wmBtn.textContent = 'Ward Mode';
-            wmBtn.className = 'px-2.5 py-1 rounded-lg border border-rose-400 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px]';
+        const savedMode = localStorage.getItem('mayat_work_mode_v21') === 'ward' ? 'work' : 'home';
+        const seenGate = sessionStorage.getItem('mayat_mode_selected_v26_1') === '1';
+        if (typeof HUB.setAppMode === 'function') {
+          const isWork = savedMode === 'work';
+          document.documentElement.classList.toggle('ward-mode', isWork);
+          document.documentElement.classList.toggle('home-mode', !isWork);
+          const hBtn = document.getElementById('modeBtnHome');
+          const wBtn = document.getElementById('modeBtnWork');
+          if (hBtn && wBtn) {
+            hBtn.className = !isWork
+              ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 bg-teal-700 text-white shadow-sm'
+              : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 text-slate-700 hover:text-slate-900';
+            wBtn.className = isWork
+              ? 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 bg-teal-700 text-white shadow-sm'
+              : 'px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition flex items-center gap-1 text-slate-700 hover:text-slate-900';
           }
+          const nav = document.getElementById('mainNav');
+          if (nav) {
+            nav.querySelectorAll(':scope > div').forEach(sec => {
+              const items = Array.from(sec.querySelectorAll('.nav-item'));
+              const anyVisible = items.some(it => {
+                const g = it.getAttribute('data-mode-group') || 'home';
+                return g === 'both' || (isWork ? g === 'ward' : g === 'home');
+              });
+              sec.style.display = anyVisible ? '' : 'none';
+            });
+          }
+        }
+        if (!seenGate) {
+          const gate = document.getElementById('modeGateModal');
+          if (gate) gate.classList.remove('hidden');
         }
       } catch (e) {}
 
@@ -10594,6 +10693,14 @@ create policy "Users manage own progress only"
       if (currentView === 'scanner' && (!isDatasetReady('stg') || !isDatasetReady('curated') || !isDatasetReady('nelson'))) {
         ensureDatasets(['stg', 'curated', 'nelson'])?.then(() => { if (currentView === 'scanner') render(); }).catch(() => {});
       }
+      const stripRoot = document.getElementById('wardBedStripRoot');
+      if (stripRoot) {
+        if (document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && currentView !== 'dashboard' && currentView !== 'account') {
+          stripRoot.innerHTML = window.WARD_BEDS_MODULE.renderBedStrip();
+        } else {
+          stripRoot.innerHTML = '';
+        }
+      }
       if (currentView === 'dashboard') root.innerHTML = renderDashboard();
       else if (currentView === 'library') root.innerHTML = renderLibrary();
       else if (currentView === 'mcq-bank') root.innerHTML = renderMcqBank();
@@ -11089,8 +11196,20 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=26.0', { updateViaCache: 'none' })
-          .then((reg) => { try { reg.update(); } catch (e) {} })
+        navigator.serviceWorker.register('./sw.js?v=26.1', { updateViaCache: 'none' })
+          .then((reg) => {
+            try { reg.update(); } catch (e) {}
+            reg.addEventListener('updatefound', () => {
+              const nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener('statechange', () => {
+                if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                  const banner = document.getElementById('swUpdateBanner');
+                  if (banner) banner.classList.remove('hidden');
+                }
+              });
+            });
+          })
           .catch(() => {});
       });
       let swReloaded = false;

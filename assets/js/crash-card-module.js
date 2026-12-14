@@ -436,7 +436,7 @@
     logShock,
     logAdrenaline,
     setTab(t) { state.activeTab = t; rerender(); },
-    setWeight(w) { state.weightKg = String(w || ''); rerender(); },
+    setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
     setAge(a) { state.ageYears = String(a || ''); rerender(); }
   };
 })();

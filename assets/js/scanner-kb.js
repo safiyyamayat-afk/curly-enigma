@@ -522,7 +522,24 @@
       allowedReferences,
       conflicts,
       furtherLearning: { mcqs, cases, osces, drugs },
-      promptContext: buildReferenceLockPrompt(allowedReferences),
+      promptContext: buildReferenceLockPrompt(allowedReferences) + (modality === 'ecg' ? (() => {
+        const ecgMod = ((cur.procedures_imaging && cur.procedures_imaging.modules) || []).find(m => m.id === 'paediatric-ecg');
+        if (!ecgMod) return '';
+        const steps = (ecgMod.systematic_steps || []).map(s => `${s.step}. ${s.title}: ${s.detail}`).join('\n');
+        const rvh = ((ecgMod.parks_mastery && ecgMod.parks_mastery.newborn_rvh_clues) || []).join('; ');
+        const chd = ((ecgMod.parks_mastery && ecgMod.parks_mastery.chd_signatures) || []).slice(0, 9).map(c => `${c.lesion || c.title || ''}: ${c.ecg || c.features || ''}`).join(' | ');
+        return `\n\nUPLOADED PAEDIATRIC ECG BOOK & GUIDELINES (${ecgMod.source_citation || "Park's / Deal / Mikrou 2021"}):\n7 SYSTEMATIC STEPS:\n${steps}\nNEWBORN RVH CLUES: ${rvh}\nCHD SIGNATURES: ${chd}`;
+      })() : '') + (modality === 'cxr' ? (() => {
+        const mods = (cur.procedures_imaging && cur.procedures_imaging.modules) || [];
+        const xraysMod = mods.find(m => m.id === 'xrays');
+        const radMods = (cur.neonatal_imaging_rad && cur.neonatal_imaging_rad.theory_modules) || [];
+        const rice = xraysMod && Array.isArray(xraysMod.i_love_rice) ? xraysMod.i_love_rice.map(r => `${r.letter}: ${r.check}`).join('\n') : '';
+        const chk = xraysMod && Array.isArray(xraysMod.reading_checklist) ? xraysMod.reading_checklist.join('\n') : '';
+        const lines = xraysMod && Array.isArray(xraysMod.lines_table) ? xraysMod.lines_table.map(l => `${l.line}: Target ${l.target} | Pitfall: ${l.pitfall}`).join('\n') : '';
+        const pats = xraysMod && Array.isArray(xraysMod.sa_patterns) ? xraysMod.sa_patterns.slice(0, 8).map(p => `${p.name}: ${p.desc}`).join('\n') : '';
+        const radSummary = radMods.slice(0, 10).map(rm => `Mod ${rm.id} (${rm.title}): ${(rm.systematic_checklist || []).slice(0, 3).join('; ')}`).join('\n');
+        return `\n\nUPLOADED PAEDIATRIC X-RAY & NEONATAL IMAGING NOTES (${xraysMod ? xraysMod.source_citation : 'Kashiram 2025 / Brody / ESR 2025'}):\nI LOVE RICE TECHNICAL CHECK:\n${rice}\nSYSTEMATIC READING CHECKLIST:\n${chk}\nLINES & TUBES LANDMARKS:\n${lines}\nSA PAEDIATRIC PATTERNS:\n${pats}\nNEONATAL IMAGING MODULES:\n${radSummary}`;
+      })() : ''),
       stgLoaded: !!(stg && Array.isArray(stg.sections) && stg.sections.length > 0)
     };
   }

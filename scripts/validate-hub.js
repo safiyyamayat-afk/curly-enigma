@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '26.0'"), 'HUB_CONFIG version 26.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v26.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v26.0');
+assert(indexHtml.includes("version: '26.1'"), 'HUB_CONFIG version 26.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v26.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v26.1');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -171,6 +171,7 @@ sandbox.globalThis = sandbox.window;
   'assets/js/iv-clash-guard-module.js',
   'assets/js/trajectory-engine-module.js',
   'assets/js/growth-detective-module.js',
+  'assets/js/ward-beds-module.js',
   'assets/js/scanner-module.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
@@ -717,8 +718,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=26.0') && idxHtml2.includes('ventilator-module.js?v=26.0'), 'index.html wires Ventilators into Ward + Study nav and loads v26.0 scripts');
-assert(swJs2.includes('mayat-hub-v26.0') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v26.0 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=26.1') && idxHtml2.includes('ventilator-module.js?v=26.1'), 'index.html wires Ventilators into Ward + Study nav and loads v26.1 scripts');
+assert(swJs2.includes('mayat-hub-v26.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v26.1 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -831,7 +832,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v26.0') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v26.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v26.1') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v26.1 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -861,7 +862,7 @@ const rtHtml = RT_M.renderView();
 assert(rtHtml.includes('POPIA-SAFE PAEDIATRIC BEDSIDE NOTE') && !rawLatexRe.test(rtHtml.replace(/<[^>]+>/g, ' ')), 'Real Time PT renders offline plan & SBAR note with zero raw LaTeX');
 
 
-// === v26.0: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
+// === v26.1: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
 ['tailwind.min.js', 'chart.umd.min.js', 'lucide.min.js', 'supabase.min.js'].forEach(vf => {
   const vp = path.join(ROOT, 'assets/vendor', vf);
   assert(fs.existsSync(vp) && fs.statSync(vp).size > 50000, `Vendored library assets/vendor/${vf} exists locally`);
@@ -908,9 +909,42 @@ VM.setTab('dial-sim');
 const dialHtml = VM.renderView();
 assert(dialHtml.includes('Dial the Vent') && dialHtml.includes('Driving Pressure'), 'Dial the Vent Simulator wired as Tab 7 under Ventilators');
 
+const ecgDetFull = SC._test.computeEcgDeterministic({ hr: '150', pr: '110', qrs: '65', qt: '300', axis: '-60', speed: '25', calibration: '10', rV1mm: '24', tWaveV1: 'upright', rhythm: 'sinus' }, 'Age: 2 months');
+assert(ecgDetFull.pointByPoint && ecgDetFull.pointByPoint.length === 9 && ecgDetFull.superiorAxis && ecgDetFull.rvhDetected, 'ECG Photo Analyser produces 9-domain point-by-point book review & catches superior axis + RVH');
+const imgDetFull = SC._test.computeImagingDeterministic('AP supine CXR: ETT at T3, pneumatosis intestinalis NEC', true);
+assert(imgDetFull.pointByPoint && imgDetFull.pointByPoint.length === 7 && imgDetFull.alerts.some(a => a.code === 'AXR_NEC'), 'X-Ray & Imaging Photo Analyser produces 7-domain point-by-point book review & catches NEC/lines');
+assert(appJs2.includes('openImagingScanner'), 'Procedures & Imaging header links directly to Book-Grounded X-Ray Photo Analyser');
+
+assert(appJs2.includes('openEcgScanner'), 'ECG Mastery header links directly to Book-Grounded ECG Photo Analyser');
+
 assert(typeof TBHIV_M.openMissedQueue === 'function' && typeof TBHIV_M.openDueFlashcards === 'function' && appJs2.includes('TB_HIV_CORNER_MODULE.openMissedQueue()'), '50 TB & HIV MCQs & flashcards merged into main Dashboard missed-question / SRS queue');
 
-console.log(`\n=== MAYAT STUDY HUB v26.0 PRE-DEPLOY VALIDATION ===`);
+
+// === v26.1: @Home | @Work Split, Persistent Ward Beds, Claude Vision, T1->T2 Scan Handoff, Copy Ward Order, SW Banner ===
+assert(!idxHtml2.includes('welcomeNoteModal') && !idxHtml2.includes('to-my-n.webp') && !idxHtml2.includes('Note for N.'), 'Removed To my N. popup and footer trigger completely');
+assert(idxHtml2.includes('modeGateModal') && idxHtml2.includes('mode-home.webp') && idxHtml2.includes('mode-work.webp'), '@Home | @Work Entry Gate with cropped icons present in index.html');
+assert(fs.existsSync(path.join(ROOT, 'assets/img/mode-home.webp')) && fs.existsSync(path.join(ROOT, 'assets/img/mode-work.webp')), 'mode-home.webp and mode-work.webp exist on disk');
+assert(idxHtml2.includes('swUpdateBanner') && appJs2.includes('updatefound'), 'iOS Service Worker update banner wired in index.html & app.js');
+
+const WB = sandbox.window.WARD_BEDS_MODULE;
+assert(WB && typeof WB.upsertBed === 'function', 'WARD_BEDS_MODULE loaded');
+const testBed = WB.upsertBed({ bed: 'PICU-1', initials: 'A.B.', ageVal: 14, ageUnit: 'months', weightKg: 8.5, dx: 'SAM + Shock', flags: ['SAM', 'Renal'], notes: 'ReSoMal' });
+assert(testBed && WB.getActiveBed().id === testBed.id && WB.getBeds().length === 1, 'Ward bed persisted per profile in localStorage and locked as active');
+const guardHtml = WB.getSafetyGuardrailHtml();
+assert(guardHtml.includes('SAM LOCKOUT') && guardHtml.includes('RENAL ADJUST'), 'SAM & Renal auto-guardrail banners triggered for active bed');
+WB.pinT1({ type: 'dka_abg', values: { ph: 7.12, hco3: 8, ag: 24, glu: 24 } });
+assert(WB.getActiveBed().pinnedT1 && WB.getActiveBed().pinnedT1.values.ph === 7.12, 'Pinned T1 labs saved onto active bed');
+assert(WB.buildSbarHandoverText().includes('PICU-1') && WB.buildSbarHandoverText().includes('SAM, Renal'), 'SBAR shift handover text includes saved bed, flags, and T1');
+assert(WB.setPin('4321') && WB.isUnlocked() && (WB.lockNow(), !WB.isUnlocked()) && WB.verifyPin('4321') && WB.isUnlocked(), 'Optional 4-digit @Work PIN lock/unlock verified');
+WB.clearPin();
+WB.deleteBed(testBed.id);
+
+TR_M.loadFromScanPair({ type: 'dka_abg', hours: 3, t1: { ph: 7.05, hco3: 5, ag: 28, glu: 30 }, t2: { ph: 7.19, hco3: 11, ag: 18, glu: 14 } });
+assert(TR_M.renderView().includes('7.05') && TR_M.renderView().includes('7.19'), 'Trajectory Engine loadFromScanPair populates T1->T2 values');
+assert(typeof SC.setProvider === 'function' && typeof SC.pinT1ToActiveBed === 'function' && typeof SC.compareWithPinnedT1 === 'function', 'Scanner module exposes Claude Vision selector & T1->T2 Trajectory handoff');
+assert(typeof sandbox.window.DOSING_CALC.copyWardOrder === 'function' && typeof sandbox.window.ABX_STEWARDSHIP_MODULE.copyWardOrder === 'function', '1-tap Copy Ward Order wired in Dosing Calculator & Empiric Sepsis');
+
+console.log(`\n=== MAYAT STUDY HUB v26.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

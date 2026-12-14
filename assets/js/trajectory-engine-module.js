@@ -178,11 +178,43 @@
     `;
   }
 
+  function loadFromScanPair(pair) {
+    if (!pair) return;
+    if (pair.hours) state.hoursElapsed = String(pair.hours);
+    const t1 = pair.t1 || {};
+    const t2 = pair.t2 || {};
+    if (pair.type === 'sodium') {
+      state.mode = 'sodium';
+      if (t1.na != null && !Number.isNaN(t1.na)) state.na1 = String(t1.na);
+      if (t2.na != null && !Number.isNaN(t2.na)) state.na2 = String(t2.na);
+    } else if (pair.type === 'palf_lft') {
+      state.mode = 'palf_lft';
+      if (t1.alt != null && !Number.isNaN(t1.alt)) state.alt1 = String(t1.alt);
+      if (t2.alt != null && !Number.isNaN(t2.alt)) state.alt2 = String(t2.alt);
+      if (t1.inr != null && !Number.isNaN(t1.inr)) state.inr1 = String(t1.inr);
+      if (t2.inr != null && !Number.isNaN(t2.inr)) state.inr2 = String(t2.inr);
+      if (t1.bili != null && !Number.isNaN(t1.bili)) state.bili1 = String(t1.bili);
+      if (t2.bili != null && !Number.isNaN(t2.bili)) state.bili2 = String(t2.bili);
+    } else {
+      state.mode = 'dka_abg';
+      if (t1.ph != null && !Number.isNaN(t1.ph)) state.ph1 = String(t1.ph);
+      if (t2.ph != null && !Number.isNaN(t2.ph)) state.ph2 = String(t2.ph);
+      if (t1.hco3 != null && !Number.isNaN(t1.hco3)) state.hco3_1 = String(t1.hco3);
+      if (t2.hco3 != null && !Number.isNaN(t2.hco3)) state.hco3_2 = String(t2.hco3);
+      if (t1.ag != null && !Number.isNaN(t1.ag)) state.ag1 = String(t1.ag);
+      if (t2.ag != null && !Number.isNaN(t2.ag)) state.ag2 = String(t2.ag);
+      if (t1.glu != null && !Number.isNaN(t1.glu)) state.glu1 = String(t1.glu);
+      if (t2.glu != null && !Number.isNaN(t2.glu)) state.glu2 = String(t2.glu);
+    }
+    rerender();
+  }
+
   window.TRAJECTORY_ENGINE_MODULE = {
     renderView,
     evaluateDkaDelta,
     evaluateSodiumDelta,
     evaluatePalfDelta,
+    loadFromScanPair,
     setMode(m) { state.mode = m; rerender(); },
     set(k, v) { state[k] = String(v); rerender(); }
   };
