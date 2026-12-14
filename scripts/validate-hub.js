@@ -48,7 +48,7 @@ const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
 assert(indexHtml.includes("version: '23.0'"), 'HUB_CONFIG version 23.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v23.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v23.1');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v24.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v24.0');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -153,6 +153,10 @@ sandbox.globalThis = sandbox.window;
   'assets/js/scanner-kb.js',
   'assets/data/hub-ventilators.js',
   'assets/js/ventilator-module.js',
+  'assets/data/hub-crash-tox-abx.js',
+  'assets/js/crash-card-module.js',
+  'assets/js/tox-blood-module.js',
+  'assets/js/abx-stewardship-module.js',
   'assets/js/scanner-module.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
@@ -626,7 +630,7 @@ assert(SC.renderView().includes('gemini-3.5-flash-lite') || scannerJs.includes('
 
 
 // ============================================================================
-// v23.1 SA PAEDIATRIC & NEONATAL VENTILATOR WORKBENCH & BRIDGE VALIDATION
+// v24.0 SA PAEDIATRIC & NEONATAL VENTILATOR WORKBENCH & BRIDGE VALIDATION
 // ============================================================================
 
 const VM = W.VENTILATOR_MODULE;
@@ -695,12 +699,12 @@ for (const tabId of ventTabs) {
   assert(tabHtml.length > 500 && !rawLatexRe.test(tabHtml.replace(/<[^>]+>/g, ' ')), `Ventilator Tab '${tabId}': Renders clean mobile UI with zero raw LaTeX`);
 }
 
-// V-Test 8: Scanner Cross-Linking & Navigation / Service Worker v23.1 Checks
+// V-Test 8: Scanner Cross-Linking & Navigation / Service Worker v24.0 Checks
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=23.1') && idxHtml2.includes('ventilator-module.js?v=23.1'), 'index.html wires Ventilators into Ward + Study nav and loads v23.1 scripts');
-assert(swJs2.includes('mayat-hub-v23.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v23.1 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=24.0') && idxHtml2.includes('ventilator-module.js?v=24.0'), 'index.html wires Ventilators into Ward + Study nav and loads v24.0 scripts');
+assert(swJs2.includes('mayat-hub-v24.0') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v24.0 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -709,7 +713,54 @@ SC.loadSynthetic('neonatal_cah_abg');
 const bgVentHtml = SC.renderView();
 assert(bgVentHtml.includes('Open in Ventilator Workbench (Pre-Filled)'), 'Scanner ABG/VBG renders 1-tap Open in Ventilator Workbench CTA');
 
-console.log(`\n=== MAYAT STUDY HUB v23.1 PRE-DEPLOY VALIDATION ===`);
+
+// ============================================================================
+// v24.0 CLEAN UI + CRASH CARD + TOX/BLOOD + EMPIRIC SEPSIS VALIDATION
+// ============================================================================
+const CR = W.CRASH_CARD_MODULE;
+const TB = W.TOX_BLOOD_MODULE;
+const ABX = W.ABX_STEWARDSHIP_MODULE;
+const CTA = W.HUB_CRASH_TOX_ABX;
+assert(CR && TB && ABX && CTA, 'v24.0 Crash Card, Tox/Blood, and Empiric Sepsis modules loaded cleanly');
+
+// Crash Card & Syringe-Driver Infusion Math (12 kg child)
+const c12 = CR.calcCrashValues(12, 2);
+assert(c12.defibJ === 48 && c12.adrMl10k === 1.2 && c12.adrMcg === 120 && c12.adrImMl === 0.12 && c12.amiodaroneMg === 60 && c12.dex10Ml === 24, 'Crash Card (12 kg): Exact defib 48 J, IV adr 1.2 mL, IM adr 0.12 mL, amiodarone 60 mg, 10% dex 24 mL');
+const adrInf = CR.calcInfusionRecipe(CTA.infusions.find(i => i.id === 'adrenaline'), 10);
+assert(adrInf.totalMg === 3 && adrInf.ruleText === '1 mL/h = 0.1 mcg/kg/min', 'Syringe-Driver (10 kg Adrenaline): 3 mg in 50 mL → 1 mL/h = 0.1 mcg/kg/min');
+const morphInf = CR.calcInfusionRecipe(CTA.infusions.find(i => i.id === 'morphine'), 10);
+assert(morphInf.totalMg === 10 && morphInf.ruleText === '1 mL/h = 20 mcg/kg/h', 'Syringe-Driver (10 kg Morphine): 10 mg in 50 mL → 1 mL/h = 20 mcg/kg/h');
+
+// Toxicology & Blood Products Math
+const nac15 = TB.calcNac3Bag(15);
+assert(nac15.bag1Mg === 2250 && nac15.bag2Mg === 750 && nac15.bag3Mg === 1500 && nac15.totalMg === 4500, 'Paracetamol 3-Bag NAC (15 kg): 2250 / 750 / 1500 mg (total 4500 mg)');
+assert(TB.calcAtropineStart(10).startMg === 0.5, 'Organophosphate Atropine (10 kg): Starts at 0.5 mg IV');
+const bp10 = TB.calcBloodProducts(10);
+assert(bp10.find(b => b.id === 'prbc_sam').maxMl === 100 && bp10.find(b => b.id === 'exchange').minMl === 1600, 'Blood Products (10 kg): SAM PRBC capped at 100 mL (10 mL/kg) & exchange 1600 mL');
+
+// Empiric Sepsis Weight-Based Math
+const eos3 = ABX.calcScenarioDoses('neo_early', 3.0);
+assert(eos3.doses[0].calcMg === 150 && eos3.doses[1].calcMg === 15, 'Empiric Sepsis (3 kg Neonatal EOS): Ampicillin 150 mg + Gentamicin 15 mg');
+
+// Clean UI & Zero Raw LaTeX Across All 3 New Modules
+['arrest', 'status', 'anaphylaxis', 'infusions'].forEach(t => {
+  CR.setTab(t);
+  const h = CR.renderView();
+  assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `Crash Card tab '${t}' renders cleanly with zero raw LaTeX`);
+});
+['organophosphate', 'paracetamol', 'paraffin', 'envenomation', 'blood'].forEach(t => {
+  TB.setTab(t);
+  const h = TB.renderView();
+  assert(h.length > 300 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `Tox/Blood tab '${t}' renders cleanly with zero raw LaTeX`);
+});
+assert(!rawLatexRe.test(ABX.renderView().replace(/<[^>]+>/g, ' ')), 'Empiric Sepsis view renders cleanly with zero raw LaTeX');
+
+// Clean Interface & Branding Guardrails
+assert(!idxHtml2.includes('quickEmergencyBar') && idxHtml2.includes("HUB.navigate('crash-card')") && idxHtml2.includes('<span>Crash</span>'), 'index.html replaced 3 redundant emergency pills with single clean Crash pill');
+assert(!idxHtml2.includes('FCPaed') && !appJs2.includes('100% Grounded in Your Uploaded Library') && !appJs2.includes('FCPaed (SA)'), 'Removed all visible FCPaed (SA) Part II branding and 100% Grounded clutter');
+assert(idxHtml2.includes('On-Call Emergency') && idxHtml2.includes('Bedside Workbenches') && idxHtml2.includes('Study &amp; Practice') && idxHtml2.includes('References &amp; Profile'), 'Sidebar organized into 4 clean logical sections');
+
+console.log(`\n=== MAYAT STUDY HUB v24.0 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

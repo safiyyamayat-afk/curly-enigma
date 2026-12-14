@@ -1,0 +1,442 @@
+/* ==========================================================================
+   Mayat Study Hub v24.0 — SA Paediatric Crash Card, Live CPR Timer &
+   Syringe-Driver Continuous Infusion Engine (window.CRASH_CARD_MODULE)
+   Grounded in SA Paediatric STG (Ch. 23) & SA APLS 7th Edition.
+   Zero Raw LaTeX • Clean Unicode • Session-Only Timer/Log (POPIA-Safe)
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  const state = {
+    activeTab: 'arrest', // arrest | status | anaphylaxis | infusions
+    weightKg: '12',
+    ageYears: '2',
+    timerRunning: false,
+    elapsedSec: 0,
+    lastAdrenalineSec: null,
+    shocks: 0,
+    adrenalineDoses: 0,
+    eventLog: []
+  };
+
+  let timerHandle = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function num(v, fallback) {
+    const n = parseFloat(v);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  }
+
+  function r1(n) { return Math.round(n * 10) / 10; }
+  function r2(n) { return Math.round(n * 100) / 100; }
+
+  function fmtTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+
+  function rerender() {
+    if (window.HUB && typeof window.HUB.renderCurrentView === 'function') {
+      window.HUB.renderCurrentView();
+    }
+  }
+
+  /* ------------------------------------------------------------------------
+     DETERMINISTIC CRASH & INFUSION MATH
+     ------------------------------------------------------------------------ */
+  function calcCrashValues(weightKg, ageYears) {
+    const wt = num(weightKg, 12);
+    const age = parseFloat(ageYears);
+    const hasAge = Number.isFinite(age) && age >= 0;
+
+    // SA APLS 7e / WETFLAG
+    const defibJ = Math.min(200, Math.round(wt * 4));
+    const cardiovert1J = Math.max(5, Math.round(wt * 1));
+    const cardiovert2J = Math.max(10, Math.round(wt * 2));
+    const adrMcg = Math.min(1000, Math.round(wt * 10));
+    const adrMl10k = Math.min(10, r2(wt * 0.1)); // 1:10,000 = 100 mcg/mL
+    const adrImMg = Math.min(0.5, r2(wt * 0.01)); // 1:1,000 = 1 mg/mL
+    const adrImMl = Math.min(0.5, r2(wt * 0.01));
+    const amiodaroneMg = Math.min(300, Math.round(wt * 5));
+    const bolus10Ml = Math.round(wt * 10);
+    const bolus20Ml = Math.min(1000, Math.round(wt * 20));
+    const dex10Ml = Math.min(250, Math.round(wt * 2));
+
+    // Status Epilepticus doses
+    const lorazepamMg = Math.min(4, r2(wt * 0.1));
+    const midazIvMg = Math.min(10, r2(wt * 0.15));
+    const midazBuccalMg = Math.min(10, r1(wt * 0.3));
+    const phenobarbMg = Math.min(1000, Math.round(wt * 20));
+    const phenytoinMg = Math.min(1000, Math.round(wt * 20));
+    const levetiracetamMg = Math.min(3000, Math.round(wt * 40));
+
+    // Airway (Mogane Ch. 13 / APLS 7e)
+    let ettCuffed = '3.0 mm (microcuff)';
+    let ettUncuffed = '3.5 mm';
+    let oralDepth = `${r1(wt + 6)} cm (lip)`;
+    let blade = 'Miller 0–1';
+    if (wt < 2.5) {
+      ettCuffed = 'Usually uncuffed';
+      ettUncuffed = wt < 1.2 ? '2.5 mm' : '3.0 mm';
+      oralDepth = `${r1(wt + 6)} cm (lip)`;
+      blade = 'Miller 0';
+    } else if (hasAge && age >= 1) {
+      const c = Math.min(7.5, Math.round((age / 4 + 3.5) * 2) / 2);
+      const u = Math.min(7.5, Math.round((age / 4 + 4.0) * 2) / 2);
+      ettCuffed = `${c} mm`;
+      ettUncuffed = `${u} mm`;
+      oralDepth = `${r1(age / 2 + 12)} cm (oral)`;
+      blade = age < 2 ? 'Miller 1 / Mac 1' : (age < 8 ? 'Mac 2' : 'Mac 3');
+    } else if (wt >= 10) {
+      const estAge = Math.max(1, (wt - 8) / 2);
+      const c = Math.min(7.5, Math.round((estAge / 4 + 3.5) * 2) / 2);
+      ettCuffed = `~${c} mm`;
+      ettUncuffed = `~${Math.min(7.5, c + 0.5)} mm`;
+      oralDepth = `${r1(wt / 5 + 12)} cm (oral)`;
+      blade = wt < 25 ? 'Mac 2' : 'Mac 3';
+    }
+
+    return {
+      weightKg: r1(wt),
+      defibJ,
+      cardiovert1J,
+      cardiovert2J,
+      adrMcg,
+      adrMl10k,
+      adrImMg,
+      adrImMl,
+      amiodaroneMg,
+      bolus10Ml,
+      bolus20Ml,
+      dex10Ml,
+      lorazepamMg,
+      midazIvMg,
+      midazBuccalMg,
+      phenobarbMg,
+      phenytoinMg,
+      levetiracetamMg,
+      ettCuffed,
+      ettUncuffed,
+      oralDepth,
+      blade
+    };
+  }
+
+  /**
+   * Syringe-Driver 50 mL Recipe Calculator
+   * - mcg/kg/min: mg in 50 mL = 3 × weightKg × ratePerMlHr
+   * - mcg/kg/h:   mg in 50 mL = 0.05 × weightKg × ratePerMlHr
+   */
+  function calcInfusionRecipe(infusion, weightKg) {
+    const wt = num(weightKg, 12);
+    const totalMg = infusion.formulaType === 'mcg_kg_min'
+      ? r2(3 * wt * infusion.ratePerMlHr)
+      : r2(0.05 * wt * infusion.ratePerMlHr);
+    const totalMcg = Math.round(totalMg * 1000);
+    return {
+      id: infusion.id,
+      name: infusion.name,
+      category: infusion.category,
+      weightKg: r1(wt),
+      totalMg,
+      totalMcg,
+      diluent: infusion.diluent,
+      ruleText: `1 mL/h = ${infusion.ratePerMlHr} ${infusion.unit}`,
+      rangeText: infusion.rangeText,
+      lineNote: infusion.lineNote,
+      source: infusion.source
+    };
+  }
+
+  /* ------------------------------------------------------------------------
+     LIVE CPR & 4-MIN ADRENALINE TIMER
+     ------------------------------------------------------------------------ */
+  function startTimer() {
+    if (state.timerRunning) return;
+    state.timerRunning = true;
+    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: 'CPR timer started' });
+    timerHandle = setInterval(() => {
+      state.elapsedSec += 1;
+      const el = document.getElementById('crashTimerReadout');
+      const adrEl = document.getElementById('crashAdrDueBadge');
+      if (el) el.textContent = fmtTime(state.elapsedSec);
+      if (adrEl) {
+        const since = state.lastAdrenalineSec == null ? state.elapsedSec : (state.elapsedSec - state.lastAdrenalineSec);
+        const due = since >= 240; // 4 minutes
+        adrEl.textContent = due ? `ADRENALINE DUE (${fmtTime(since)} since last)` : `Next Adrenaline in ${fmtTime(Math.max(0, 240 - since))}`;
+        adrEl.className = due
+          ? 'px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-extrabold'
+          : 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs font-bold';
+      }
+    }, 1000);
+    rerender();
+  }
+
+  function pauseTimer() {
+    state.timerRunning = false;
+    if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+    rerender();
+  }
+
+  function resetTimer() {
+    pauseTimer();
+    state.elapsedSec = 0;
+    state.lastAdrenalineSec = null;
+    state.shocks = 0;
+    state.adrenalineDoses = 0;
+    state.eventLog = [];
+    rerender();
+  }
+
+  function logShock() {
+    state.shocks += 1;
+    const c = calcCrashValues(state.weightKg, state.ageYears);
+    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: `Shock #${state.shocks} delivered (${c.defibJ} J)` });
+    rerender();
+  }
+
+  function logAdrenaline() {
+    state.adrenalineDoses += 1;
+    state.lastAdrenalineSec = state.elapsedSec;
+    const c = calcCrashValues(state.weightKg, state.ageYears);
+    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: `Adrenaline #${state.adrenalineDoses} given (${c.adrMcg} mcg = ${c.adrMl10k} mL of 1:10,000 IV/IO)` });
+    rerender();
+  }
+
+  /* ------------------------------------------------------------------------
+     RENDER VIEW (CALM SLATE + TEAL, RED STRICTLY FOR EMERGENCY)
+     ------------------------------------------------------------------------ */
+  function renderView() {
+    const data = window.HUB_CRASH_TOX_ABX;
+    if (!data) return '<div class="p-6 text-sm text-slate-600">Loading Crash Card…</div>';
+
+    const c = calcCrashValues(state.weightKg, state.ageYears);
+    const sinceAdr = state.lastAdrenalineSec == null ? state.elapsedSec : (state.elapsedSec - state.lastAdrenalineSec);
+    const adrDue = state.timerRunning && sinceAdr >= 240;
+
+    const tabs = [
+      { id: 'arrest', label: '1. Cardiac Arrest & Timer' },
+      { id: 'status', label: '2. Status Epilepticus' },
+      { id: 'anaphylaxis', label: '3. Anaphylaxis' },
+      { id: 'infusions', label: '4. Syringe-Driver Infusions (50 mL)' }
+    ];
+
+    let tabBody = '';
+    if (state.activeTab === 'arrest') {
+      tabBody = `
+        <div class="space-y-4">
+          <!-- Live CPR & 4-Min Adrenaline Timer -->
+          <div class="bg-slate-900 text-white rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-800">
+            <div class="space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live CPR &amp; 4-Minute Adrenaline Timer (Session-Only)</div>
+              <div class="flex flex-wrap items-center gap-3">
+                <span id="crashTimerReadout" class="text-3xl font-mono font-extrabold tracking-tight">${fmtTime(state.elapsedSec)}</span>
+                <span id="crashAdrDueBadge" class="px-2.5 py-1 rounded-lg text-xs font-extrabold ${adrDue ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-200'}">
+                  ${adrDue ? `ADRENALINE DUE (${fmtTime(sinceAdr)} since last)` : `Next Adrenaline in ${fmtTime(Math.max(0, 240 - sinceAdr))}`}
+                </span>
+              </div>
+              <div class="text-xs text-slate-400">Shocks: <strong class="text-white">${state.shocks}</strong> • Adrenaline doses: <strong class="text-white">${state.adrenalineDoses}</strong></div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${!state.timerRunning
+                ? `<button type="button" onclick="CRASH_CARD_MODULE.startTimer()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Start CPR Timer</button>`
+                : `<button type="button" onclick="CRASH_CARD_MODULE.pauseTimer()" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold">Pause</button>`}
+              <button type="button" onclick="CRASH_CARD_MODULE.logShock()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold">+ Log Shock (${c.defibJ} J)</button>
+              <button type="button" onclick="CRASH_CARD_MODULE.logAdrenaline()" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold">+ Log Adrenaline (${c.adrMl10k} mL)</button>
+              <button type="button" onclick="CRASH_CARD_MODULE.resetTimer()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Reset</button>
+            </div>
+          </div>
+
+          <!-- Weight-Calculated Resus Grid -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3.5 rounded-xl bg-white border border-rose-200 shadow-sm">
+              <div class="text-[11px] font-bold text-rose-700 uppercase">Defibrillation (4 J/kg)</div>
+              <div class="text-xl font-extrabold font-mono text-slate-900">${c.defibJ} J</div>
+              <div class="text-[11px] text-slate-500">Sync cardiovert: ${c.cardiovert1J} J → ${c.cardiovert2J} J</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-rose-200 shadow-sm">
+              <div class="text-[11px] font-bold text-rose-700 uppercase">IV/IO Adrenaline (1:10,000)</div>
+              <div class="text-xl font-extrabold font-mono text-slate-900">${c.adrMl10k} mL</div>
+              <div class="text-[11px] text-slate-500">${c.adrMcg} mcg (10 mcg/kg) Q3–5 min</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Amiodarone (VF/pVT)</div>
+              <div class="text-xl font-extrabold font-mono text-slate-900">${c.amiodaroneMg} mg</div>
+              <div class="text-[11px] text-slate-500">5 mg/kg IV/IO after 3rd &amp; 5th shock</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">10% Dextrose (Hypoglycaemia)</div>
+              <div class="text-xl font-extrabold font-mono text-slate-900">${c.dex10Ml} mL</div>
+              <div class="text-[11px] text-slate-500">2 mL/kg IV/IO (200 mg/kg)</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Fluid Bolus (0.9% NaCl)</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${c.bolus10Ml} mL (10 mL/kg)</div>
+              <div class="text-[11px] text-slate-500">20 mL/kg = ${c.bolus20Ml} mL (NOT in SAM/DKA)</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">ETT Size (Cuffed / Uncuffed)</div>
+              <div class="text-base font-extrabold text-slate-900">${esc(c.ettCuffed)} / ${esc(c.ettUncuffed)}</div>
+              <div class="text-[11px] text-slate-500">Cuff pressure &lt; 20 cmH₂O</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Oral ETT Depth &amp; Blade</div>
+              <div class="text-base font-extrabold text-slate-900">${esc(c.oralDepth)}</div>
+              <div class="text-[11px] text-slate-500">Blade: ${esc(c.blade)}</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">4 Hs &amp; 4 Ts</div>
+              <div class="text-xs font-semibold text-slate-700 leading-snug">Hypoxia, Hypovolaemia, Hypo/HyperK⁺/Glu, Hypothermia • Tension PTX, Tamponade, Toxins, Thrombosis</div>
+            </div>
+          </div>
+
+          ${state.eventLog.length ? `
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
+              <div class="text-xs font-extrabold text-slate-700 uppercase">Session Event Log</div>
+              ${state.eventLog.slice(0, 8).map(e => `<div class="text-xs text-slate-700 font-mono"><span class="text-slate-400 mr-2">[${esc(e.t)}]</span>${esc(e.text)}</div>`).join('')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    } else if (state.activeTab === 'status') {
+      tabBody = `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Lorazepam IV (0.1 mg/kg)</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${c.lorazepamMg} mg</div>
+              <div class="text-[11px] text-slate-500">Max 4 mg/dose</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Midazolam IV / Buccal</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${c.midazIvMg} / ${c.midazBuccalMg} mg</div>
+              <div class="text-[11px] text-slate-500">IV 0.15 • Buccal 0.3 mg/kg (max 10 mg)</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Phenobarbitone / Phenytoin</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${c.phenobarbMg} mg</div>
+              <div class="text-[11px] text-slate-500">20 mg/kg IV over 20 min (max 1 g)</div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <div class="text-[11px] font-bold text-slate-500 uppercase">Levetiracetam IV</div>
+              <div class="text-lg font-extrabold font-mono text-slate-900">${c.levetiracetamMg} mg</div>
+              <div class="text-[11px] text-slate-500">40–60 mg/kg IV over 15 min (max 3 g)</div>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            <h3 class="text-sm font-extrabold text-slate-900">SA Paediatric Status Epilepticus Sequence (SA STG &amp; APLS 7e)</h3>
+            ${data.statusEpilepticusSteps.map(s => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <div class="text-xs font-extrabold text-teal-800">${esc(s.time)} — ${esc(s.title)}</div>
+                <p class="text-xs text-slate-700">${esc(s.detail)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else if (state.activeTab === 'anaphylaxis') {
+      tabBody = `
+        <div class="space-y-4">
+          <div class="p-4 rounded-2xl bg-rose-50 border-2 border-rose-300 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-extrabold text-rose-900 uppercase">IM Adrenaline 1:1,000 (1 mg/mL) — Anterolateral Mid-Thigh</div>
+              <div class="text-2xl font-extrabold font-mono text-rose-950">${c.adrImMl} mL (${c.adrImMg} mg) IM NOW</div>
+              <div class="text-xs text-rose-800">0.01 mL/kg (10 mcg/kg) • Max 0.5 mL (0.5 mg) • Repeat Q5 min if no response</div>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-extrabold">CRITICAL — NEVER DELAY</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5">
+            ${data.anaphylaxisSteps.map(s => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">${esc(s.step)}</div>
+                <p class="text-xs text-slate-700">${esc(s.detail)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    } else {
+      const recipes = data.infusions.map(inf => calcInfusionRecipe(inf, state.weightKg));
+      tabBody = `
+        <div class="space-y-3">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+            <strong>50 mL Syringe-Driver Standard (${c.weightKg} kg):</strong> Every recipe below calculates the exact drug amount to make up to <strong>50 mL total volume</strong> so the bedside pump rate (mL/h) maps cleanly to mcg/kg/min or mcg/kg/h. Double-check with a second clinician before starting.
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${recipes.map(r => `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-1.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-sm font-extrabold text-slate-900">${esc(r.name)}</div>
+                    <div class="text-[11px] text-slate-500">${esc(r.category)}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-lg bg-teal-50 border border-teal-200 text-teal-900 text-[11px] font-extrabold font-mono">${esc(r.ruleText)}</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-900 text-white text-xs font-mono">
+                  Add <strong>${r.totalMg < 1 ? `${r.totalMcg} mcg (${r.totalMg} mg)` : `${r.totalMg} mg`}</strong> + ${esc(r.diluent)}
+                </div>
+                <div class="text-xs text-slate-700"><strong>Usual Range:</strong> ${esc(r.rangeText)}</div>
+                <div class="text-[11px] text-slate-600">${esc(r.lineNote)}</div>
+                <div class="text-[10px] text-slate-400">Source: ${esc(r.source)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div class="max-w-5xl mx-auto space-y-4">
+        <!-- Clean Header + Weight Input -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[10px] font-extrabold uppercase">On-Call Emergency</span>
+              <span class="text-xs text-slate-500">SA Paediatric STG Ch. 23 • SA APLS 7e</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-slate-900 mt-1">Paediatric Crash Card &amp; Syringe-Driver Infusions</h2>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <label class="block">
+              <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
+              <input type="number" step="0.5" min="0.5" max="120" value="${esc(state.weightKg)}" oninput="CRASH_CARD_MODULE.setWeight(this.value)" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+            </label>
+            <label class="block">
+              <span class="block text-[10px] font-bold text-slate-500 uppercase">Age (y, opt)</span>
+              <input type="number" step="0.5" min="0" max="18" value="${esc(state.ageYears)}" oninput="CRASH_CARD_MODULE.setAge(this.value)" class="mt-0.5 w-20 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-bold text-slate-900" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+          ${tabs.map(t => `
+            <button type="button" onclick="CRASH_CARD_MODULE.setTab('${t.id}')" class="px-3 py-2 rounded-xl text-xs font-extrabold transition ${state.activeTab === t.id ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border border-slate-200'}">${esc(t.label)}</button>
+          `).join('')}
+        </div>
+
+        ${tabBody}
+      </div>
+    `;
+  }
+
+  window.CRASH_CARD_MODULE = {
+    renderView,
+    calcCrashValues,
+    calcInfusionRecipe,
+    startTimer,
+    pauseTimer,
+    resetTimer,
+    logShock,
+    logAdrenaline,
+    setTab(t) { state.activeTab = t; rerender(); },
+    setWeight(w) { state.weightKg = String(w || ''); rerender(); },
+    setAge(a) { state.ageYears = String(a || ''); rerender(); }
+  };
+})();

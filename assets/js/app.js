@@ -1720,7 +1720,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           : { label: `Start a Random 20-Question Quiz`, fn: `HUB.startQuiz('random20', 'all')` };
 
       const examCountdownHtml = (() => {
-        if (!state.examDate) return `<button type="button" onclick="HUB.navigate('planner')" class="text-xs font-semibold text-teal-700 hover:underline">Set FCPaed Part II exam date →</button>`;
+        if (!state.examDate) return `<button type="button" onclick="HUB.navigate('planner')" class="text-xs font-semibold text-teal-700 hover:underline">Set target exam date →</button>`;
         const diff = Math.ceil((new Date(state.examDate) - new Date()) / 86400000);
         return `<span class="text-xs font-semibold px-2.5 py-1 rounded-full ${diff > 0 ? 'bg-amber-100 text-amber-800' : 'bg-teal-100 text-teal-800'}">${diff > 0 ? diff + ' days to exam' : 'Exam day reached'}</span>`;
       })();
@@ -1728,64 +1728,64 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       return `
         <div class="space-y-6">
           ${renderEvidenceBasedRevisionPanel()}
-          <div class="bg-gradient-to-r from-slate-900 via-teal-900 to-teal-800 text-white rounded-2xl p-6 shadow-md">
+          <div class="bg-slate-900 text-white rounded-2xl p-6 shadow-sm border border-slate-800">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
               <div>
-                <div class="flex items-center gap-2 text-xs text-teal-200 font-medium mb-1">
-                  <span class="px-2 py-0.5 rounded-full bg-white/15">FCPaed (SA) Part II</span>
-                  <span>100% Grounded in Your Uploaded Library</span>
-                </div>
-                <div class="flex items-center gap-3.5"><img loading="lazy" src="assets/img/illustrations/nicu-incubator-colour.webp" alt="" class="w-14 h-14 object-contain bg-white/95 rounded-2xl p-1.5 shadow-md shrink-0 hidden sm:block" /><h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Study Hub</h2></div>
-                <p class="text-sm text-teal-100 mt-1">${st.totalMcqs.toLocaleString()} verified MCQs • 157 clinical visuals &amp; scans • ${DB.study_notes.length} SA compendia • ${ALL_FLASHCARDS.length.toLocaleString()} source-traced flashcards</p>
+                <div class="text-xs text-slate-400 font-semibold uppercase tracking-wider mb-1">South African Paediatrics • Bedside &amp; Study</div>
+                <h2 class="text-2xl font-extrabold tracking-tight">Mayat Paediatric Companion</h2>
+                <p class="text-sm text-slate-300 mt-1">${st.totalMcqs.toLocaleString()} MCQs • ${DB.study_notes.length} clinical compendia • ${ALL_FLASHCARDS.length.toLocaleString()} flashcards</p>
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="${suggested.fn}" class="px-4 py-2.5 bg-white text-teal-900 font-semibold text-sm rounded-xl hover:bg-teal-50 shadow transition flex items-center gap-2">
+                <button type="button" onclick="HUB.navigate('crash-card')" class="px-4 py-2.5 bg-rose-700 hover:bg-rose-600 text-white font-bold text-sm rounded-xl transition">
+                  Crash Card
+                </button>
+                <button type="button" onclick="HUB.navigate('scanner')" class="px-4 py-2.5 bg-teal-600 hover:bg-teal-500 text-white font-bold text-sm rounded-xl transition">
+                  Clinical Scanner
+                </button>
+                <button type="button" onclick="${suggested.fn}" class="px-4 py-2.5 bg-white text-slate-900 font-semibold text-sm rounded-xl hover:bg-slate-100 transition flex items-center gap-2">
                   <i data-lucide="play" class="w-4 h-4"></i><span>${esc(suggested.label)}</span>
-                </button>
-                <button type="button" onclick="HUB.startMockExam('all', 60)" class="px-4 py-2.5 bg-teal-600/80 hover:bg-teal-500 text-white font-semibold text-sm rounded-xl border border-teal-400/40 transition">
-                  50-Q Mock Exam
-                </button>
-                <button type="button" onclick="HUB.navigate('scanner')" class="px-4 py-2.5 bg-gradient-to-r from-cyan-400 to-teal-300 hover:from-cyan-300 hover:to-teal-200 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
-                  Snap &amp; Analyze Scanner
-                </button>
-                                <button type="button" onclick="HUB.navigate('stg-eml')" class="px-4 py-2.5 bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
-                  SA Paediatric STG &amp; EML
-                </button>
-                <button type="button" onclick="HUB.navigate('dosing-calculator')" class="px-4 py-2.5 bg-teal-400 hover:bg-teal-300 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
-                  Dosing Calculator (210)
-                </button>
-                <button type="button" onclick="HUB.navigate('apls')" class="px-4 py-2.5 bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-sm rounded-xl shadow transition">
-                  APLS 7th Ed (35)
-                </button>
-                <button type="button" onclick="HUB.navigate('flashcards')" class="px-4 py-2.5 bg-sky-400 hover:bg-sky-300 text-slate-950 font-extrabold text-sm rounded-xl shadow transition">
-                  Flashcards Due Today (${st.fcDue})
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- Clinical Workbenches Quick-Launch Strip (v23.0) -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="text-left p-3.5 rounded-xl bg-white border border-cyan-200 hover:border-cyan-400 shadow-sm transition space-y-0.5">
-              <div class="text-xs font-extrabold text-cyan-800">Neonatology Workbench</div>
-              <div class="text-[11px] text-slate-500">Bilirubin PT/ET • GIR • Lines • Sarnat</div>
-            </button>
-            <button type="button" onclick="HUB.navigate('ventilators')" class="text-left p-3.5 rounded-xl bg-white border border-cyan-200 hover:border-cyan-400 shadow-sm transition space-y-0.5">
-              <div class="flex items-center justify-between gap-2"><span class="text-xs font-extrabold text-cyan-900">SA Ventilator Workbench</span><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-800">PICU • NICU</span></div>
-              <p class="text-[11px] text-slate-600">Initial Settings, Bubble CPAP/HFNC, HFOV, DOPES &amp; PALICC-2 PARDS</p>
-            </button>
-            <button type="button" onclick="HUB.navigate('fluids-dka')" class="text-left p-3.5 rounded-xl bg-white border border-sky-200 hover:border-sky-400 shadow-sm transition space-y-0.5">
-              <div class="text-xs font-extrabold text-sky-800">Fluids, SAM &amp; DKA Engine</div>
-              <div class="text-[11px] text-slate-500">Holliday-Segar • SAM Lockout • 2-Bag</div>
-            </button>
-            <button type="button" onclick="HUB.navigate('growth-bp')" class="text-left p-3.5 rounded-xl bg-white border border-emerald-200 hover:border-emerald-400 shadow-sm transition space-y-0.5">
-              <div class="text-xs font-extrabold text-emerald-800">Growth, BP &amp; Renal</div>
-              <div class="text-[11px] text-slate-500">WHO Z-Scores • BP Centiles • eGFR/AKI</div>
-            </button>
-            <button type="button" onclick="HUB.navigate('hiv-tb')" class="text-left p-3.5 rounded-xl bg-white border border-amber-200 hover:border-amber-400 shadow-sm transition space-y-0.5">
-              <div class="text-xs font-extrabold text-amber-800">HIV / ART &amp; TB Prescriber</div>
-              <div class="text-[11px] text-slate-500">ALD/TLD • 2024 DS-TB • Rif+DTG Guard</div>
-            </button>
+          <!-- Ordered On-Call & Bedside Workbenches (Clean v24.0) -->
+          <div class="space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-500">On-Call &amp; Bedside Workbenches</div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <button type="button" onclick="HUB.navigate('crash-card')" class="text-left p-3.5 rounded-xl bg-white border border-rose-200 hover:border-rose-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-rose-800">Crash Card &amp; Infusions</div>
+                <div class="text-[11px] text-slate-500">CPR Timer • Status E • Anaphylaxis • 50 mL Pumps</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('tox-blood')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Tox &amp; Blood Products</div>
+                <div class="text-[11px] text-slate-500">OP Atropine • 3-Bag NAC • Snakebite • PRBC/FFP</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('abx-stewardship')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Empiric Sepsis &amp; Abx</div>
+                <div class="text-[11px] text-slate-500">Neonatal EOS/HAI • Meningitis • SAM • Neutropenia</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('ventilators')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Ventilators (PICU/NICU)</div>
+                <div class="text-[11px] text-slate-500">SA Settings • CPAP/HFNC • HFOV • DOPES • PARDS</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('fluids-dka')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Fluids, SAM &amp; DKA</div>
+                <div class="text-[11px] text-slate-500">Holliday-Segar • SAM Lockout • 2-Bag DKA</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Neonatology Workbench</div>
+                <div class="text-[11px] text-slate-500">Bilirubin PT/ET • GIR • Lines • Sarnat</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('growth-bp')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">Growth, BP &amp; Renal</div>
+                <div class="text-[11px] text-slate-500">WHO Z-Scores • BP Centiles • eGFR &amp; AKI</div>
+              </button>
+              <button type="button" onclick="HUB.navigate('hiv-tb')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
+                <div class="text-xs font-extrabold text-slate-900">HIV / ART &amp; TB</div>
+                <div class="text-[11px] text-slate-500">ALD/TLD • DS-TB • Rifampicin + DTG Guard</div>
+              </button>
+            </div>
           </div>
 
           <!-- Real Activity KPI Row -->
@@ -2366,7 +2366,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               ${[
                 { mode: 'random20', title: 'Random 20-Question Quiz', desc: '20 unique questions with anti-repetition weighting & shuffled options across all specialties.', badge: 'Most Popular', btn: 'Start 20-Q Quiz' },
-                { mode: 'mixed', title: 'Mixed-Specialty Registrar Quiz', desc: '25 questions drawn randomly across the full 19-module FCPaed Part II curriculum.', badge: 'Broad', btn: 'Start 25-Q Mixed' },
+                { mode: 'mixed', title: 'Mixed-Specialty Registrar Quiz', desc: '25 questions drawn randomly across the full 19-module paediatric curriculum.', badge: 'Broad', btn: 'Start 25-Q Mixed' },
                 { mode: 'incorrect', title: 'Mistake Bank Quiz', desc: 'Targeted drill exclusively from questions you previously answered incorrectly.', badge: 'High Yield', btn: 'Drill Mistakes' },
                 { mode: 'difficult', title: 'Visual, ECG & Difficult Quiz', desc: '20 high-complexity questions featuring calibrated ECGs, diagrams, and challenging cases.', badge: 'ECG & Visual', btn: 'Start Visual Quiz' },
                 { mode: 'revision', title: 'Smart Revision Quiz', desc: 'Prioritises your weakest specialties (<70% accuracy) and unseen syllabus areas.', badge: 'Adaptive', btn: 'Start Revision' }
@@ -2443,7 +2443,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-teal-300">CMSA FCPaed (SA) Part II Written Simulation</span>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-teal-300">Paediatric Written Examination Simulation</span>
                   <h3 class="font-bold text-base">Two-Paper Blueprint Simulator &amp; Custom Timed Exam</h3>
                 </div>
                 <span class="text-xs text-slate-300">Tracks time-per-question &amp; topics losing the most marks</span>
@@ -2466,7 +2466,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="flex items-start justify-between gap-4">
                 <div>
                   <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800">Formal Examination Mode</span>
-                  <h2 class="text-xl font-extrabold text-slate-900 mt-2">50-Question FCPaed (SA) Mock Examination</h2>
+                  <h2 class="text-xl font-extrabold text-slate-900 mt-2">50-Question Paediatric Mock Examination</h2>
                   <p class="text-sm text-slate-600 mt-1">Timed exam simulation. Answers and explanations are strictly withheld until submission, followed by percentage score, topic-by-topic breakdown, weak-area detection, and full wrong-answer review.</p>
                 </div>
               </div>
@@ -3391,7 +3391,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h2 class="text-xl font-extrabold text-slate-900">Personal Revision Planner</h2>
-              <p class="text-xs text-slate-500">Balances all 19 FCPaed Part II modules, prioritises weak topics, and schedules daily active recall</p>
+              <p class="text-xs text-slate-500">Balances all 19 paediatric modules, prioritises weak topics, and schedules daily active recall</p>
             </div>
             <div class="flex items-center gap-2">
               <label class="text-xs font-semibold text-slate-600">Target Exam Date:</label>
@@ -5103,7 +5103,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             ` : ''}
 
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <h3 class="text-base font-bold text-slate-900 mb-3">Radiographic Nomenclature (How to Describe Findings in the FCPaed OSCE)</h3>
+              <h3 class="text-base font-bold text-slate-900 mb-3">Radiographic Nomenclature (How to Describe Findings in the Paediatric OSCE)</h3>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 ${(mod.nomenclature || []).map(n => `
                   <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
@@ -6035,7 +6035,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         { num: 7, title: 'Management Principles (SA NDoH STG-Aligned)', items: buckets.mgmt.slice(0, 12) },
         { num: 8, title: 'Complications', items: buckets.comp.slice(0, 8) },
         { num: 9, title: 'Prognosis & Follow-Up', items: buckets.prog.slice(0, 6) },
-        { num: 10, title: 'High-Yield FCPaed (SA) Examination Points & Flashcard Pearls', items: buckets.pearls.slice(0, 10) }
+        { num: 10, title: 'High-Yield Paediatric Examination Points & Flashcard Pearls', items: buckets.pearls.slice(0, 10) }
       ];
       const gaps = sections.filter(s => s.items.length === 0).map(s => s.title);
       const specRef = getVerifiedRef({ specialty_id: spec.id });
@@ -6121,7 +6121,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-xl font-extrabold text-slate-900">Structured Differential Diagnosis Framework</h2>
-              <p class="text-xs text-slate-500">Select a high-yield FCPaed (SA) presenting complaint for a fellowship-level surgical-sieve differential, red flags &amp; SA first-line workup</p>
+              <p class="text-xs text-slate-500">Select a high-yield paediatric presenting complaint for a fellowship-level surgical-sieve differential, red flags &amp; SA first-line workup</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="HUB.openTopicRevisionNote('${cur.specialty_id}')" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">Open Linked Topic Note</button>
@@ -6842,7 +6842,7 @@ create policy "Users manage own progress only"
             ? 'px-2.5 py-1 rounded-lg border border-rose-400 bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px]'
             : 'px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold text-[11px]';
         }
-        showToast(next ? 'Ward Call Mode: Bedside tools prioritised' : 'Study Mode: Full FCPaed curriculum visible');
+        showToast(next ? 'Ward Call Mode: Bedside tools prioritised' : 'Study Mode: Full paediatric curriculum visible');
       },
       openEmergency(key) {
         if (key === 'dka') {
@@ -6943,6 +6943,9 @@ create policy "Users manage own progress only"
         { view: 'neonatal-workbench', title: 'Neonatology Workbench (Bilirubin PT/ET, TPN/GIR, ETT/UVC/UAC, Sarnat HIE)', kw: 'neonatal bilirubin phototherapy exchange gir tpn dextrose sarnat hie uvc uac ett' },
         { view: 'fluids-dka', title: 'Fluids, SAM Safety & DKA Two-Bag Engine (SA STG Sec 2.4.1 & 7.5.2.2)', kw: 'fluids maintenance holliday segar deficit sam malnutrition resomal f75 f100 dka diabetic ketoacidosis two bag insulin potassium kcl sodium' },
         { view: 'ventilators', title: 'SA Paediatric & Neonatal Ventilator Mastery & Bedside Workbench (SA STG Ch. 23)', kw: 'ventilator ventilation cpap bubble cpap hfnc hfov oscillator pards palicc oi osi peep pip driving pressure compliance dopes extubation intubation rsi' },
+        { view: 'crash-card', title: 'Paediatric Crash Card, CPR Timer & Syringe-Driver Infusions (SA STG Ch. 23 & APLS 7e)', kw: 'crash cardiac arrest cpr timer adrenaline defib joules status epilepticus anaphylaxis infusion syringe driver noradrenaline dobutamine dopamine milrinone pge1 morphine fentanyl midazolam ketamine' },
+        { view: 'tox-blood', title: 'SA Paediatric Toxicology, Envenomation & Blood Products (SA STG Ch. 20)', kw: 'toxicology poisoning organophosphate atropine doubling paracetamol nac acetylcysteine paraffin caustic snakebite scorpion antivenom blood transfusion packed red cells platelets ffp cryo exchange' },
+        { view: 'abx-stewardship', title: 'SA Empiric Sepsis & Antimicrobial Stewardship Selector (SA STG)', kw: 'sepsis antibiotics antimicrobial stewardship neonatal early onset late onset hai esbl mrsa meningitis ceftriaxone cefotaxime ampicillin gentamicin pip tazo amikacin meropenem vancomycin sam febrile neutropenia' },
         { view: 'growth-bp', title: 'Growth Z-Scores (WHO LMS), Paediatric BP Centiles & Schwartz eGFR / KDIGO AKI', kw: 'growth z score waz haz baz muac stunting bp blood pressure hypertension egfr schwartz aki kdigo renal creatinine urine' },
         { view: 'hiv-tb', title: 'SA Paediatric HIV/ART (2026 ALD/TLD) & TB/TBM/TPT Prescriber', kw: 'hiv art ald tld pdtg dolutegravir rifampicin tb tuberculosis ds-tb tbm meningitis tpt 3hp 3rh pmtct cotrimoxazole' }
       ];
@@ -7198,7 +7201,7 @@ create policy "Users manage own progress only"
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="px-5 py-3.5 bg-teal-900 text-white">
               <h3 class="font-bold text-sm">South African Guideline Delta Tracker (2023–2026)</h3>
-              <p class="text-[11px] text-teal-200">High-yield shifts where older notes or international texts conflict with current SA FCPaed (SA) Part II expectations</p>
+              <p class="text-[11px] text-teal-200">High-yield shifts where older notes or international texts conflict with current South African paediatric expectations</p>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-left">
@@ -7231,7 +7234,7 @@ create policy "Users manage own progress only"
       return `
         <div class="space-y-5">
           <div>
-            <h2 class="text-xl font-extrabold text-slate-900">FCPaed (SA) Part II Fellowship Exam Lab</h2>
+            <h2 class="text-xl font-extrabold text-slate-900">Paediatric Clinical Exam Lab</h2>
             <p class="text-xs text-slate-500">Timed written data interpretation, oral viva recorder, RTHB/EPI-SA catch-up simulator, SA EML rapid-fire dosing, and 2023–2026 SA guideline deltas</p>
           </div>
           <div class="flex flex-wrap gap-2">
@@ -7266,7 +7269,7 @@ create policy "Users manage own progress only"
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
             <div class="flex gap-2">
-              <input id="tutorPromptInput" type="text" value="${esc(v10Ui.tutorQuery || '')}" placeholder="Ask any FCPaed (SA) concept (e.g. 'Explain CSW vs SIADH in TBM', 'DKA cerebral oedema', 'Tet spell physiology')..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-teal-600" />
+              <input id="tutorPromptInput" type="text" value="${esc(v10Ui.tutorQuery || '')}" placeholder="Ask any paediatric clinical concept (e.g. 'Explain CSW vs SIADH in TBM', 'DKA cerebral oedema', 'Tet spell physiology')..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-teal-600" />
               <button type="button" onclick="HUB.submitTutorPrompt()" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-bold">Ask Tutor</button>
             </div>
             <details class="text-xs text-slate-500">
@@ -7315,7 +7318,7 @@ create policy "Users manage own progress only"
             <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                 <div>
-                  <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">FCPaed (SA) Specialist Chapter • Reviewed 2026-12-11</span>
+                  <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900">Paediatric Specialist Chapter • Reviewed 2026-12-11</span>
                   <h3 class="text-xl font-extrabold text-slate-900 mt-1">${esc(cur.title)}</h3>
                 </div>
                 <div class="flex flex-wrap gap-2 no-print">
@@ -7402,7 +7405,7 @@ create policy "Users manage own progress only"
         HUB.submitTutorPrompt(q);
       },
       askTutorAboutTopic(specId) {
-        v10Ui.tutorQuery = `Give a high-yield FCPaed (SA) Part II synthesis of ${specName(specId)}`;
+        v10Ui.tutorQuery = `Give a high-yield South African paediatric synthesis of ${specName(specId)}`;
         navigate('ai-tutor');
         HUB.submitTutorPrompt();
       },
@@ -7419,7 +7422,7 @@ create policy "Users manage own progress only"
             showToast('Consulting Gemini Clinical Tutor...');
             const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(v10Ui.tutorApiKey)}`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ parts: [{ text: `You are a South African FCPaed (SA) Part II Paediatric Consultant Tutor. Depth: ${depth === 'simple' ? 'Clear, simplified clinical overview' : 'Postgraduate registrar-to-fellowship deep dive citing current SA NDoH STGs (Mar 2026), SA 2023 VTP/ART, EPI-SA 2024, ISPAD 2024, GINA 2026'}. Question: ${qText}` }] }] })
+              body: JSON.stringify({ contents: [{ parts: [{ text: `You are a South African Paediatric Consultant Tutor. Depth: ${depth === 'simple' ? 'Clear, simplified clinical overview' : 'Postgraduate registrar-to-fellowship deep dive citing current SA NDoH STGs (Mar 2026), SA 2023 VTP/ART, EPI-SA 2024, ISPAD 2024, GINA 2026'}. Question: ${qText}` }] }] })
             });
             const data = await resp.json();
             const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -7446,7 +7449,7 @@ create policy "Users manage own progress only"
         let parts = [];
         if (topSpec) parts.push(`**Specialist Synthesis (${topSpec.m.title}):** ${topSpec.m.summary}\n• **SA Consideration:** ${topSpec.m.sa_notes}`);
         if (topMcqs.length) {
-          parts.push(`**Grounded Key Points from Your FCPaed (SA) Bank (${topMcqs.length} matched items):**\n` + topMcqs.map((x, i) => `${i + 1}. **${x.m.section}**: ${x.m.explanation_correct}`).join('\n'));
+          parts.push(`**Key Points from Your Paediatric Question Bank (${topMcqs.length} matched items):**\n` + topMcqs.map((x, i) => `${i + 1}. **${x.m.section}**: ${x.m.explanation_correct}`).join('\n'));
         }
         if (!parts.length) parts.push('No exact keyword match in the offline bank—try searching a specific condition (e.g., DKA, TBM, TOF, HIE, nephrotic, asthma, SAM, Kawasaki) or connect an optional Gemini API key above.');
         const bestRef = topMcqs[0] ? getVerifiedRef(topMcqs[0].m) : null;
@@ -7741,7 +7744,7 @@ create policy "Users manage own progress only"
             <div>
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-extrabold uppercase tracking-wide">End-of-Section Mastery Quiz</span>
               <h3 class="text-lg font-extrabold text-slate-900 mt-1">Section ${activeSec.secNum}: ${esc(activeSec.title)}</h3>
-              <p class="text-xs text-slate-600">5 high-yield FCPaed (SA) &amp; South African STG clinical questions testing this section.</p>
+              <p class="text-xs text-slate-600">5 high-yield South African paediatric STG clinical questions testing this section.</p>
             </div>
             <div class="flex items-center gap-2">
               <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Score: ${secCorrect} / ${quizList.length} ${secAnswered < quizList.length ? '(' + secAnswered + ' answered)' : '✓'}</span>
@@ -10438,6 +10441,9 @@ create policy "Users manage own progress only"
       else if (currentView === 'neonatal-workbench') root.innerHTML = (window.NEONATAL_MODULE ? window.NEONATAL_MODULE.renderView() : '');
       else if (currentView === 'fluids-dka') root.innerHTML = (window.FLUIDS_DKA_MODULE ? window.FLUIDS_DKA_MODULE.renderView() : '');
       else if (currentView === 'ventilators') root.innerHTML = (window.VENTILATOR_MODULE ? window.VENTILATOR_MODULE.renderView() : '');
+      else if (currentView === 'crash-card') root.innerHTML = (window.CRASH_CARD_MODULE ? window.CRASH_CARD_MODULE.renderView() : '');
+      else if (currentView === 'tox-blood') root.innerHTML = (window.TOX_BLOOD_MODULE ? window.TOX_BLOOD_MODULE.renderView() : '');
+      else if (currentView === 'abx-stewardship') root.innerHTML = (window.ABX_STEWARDSHIP_MODULE ? window.ABX_STEWARDSHIP_MODULE.renderView() : '');
       else if (currentView === 'growth-bp') root.innerHTML = (window.GROWTH_BP_MODULE ? window.GROWTH_BP_MODULE.renderView() : '');
       else if (currentView === 'hiv-tb') root.innerHTML = (window.HIV_TB_MODULE ? window.HIV_TB_MODULE.renderView() : '');
       else if (currentView === 'scanner') root.innerHTML = (window.SCANNER_MODULE ? window.SCANNER_MODULE.renderView() : '');
