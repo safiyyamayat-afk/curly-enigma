@@ -15,8 +15,11 @@
     ongoingMlHr: '0',
     samMode: false,
     samOedema: false,
+    hyperNaMode: false,
+    hyperNaVal: '160',
     // DKA state
     dkaWt: '25',
+    dkaK: '4.2',
     dkaSeverity: 'moderate', // 'moderate' (5%) | 'severe' (10%)
     dkaHrs: '48',
     dkaHgt: '18',
@@ -78,8 +81,14 @@
     const f100MinDay = Math.round(wt * 150);
     const f100MaxDay = Math.round(wt * 200);
 
+    const naNum = validNum(ui.hyperNaVal, 150, 200) || 160;
+    const freeWaterDefMl = Math.round(4 * wt * Math.max(0, naNum - 145));
+    const hyperHrs = naNum >= 165 ? 72 : 48;
+    const hyperTotalHr = +((maintDay * (hyperHrs / 24) + freeWaterDefMl) / hyperHrs).toFixed(1);
+
     return {
       valid: true, wt, defPct, hrs, ongoing, samMode: !!samMode, samOedema: !!samOedema,
+      hyperNaMode: !!ui.hyperNaMode, hyperNaVal: naNum, freeWaterDefMl, hyperHrs, hyperTotalHr,
       maintDay, maintHr, deficitMl, deficitHr, totalHr, stdBolus10, stdBolus20,
       sam: {
         bolusLockedOut: !!samMode,
@@ -180,10 +189,29 @@
               <div class="flex flex-wrap items-center gap-2"><h3 class="font-extrabold text-base text-slate-900">Holliday-Segar Maintenance + Deficit + SAM Safety Engine</h3>${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG 5th Ed (Sec 2.2, 2.4.1, 7.5.2.2)', 'Dec 2026') : ''}</div>
               <p class="text-xs text-slate-500">Toggle SAM Mode for any child with WHZ &lt;-3, MUAC &lt;11.5 cm, or bilateral nutritional oedema</p>
             </div>
-            <button type="button" onclick="FLUIDS_DKA_MODULE.toggleSam()" class="px-4 py-2 rounded-xl text-xs font-extrabold transition shadow-sm ${ui.samMode ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-slate-100 text-slate-800 border border-slate-300 hover:bg-rose-50 hover:text-rose-800'}">
-              ${ui.samMode ? '⚠ SAM SAFETY MODE: ON' : 'Enable SAM Safety Mode'}
-            </button>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="FLUIDS_DKA_MODULE.toggleHyperNa()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition shadow-sm ${ui.hyperNaMode ? 'bg-amber-600 text-white' : 'bg-slate-100 text-slate-800 border border-slate-300 hover:bg-amber-50'}">
+                ${ui.hyperNaMode ? '⚠ Hypernatraemia (&gt;150): ON' : 'Hypernatraemic Mode'}
+              </button>
+              <button type="button" onclick="FLUIDS_DKA_MODULE.toggleSam()" class="px-4 py-2 rounded-xl text-xs font-extrabold transition shadow-sm ${ui.samMode ? 'bg-rose-600 text-white hover:bg-rose-700' : 'bg-slate-100 text-slate-800 border border-slate-300 hover:bg-rose-50 hover:text-rose-800'}">
+                ${ui.samMode ? '⚠ SAM SAFETY MODE: ON' : 'Enable SAM Safety Mode'}
+              </button>
+            </div>
           </div>
+          ${ui.hyperNaMode && !ui.samMode ? `
+            <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-2 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-extrabold text-amber-950">⚠ HYPERNATRAEMIC DEHYDRATION MODE (Na⁺ &gt; 150 mmol/L) — Slow 48–72h Correction</div>
+                <label class="font-bold text-amber-950">Measured Na⁺: <input type="number" inputmode="decimal" step="1" min="150" max="200" value="${esc(ui.hyperNaVal)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('hyperNaVal', this.value)" class="w-20 px-2 py-1 rounded-lg border border-amber-400 bg-white font-extrabold" /></label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Free-Water Deficit (4 mL/kg × ΔNa)</div><div class="text-base font-extrabold text-amber-950">${r.valid ? r.freeWaterDefMl + ' mL' : '—'}</div></div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Safe Correction Window</div><div class="text-base font-extrabold text-amber-950">${r.valid ? r.hyperHrs + ' hours' : '48–72h'}</div></div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Target Rate (Maint + FWD / ${r.valid ? r.hyperHrs : 48}h)</div><div class="text-base font-extrabold text-amber-950">${r.valid ? r.hyperTotalHr + ' mL/hr' : '—'}</div></div>
+              </div>
+              <div class="font-bold text-amber-950">Hard Cap: Fall ≤ 0.5 mmol/L/hr (≤ 10–12 mmol/L per 24h) using isotonic/0.45%–0.9% NaCl per SA STG. Avoid rapid hypotonic drops (cerebral oedema/seizures).</div>
+            </div>
+          ` : ''}
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.5" max="120" step="0.1" value="${esc(ui.wt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
@@ -287,6 +315,7 @@
             <label class="space-y-1"><span class="font-bold text-slate-700">HGT (mmol/L)</span><input type="number" inputmode="decimal" min="1" max="80" step="0.1" value="${esc(ui.dkaHgt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaHgt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Measured Na⁺</span><input type="number" inputmode="decimal" min="100" max="180" step="1" value="${esc(ui.dkaNa)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaNa', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Chloride Cl⁻</span><input type="number" inputmode="decimal" min="70" max="140" step="1" value="${esc(ui.dkaCl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaCl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Serum K⁺ (mmol/L)</span><input type="number" inputmode="decimal" min="1.5" max="9" step="0.1" value="${esc(ui.dkaK)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaK', this.value)" class="w-full px-2.5 py-2 rounded-xl border ${Number(ui.dkaK) < 3.0 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300'} font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Actrapid Rate</span>
               <select onchange="FLUIDS_DKA_MODULE.set('dkaInsRate', this.value)" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                 <option value="0.05" ${ui.dkaInsRate === '0.05' ? 'selected' : ''}>0.05 U/kg/hr</option>
@@ -313,7 +342,7 @@
 
               <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
                 <div class="font-extrabold text-rose-900 uppercase text-[11px]">3. Insulin, Osmolality &amp; Cerebral Oedema</div>
-                <div class="text-lg font-extrabold text-rose-950">Actrapid: ${r.insulinUnitsHr} U/hr <span class="text-xs font-semibold">(${r.ins} U/kg/hr)</span></div>
+                ${Number(ui.dkaK) < 3.0 ? `<div class="p-2 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">⛔ HOLD INSULIN (K⁺ ${esc(ui.dkaK)} &lt; 3.0 mmol/L) — Replace K⁺ first before starting Actrapid!</div>` : `<div class="text-lg font-extrabold text-rose-950">Actrapid: ${r.insulinUnitsHr} U/hr <span class="text-xs font-semibold">(${r.ins} U/kg/hr)</span></div>`}
                 <div class="text-slate-700"><strong>NO IV Bolus.</strong> Start 1–2h after fluids. Target HGT drop 3–5 mmol/L/hr.</div>
                 <div class="flex justify-between pt-1 border-t border-rose-200/70"><span>Corrected Na⁺: <strong>${r.corrNa} mmol/L</strong></span><span>Eff. Osmo: <strong>${r.effOsmo} mOsm/kg</strong></span></div>
                 <div class="text-[11px] font-bold text-rose-800">Cerebral Oedema Rescue: 3% NaCl ${r.hts3Ml} mL (5 mL/kg) OR 20% Mannitol ${r.mannitol20Ml}–${r.mannitol20Ml * 2} mL IV.</div>
@@ -346,6 +375,10 @@
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+              <div class="font-extrabold text-rose-950">Symptomatic Hyponatraemia (Seizures / Na⁺ &lt; 125): 3% NaCl ${Math.round((Number(ui.wt)||10)*3)}–${Math.round((Number(ui.wt)||10)*5)} mL (3–5 mL/kg) IV over 15–30 min</div>
+              <div class="text-rose-900"><strong>SA Ward 3% NaCl Recipe (500 mL):</strong> Mix <strong>440 mL 0.9% NaCl</strong> + <strong>60 mL 20% NaCl</strong> (or 250 mL 5% NaCl + 250 mL 0.9% NaCl).</div>
+            </div>
             <div>
               <h3 class="font-extrabold text-base text-slate-900">Potassium (KCl) Concentration Cap Checker</h3>
               <p class="text-xs text-slate-500">Peripheral vein limit ≤40 mmol/L • Central line limit ≤80 mmol/L (ECG monitor)</p>
@@ -407,6 +440,7 @@
     },
     toggleSam() { ui.samMode = !ui.samMode; rerender(); },
     toggleSamOedema() { ui.samOedema = !ui.samOedema; rerender(); },
+    toggleHyperNa() { ui.hyperNaMode = !ui.hyperNaMode; rerender(); },
     calcFluids,
     calcDka,
     calcElectrolytes

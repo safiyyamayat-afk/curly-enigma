@@ -3809,7 +3809,10 @@
               </div>
             </div>
 
-            <div class="xl:col-span-7">${renderResultPanel()}</div>
+            <div class="xl:col-span-7 space-y-3">
+              ${renderResultPanel()}
+              ${state.result ? `<div class="px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] text-slate-600 font-semibold">✓ <strong>Clinical Verification Aid:</strong> Always verify critical lab values, ECG lead placement, X-ray rotation, and final drug dilutions against the bedside patient &amp; unit protocol.</div>` : ''}
+            </div>
           </div>
         `}
 
@@ -3821,6 +3824,7 @@
   window.SCANNER_MODULE = {
     renderView() { return `<div id="scannerModuleRoot">${renderInner()}</div>`; },
     setTab(t) { state.tab = t; rerender(); },
+    toggleStudyLock() { state.studyLock = !state.studyLock; rerender(); },
     setCategory(c) { state.category = c; rerender(); },
       setEcgValue(k, v) { if (!state.ecgValues) state.ecgValues = {}; state.ecgValues[k] = v; },
       setImagingValue(k, v) { if (!state.imagingValues) state.imagingValues = {}; state.imagingValues[k] = v; rerender(); },

@@ -10704,7 +10704,7 @@ create policy "Users manage own progress only"
       }
       const WARD_CTX_VIEWS = new Set([
         'dosing-calculator', 'fluids-dka', 'crash-card', 'neonatal-workbench', 'ventilators',
-        'apls', 'blood-gas', 'growth-bp', 'hiv-tb', 'tox-blood', 'abx-stewardship',
+        'apls', 'blood-gas', 'growth-bp', 'hiv-tb', 'tox-blood', 'abx-stewardship', 'bedside-scores',
         'palf-guide', 'specialty-emergencies', 'paed-protocols'
       ]);
       const _injectPatientBar = () => {
@@ -10762,6 +10762,8 @@ create policy "Users manage own progress only"
       else if (currentView === 'iv-clash-guard') root.innerHTML = (window.IV_CLASH_GUARD_MODULE ? window.IV_CLASH_GUARD_MODULE.renderView() : '');
       else if (currentView === 'trajectory-engine') root.innerHTML = (window.TRAJECTORY_ENGINE_MODULE ? window.TRAJECTORY_ENGINE_MODULE.renderView() : '');
       else if (currentView === 'growth-detective') root.innerHTML = (window.GROWTH_DETECTIVE_MODULE ? window.GROWTH_DETECTIVE_MODULE.renderView() : '');
+      else if (currentView === 'bedside-scores') root.innerHTML = (window.BEDSIDE_SCORES_MODULE ? window.BEDSIDE_SCORES_MODULE.renderView() : '');
+      else if (currentView === 'biostats-ebm') root.innerHTML = (window.BIOSTATS_EBM_MODULE ? window.BIOSTATS_EBM_MODULE.renderView() : '');
 
       _injectPatientBar();
       if (window.lucide) window.lucide.createIcons();
@@ -11189,7 +11191,7 @@ create policy "Users manage own progress only"
       }
       const validViews = new Set([
         'dashboard', 'lets-study', 'bedside-manual', 'nelson-7e', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
-        'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal',
+        'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal', 'bedside-scores', 'biostats-ebm',
         'ecg', 'neonatal-imaging', 'procedures', 'reference', 'tracker', 'planner',
         'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account', 'paed-protocols', 'sound-lab', 'safety-triage', 'iv-clash-guard', 'trajectory-engine', 'growth-detective', 'tb-hiv-corner', 'palf-guide', 'specialty-emergencies', 'realtime-pt', 'ventilators', 'crash-card', 'tox-blood', 'abx-stewardship', 'fluids-dka', 'neonatal-workbench', 'growth-bp', 'hiv-tb', 'dosing-calculator', 'apls', 'blood-gas', 'stg-eml', 'scanner'
       ]);

@@ -296,6 +296,22 @@
             </div>
           </div>
 
+          <!-- RSI Drug & Equipment Lock + Blood Products + Post-ROSC -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+            <div class="p-4 rounded-xl bg-slate-900 text-white space-y-1.5">
+              <div class="font-extrabold text-teal-300 uppercase">Rapid Sequence Intubation (RSI) Drug &amp; Equipment Lock</div>
+              <div>• <strong>ETT:</strong> Cuffed <strong>${esc(c.ettCuffed)}</strong> / Uncuffed <strong>${esc(c.ettUncuffed)}</strong> • Oral depth: <strong>${esc(c.oralDepth)}</strong> • Blade: <strong>${esc(c.blade)}</strong></div>
+              <div>• <strong>Induction:</strong> Ketamine <strong>${+(c.wt*1).toFixed(1)}–${+(c.wt*2).toFixed(1)} mg</strong> (1–2 mg/kg) OR Fentanyl <strong>${+(c.wt*1).toFixed(1)}–${+(c.wt*2).toFixed(1)} mcg</strong>. <span class="text-rose-300 font-bold">⚠ Avoid Propofol/Midazolam push in septic shock!</span></div>
+              <div>• <strong>Paralytic:</strong> Rocuronium <strong>${+(c.wt*1).toFixed(1)} mg</strong> (1 mg/kg) OR Suxamethonium <strong>${+(c.wt*1.5).toFixed(1)}–${+(c.wt*2).toFixed(1)} mg</strong> <span class="text-amber-300">(Avoid Sux in burns &gt;24h, crush, K⁺↑, neuromuscular disease)</span>.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5 text-rose-950">
+              <div class="font-extrabold uppercase">Blood Products &amp; Post-ROSC Checklist</div>
+              <div>• <strong>PRBC:</strong> <strong>${Math.round(c.wt*10)}–${Math.round(c.wt*15)} mL</strong> (10–15 mL/kg over 3–4h) • Severe anaemia (Hb &lt;4) / CCF: <strong>${Math.round(c.wt*5)} mL</strong> (5 mL/kg) + Furosemide 1 mg/kg.</div>
+              <div>• <strong>Platelets:</strong> ${Math.round(c.wt*10)}–${Math.round(c.wt*15)} mL • <strong>FFP:</strong> ${Math.round(c.wt*10)}–${Math.round(c.wt*15)} mL • <strong>Cryo:</strong> ${Math.round(c.wt*5)}–${Math.round(c.wt*10)} mL.</div>
+              <div>• <strong>Post-ROSC:</strong> Target <strong>SpO₂ 90–95%</strong> (avoid hyperoxia), <strong>HGT 2.6–8.0 mmol/L</strong>, normothermia (or cooling if HIE Thompson ≥7), normocapnia.</div>
+            </div>
+          </div>
+
           ${state.eventLog.length ? `
             <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
               <div class="text-xs font-extrabold text-slate-700 uppercase">Session Event Log</div>
