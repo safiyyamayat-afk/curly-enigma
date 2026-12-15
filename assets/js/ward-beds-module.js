@@ -417,7 +417,7 @@
             <div><label class="block font-semibold text-slate-600 mb-1">Bed / Ward</label><input name="bed" required value="${esc(f.bed)}" placeholder="e.g. PICU-2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Initials (POPIA)</label><input name="initials" required value="${esc(f.initials)}" placeholder="e.g. T.M." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Weight (kg)</label><input name="weightKg" type="number" step="0.01" min="0.4" max="150" required value="${esc(f.weightKg)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-teal-800" /></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Height (cm, opt)</label><input name="heightCm" type="number" step="0.5" min="30" max="200" value="${esc(f.heightCm || '')}" placeholder="e.g. 88" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Height (cm, opt)</label><input name="heightCm" type="number" step="0.1" min="30" max="200" value="${esc(f.heightCm || '')}" placeholder="e.g. 88" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div><label class="block font-semibold text-slate-600 mb-1">Age Value</label><input name="ageVal" type="number" step="0.1" min="0" required value="${esc(f.ageVal)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>

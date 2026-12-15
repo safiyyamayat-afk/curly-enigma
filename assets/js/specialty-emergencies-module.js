@@ -283,7 +283,7 @@
               </div>
               <div>
                 <label class="block text-[10px] font-bold text-teal-300 uppercase">Age (y)</label>
-                <input type="number" min="0" max="18" step="0.5" value="${esc(state.ageYears)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('ageYears', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
+                <input type="number" min="0" max="18" step="0.01" value="${esc(state.ageYears)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('ageYears', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
               </div>
               <div class="px-2.5 py-1 rounded-lg bg-teal-900/70 border border-teal-500/40 text-xs font-mono font-extrabold text-teal-200">
                 BSA ${calc.bsa} m²

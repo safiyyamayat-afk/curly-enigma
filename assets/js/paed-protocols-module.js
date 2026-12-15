@@ -164,7 +164,7 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Hours Since Burn</label>
-                <input type="number" min="0" max="23" step="0.5" value="${esc(state.hoursSinceBurn)}" onchange="PAED_PROTOCOLS_MODULE.setField('hoursSinceBurn', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+                <input type="number" min="0" max="23" step="0.1" value="${esc(state.hoursSinceBurn)}" onchange="PAED_PROTOCOLS_MODULE.setField('hoursSinceBurn', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">RL Already Given (mL)</label>
@@ -188,7 +188,7 @@
               ].map(f => `
                 <div>
                   <label class="block text-[10px] font-bold text-slate-600 mb-0.5">${esc(f.label)}</label>
-                  <input type="number" min="0" max="${f.max}" step="0.5" value="${esc(state[f.k])}" onchange="PAED_PROTOCOLS_MODULE.setField('${f.k}', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-mono font-bold" />
+                  <input type="number" min="0" max="${f.max}" step="0.1" value="${esc(state[f.k])}" onchange="PAED_PROTOCOLS_MODULE.setField('${f.k}', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-mono font-bold" />
                 </div>
               `).join('')}
             </div>

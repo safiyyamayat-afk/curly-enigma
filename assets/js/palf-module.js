@@ -297,7 +297,7 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Infusion Rate (mL/hr)</label>
-                <input type="number" min="0.5" max="300" step="0.5" value="${esc(state.fluidRateMlHr)}"
+                <input type="number" min="0.5" max="300" step="0.1" value="${esc(state.fluidRateMlHr)}"
                   onchange="PALF_MODULE.setFluidRate(this.value)"
                   class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>

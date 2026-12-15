@@ -2062,7 +2062,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </button>
               <button type="button" onclick="HUB.navigate('neonatal-workbench')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
                 <div class="text-xs font-extrabold text-slate-900">Neonatology Workbench</div>
-                <div class="text-[11px] text-slate-500">Bilirubin PT/ET • GIR • Lines • Sarnat</div>
+                <div class="text-[11px] text-slate-500">Bilirubin PT/ET • GIR • SA Resus • Thompson HIE</div>
               </button>
               <button type="button" onclick="HUB.navigate('dosing-calculator')" class="text-left p-3.5 rounded-xl bg-white border border-slate-200 hover:border-teal-400 shadow-sm transition space-y-0.5">
                 <div class="text-xs font-extrabold text-slate-900">Dosing Calculator</div>
@@ -4309,11 +4309,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">R–R Interval (small squares / mm)</label>
-                <input type="number" min="4" max="50" step="0.5" value="${rr}" oninput="HUB.updateEcgCalc('rrMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
+                <input type="number" inputmode="decimal" min="4" max="50" step="0.1" value="${rr}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.updateEcgCalc('rrMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">QT Interval in Lead II (small squares / mm)</label>
-                <input type="number" min="4" max="25" step="0.5" value="${qt}" oninput="HUB.updateEcgCalc('qtMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
+                <input type="number" inputmode="decimal" min="4" max="25" step="0.1" value="${qt}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.updateEcgCalc('qtMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
               </div>
               <div class="p-3.5 rounded-xl bg-slate-900 text-white space-y-1">
                 <div class="flex justify-between text-xs"><span class="text-slate-300">Heart Rate:</span><span class="font-extrabold text-teal-300">${hr} bpm</span></div>
@@ -4824,11 +4824,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">R–R Interval (small boxes)</span>
-                  <input id="ecgRr" type="number" step="0.5" value="${esc(ecgCalc.rrMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="ecgRr" type="number" step="0.1" value="${esc(ecgCalc.rrMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">QT Interval (small boxes)</span>
-                  <input id="ecgQt" type="number" step="0.5" value="${esc(ecgCalc.qtMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="ecgQt" type="number" step="0.1" value="${esc(ecgCalc.qtMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
               </div>
 
@@ -6397,9 +6397,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 max-w-xl">
               <h3 class="font-bold text-sm text-teal-800">NICU / PICU Oxygenation Index (OI)</h3>
               <div class="grid grid-cols-3 gap-2 text-xs">
-                <label>FiO2 (0.21–1.0)<input type="number" step="0.05" min="0.21" max="1" value="${v9Ui.calcFio2}" oninput="HUB.setCalc('calcFio2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
-                <label>MAP (cmH2O)<input type="number" min="1" max="50" value="${v9Ui.calcMap}" oninput="HUB.setCalc('calcMap', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
-                <label>PaO2 (mmHg)<input type="number" min="10" max="600" value="${v9Ui.calcPao2}" oninput="HUB.setCalc('calcPao2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
+                <label>FiO2 (0.21–1.0)<input type="number" inputmode="decimal" step="0.05" min="0.21" max="1" value="${v9Ui.calcFio2}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcFio2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
+                <label>MAP (cmH2O)<input type="number" inputmode="decimal" min="1" max="50" value="${v9Ui.calcMap}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcMap', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
+                <label>PaO2 (mmHg)<input type="number" inputmode="decimal" min="10" max="600" value="${v9Ui.calcPao2}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcPao2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
               </div>
               <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs flex items-center justify-between">
                 <span>Oxygenation Index = (FiO2 × MAP × 100) / PaO2</span>
@@ -7202,7 +7202,7 @@ create policy "Users manage own progress only"
 
       const WORKBENCH_INDEX = [
         { view: 'scanner', title: 'Multimodal Clinical Image Analysis Scanner (Snap, Upload & Analyze)', kw: 'scanner snap camera photo upload analyze cxr chest x-ray ecg blood gas lab fbc ue lft crp pdf document vision' },
-        { view: 'neonatal-workbench', title: 'Neonatology Workbench (Bilirubin PT/ET, TPN/GIR, ETT/UVC/UAC, Sarnat HIE)', kw: 'neonatal bilirubin phototherapy exchange gir tpn dextrose sarnat hie uvc uac ett' },
+        { view: 'neonatal-workbench', title: 'Neonatology Workbench (Bilirubin PT/ET, TPN/GIR, SA Neonatal Resus, Thompson HIE)', kw: 'neonatal bilirubin phototherapy exchange gir tpn dextrose sarnat hie uvc uac ett' },
         { view: 'fluids-dka', title: 'Fluids, SAM Safety & DKA Two-Bag Engine (SA STG Sec 2.4.1 & 7.5.2.2)', kw: 'fluids maintenance holliday segar deficit sam malnutrition resomal f75 f100 dka diabetic ketoacidosis two bag insulin potassium kcl sodium' },
         { view: 'ventilators', title: 'SA Paediatric & Neonatal Ventilator Mastery & Bedside Workbench (SA STG Ch. 23)', kw: 'ventilator ventilation cpap bubble cpap hfnc hfov oscillator pards palicc oi osi peep pip driving pressure compliance dopes extubation intubation rsi' },
         { view: 'crash-card', title: 'Paediatric Crash Card, CPR Timer & Syringe-Driver Infusions (SA STG Ch. 23 & APLS 7e)', kw: 'crash cardiac arrest cpr timer adrenaline defib joules status epilepticus anaphylaxis infusion syringe driver noradrenaline dobutamine dopamine milrinone pge1 morphine fentanyl midazolam ketamine' },
@@ -9751,10 +9751,10 @@ create policy "Users manage own progress only"
                   </select>
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Weight (kg)
-                  <input id="cgInoWeight" type="number" step="0.1" min="0.5" value="${esc(cgUi.inoWeight)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                  <input id="cgInoWeight" type="number" inputmode="decimal" step="0.1" min="0.5" value="${esc(cgUi.inoWeight)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Dose (mcg/kg/min)
-                  <input id="cgInoDose" type="number" step="0.05" min="0.01" value="${esc(cgUi.inoDose)}" oninput="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                  <input id="cgInoDose" type="number" inputmode="decimal" step="0.05" min="0.01" value="${esc(cgUi.inoDose)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
                 </label>
                 <div class="p-2.5 rounded-lg bg-slate-900 text-white text-center">
                   <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Infusion Rate</div>
@@ -10702,6 +10702,16 @@ create policy "Users manage own progress only"
           stripRoot.innerHTML = '';
         }
       }
+      const WARD_CTX_VIEWS = new Set([
+        'dosing-calculator', 'fluids-dka', 'crash-card', 'neonatal-workbench', 'ventilators',
+        'apls', 'blood-gas', 'growth-bp', 'hiv-tb', 'tox-blood', 'abx-stewardship',
+        'palf-guide', 'specialty-emergencies', 'paed-protocols'
+      ]);
+      const _injectPatientBar = () => {
+        if (WARD_CTX_VIEWS.has(currentView) && window.PATIENT_CTX && typeof window.PATIENT_CTX.renderBar === 'function') {
+          root.innerHTML = window.PATIENT_CTX.renderBar() + root.innerHTML;
+        }
+      };
       if (currentView === 'dashboard') root.innerHTML = renderDashboard();
       else if (currentView === 'library') root.innerHTML = renderLibrary();
       else if (currentView === 'mcq-bank') root.innerHTML = renderMcqBank();
@@ -10753,6 +10763,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'trajectory-engine') root.innerHTML = (window.TRAJECTORY_ENGINE_MODULE ? window.TRAJECTORY_ENGINE_MODULE.renderView() : '');
       else if (currentView === 'growth-detective') root.innerHTML = (window.GROWTH_DETECTIVE_MODULE ? window.GROWTH_DETECTIVE_MODULE.renderView() : '');
 
+      _injectPatientBar();
       if (window.lucide) window.lucide.createIcons();
       bindDynamicEvents();
     }

@@ -1052,7 +1052,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Weight (kg)</label>
-              <input type="number" step="0.1" min="0.4" max="150" value="${esc(state.initWeightKg)}" oninput="VENTILATOR_MODULE.setInitWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-900" />
+              <input type="number" inputmode="decimal" step="0.1" min="0.4" max="150" value="${esc(state.initWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setInitWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Primary Lung Pathology</label>
@@ -1170,7 +1170,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Child Weight (kg)</label>
-              <input type="number" step="0.1" min="1" max="120" value="${esc(state.hfncWeightKg)}" oninput="VENTILATOR_MODULE.setHfncWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900" />
+              <input type="number" inputmode="decimal" step="0.1" min="1" max="120" value="${esc(state.hfncWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setHfncWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900" />
             </div>
             <div class="sm:col-span-2 p-3.5 rounded-xl bg-teal-50 border border-teal-200">
               ${hfncCalc.valid ? `
@@ -1543,15 +1543,15 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <div>
               <label class="block text-[11px] font-bold text-slate-600">MAP (cmH₂O)</label>
-              <input type="number" step="0.5" value="${esc(state.calcMap)}" oninput="VENTILATOR_MODULE.setCalcField('calcMap', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcMap)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcMap', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">FiO₂ (%)</label>
-              <input type="number" min="21" max="100" value="${esc(state.calcFio2)}" oninput="VENTILATOR_MODULE.setCalcField('calcFio2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" min="21" max="100" value="${esc(state.calcFio2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcFio2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">PaO₂ (${esc(state.calcPao2Unit)})</label>
-              <input type="number" step="0.1" value="${esc(state.calcPao2)}" oninput="VENTILATOR_MODULE.setCalcField('calcPao2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPao2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPao2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Gas Unit</label>
@@ -1562,7 +1562,7 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">SpO₂ (%)</label>
-              <input type="number" min="50" max="100" value="${esc(state.calcSpo2)}" oninput="VENTILATOR_MODULE.setCalcField('calcSpo2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" min="50" max="100" value="${esc(state.calcSpo2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcSpo2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Altitude (A–a)</label>
@@ -1573,27 +1573,27 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Pplat (cmH₂O)</label>
-              <input type="number" step="0.5" value="${esc(state.calcPplat)}" oninput="VENTILATOR_MODULE.setCalcField('calcPplat', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPplat)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPplat', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">PEEP (cmH₂O)</label>
-              <input type="number" step="0.5" value="${esc(state.calcPeep)}" oninput="VENTILATOR_MODULE.setCalcField('calcPeep', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPeep)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPeep', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Vₜ (mL)</label>
-              <input type="number" step="1" value="${esc(state.calcVtMl)}" oninput="VENTILATOR_MODULE.setCalcField('calcVtMl', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="1" value="${esc(state.calcVtMl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcVtMl', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">PaCO₂ (${esc(state.calcPao2Unit)})</label>
-              <input type="number" step="0.1" value="${esc(state.calcPaco2)}" oninput="VENTILATOR_MODULE.setCalcField('calcPaco2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPaco2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPaco2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">RR (/min)</label>
-              <input type="number" step="1" value="${esc(state.calcRr)}" oninput="VENTILATOR_MODULE.setCalcField('calcRr', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="1" value="${esc(state.calcRr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcRr', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Weight (kg)</label>
-              <input type="number" step="0.1" value="${esc(state.calcWeightKg)}" oninput="VENTILATOR_MODULE.setCalcField('calcWeightKg', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcWeightKg', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
           </div>
         </div>
@@ -1854,6 +1854,7 @@
           <div>
             <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">SA Paediatric &amp; Neonatal Ventilator Mastery &amp; Bedside Workbench</h2>
             <p class="text-xs sm:text-sm text-slate-300 mt-1">First-principles mechanics, South African initial settings, Bubble CPAP/HFNC, HFOV, live bedside adjuster, DOPES crash strip, and PALICC-2 PARDS engine.</p>
+            <div class="mt-2">${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 23 • Cheema NIV • RCSA Neonatal • PALICC-2', 'Dec 2026') : ''}</div>
           </div>
         </div>
 
@@ -1903,6 +1904,7 @@
     evaluateCxrForVent,
     applyBridgePayload,
     setTab(t) { state.activeTab = t; rerender(); },
+    syncWeight(w) { state.weightKg = String(w); },
     setInitAgeGroup(id) {
       state.initAgeGroup = id;
       const data = window.HUB_VENTILATORS;

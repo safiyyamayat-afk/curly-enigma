@@ -185,8 +185,8 @@
 
         <!-- Shared Patient Bar + Rifampicin-DTG Guardrail Toggle -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
-          <label class="space-y-1"><span class="font-bold text-slate-700">Child Weight (kg)</span><input type="number" min="1.5" max="100" step="0.1" value="${esc(ui.wtKg)}" oninput="HIV_TB_MODULE.set('wtKg', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-          <label class="space-y-1"><span class="font-bold text-slate-700">Age (years)</span><input type="number" min="0" max="18" step="0.5" value="${esc(ui.ageYr)}" oninput="HIV_TB_MODULE.set('ageYr', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+          <label class="space-y-1"><span class="font-bold text-slate-700">Child Weight (kg)</span><input type="number" inputmode="decimal" min="1.5" max="100" step="0.1" value="${esc(ui.wtKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HIV_TB_MODULE.set('wtKg', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+          <label class="space-y-1"><span class="font-bold text-slate-700">Age (years)</span><input type="number" inputmode="decimal" min="0" max="18" step="0.01" value="${esc(ui.ageYr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HIV_TB_MODULE.set('ageYr', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
           <button type="button" onclick="HIV_TB_MODULE.toggleRif()" class="px-3.5 py-2.5 rounded-xl font-extrabold transition ${ui.onRifampicin ? 'bg-rose-600 text-white shadow' : 'bg-slate-100 text-slate-800 border border-slate-300 hover:bg-amber-50'}">
             ${ui.onRifampicin ? '⚠ Co-Treatment: Rifampicin + DTG ON' : 'Toggle Rifampicin + DTG Co-Tx'}
           </button>

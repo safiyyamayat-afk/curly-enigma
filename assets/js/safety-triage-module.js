@@ -72,7 +72,7 @@
     {
       id: 'fo_nicu_hie',
       unit: 'NICU',
-      title: 'Term Neonate with HIE (Sarnat Stage II) — 2 hours old, 3.4 kg, active seizures, cord pH 6.91',
+      title: 'Term Neonate with HIE (Thompson Score 13/22 — Moderate HIE) — 2 hours old, 3.4 kg, active seizures, cord pH 6.91',
       orders: [
         { id: 'a', text: 'Start Therapeutic Hypothermia (33.5°C target core temp) within 6 hours', fatal: false, why: 'Correct: Proven neuroprotection for moderate-to-severe HIE.' },
         { id: 'b', text: 'Phenobarbitone 20 mg/kg IV loading over 20 min for clinical seizures', fatal: false, why: 'Correct: First-line neonatal anticonvulsant.' },

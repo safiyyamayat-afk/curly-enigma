@@ -400,19 +400,37 @@
               <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-900 border border-rose-300 text-[10px] font-extrabold uppercase">On-Call Emergency</span>
               <span class="text-xs text-slate-500">SA Paediatric STG Ch. 23 • SA APLS 7e</span>
             </div>
-            <h2 class="text-xl font-extrabold text-slate-900 mt-1">Paediatric Crash Card &amp; Syringe-Driver Infusions</h2>
+            <div class="flex flex-wrap items-center gap-2 mt-1"><h2 class="text-xl font-extrabold text-slate-900">Paediatric Crash Card &amp; Syringe-Driver Infusions</h2>${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 23 • APLS 7e • RCSA Neonatal Guard', 'Dec 2026') : ''}</div>
           </div>
           <div class="flex items-center gap-2.5">
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
-              <input type="number" step="0.1" min="0.5" max="120" value="${esc(state.weightKg)}" oninput="CRASH_CARD_MODULE.setWeight(this.value)" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+              <input type="number" inputmode="decimal" step="0.1" min="0.3" max="120" value="${esc(state.weightKg)}" onchange="CRASH_CARD_MODULE.setWeight(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
             </label>
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Age (y, opt)</span>
-              <input type="number" step="0.5" min="0" max="18" value="${esc(state.ageYears)}" oninput="CRASH_CARD_MODULE.setAge(this.value)" class="mt-0.5 w-20 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-bold text-slate-900" />
+              <input type="number" inputmode="decimal" step="0.01" min="0" max="18" value="${esc(state.ageYears)}" onchange="CRASH_CARD_MODULE.setAge(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-20 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-bold text-slate-900" />
             </label>
           </div>
         </div>
+
+        ${(() => {
+          const wtNum = Number(state.weightKg);
+          const ageNum = state.ageYears === '' ? null : Number(state.ageYears);
+          const isNeoGuard = (ageNum !== null && ageNum <= 0.08) || (ageNum === null && Number.isFinite(wtNum) && wtNum > 0 && wtNum <= 3.5);
+          if (!isNeoGuard) return '';
+          return `
+            <div class="p-4 rounded-2xl bg-rose-600 text-white shadow-sm border border-rose-700 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-sm font-extrabold">⛔ NEONATAL ARREST GUARDRAIL (&lt; 28 days / ≤ 3.5 kg)</div>
+                <button type="button" onclick="if(window.NEONATAL_MODULE)NEONATAL_MODULE.setTab('resus'); if(window.HUB)HUB.navigate('neonatal-workbench');" class="px-3 py-1.5 rounded-xl bg-white text-rose-800 hover:bg-rose-50 text-xs font-extrabold shadow-sm">Open SA Neonatal Resus &amp; Lines →</button>
+              </div>
+              <div class="text-xs opacity-95 leading-relaxed">
+                Do <strong>NOT</strong> use paediatric 4-minute APLS cycles or routine 4 J/kg defibrillation in a newborn. Follow the <strong>SA Neonatal Resuscitation Manual (SAPA/RCSA)</strong>: <strong>3:1 CPR</strong> (90:30/min, two-thumb encircling) if HR &lt; 60 after 30 s effective PPV (Neopuff PIP 20–25 / PEEP 5), <strong>Adrenaline 1:10 000</strong> 0.1–0.3 mL/kg IV/UVC q3–5 min (1 mL/kg ETT bridge).
+              </div>
+            </div>
+          `;
+        })()}
 
         <!-- Tabs -->
         <div class="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
@@ -437,6 +455,6 @@
     logAdrenaline,
     setTab(t) { state.activeTab = t; rerender(); },
     setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
-    setAge(a) { state.ageYears = String(a || ''); rerender(); }
+    setAge(a, opts) { state.ageYears = String(a || ''); if (!opts || !opts.silent) rerender(); }
   };
 })();
