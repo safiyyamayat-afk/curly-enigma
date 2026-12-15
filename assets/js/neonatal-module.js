@@ -19,13 +19,16 @@
     mixBasePct: '10',
     resusWt: '1.5',
     resusGa: '32',
-    sarnat: {
-      consciousness: 2,
-      activity: 2,
-      posture: 2,
-      tone: 2,
-      reflexes: 2,
-      autonomic: 2
+    thompson: {
+      tone: 0,
+      consciousness: 0,
+      fits: 0,
+      posture: 0,
+      moro: 0,
+      grasp: 0,
+      suck: 0,
+      respiration: 0,
+      fontanelle: 0
     }
   };
 
@@ -147,7 +150,7 @@
     };
   }
 
-  // Deterministic Neonatal Resuscitation & Line Depths
+  // Deterministic Neonatal Resuscitation & Line Depths (SA RCSA/SAPA Manual + SA STG)
   function calcResus(wtKg, gaWks) {
     const wt = validNum(wtKg, 0.35, 6);
     const ga = validNum(gaWks || 38, 22, 43);
@@ -156,43 +159,98 @@
     }
     const ettSize = wt < 1.0 ? '2.5 mm' : (wt < 2.0 ? '3.0 mm' : (wt <= 3.0 ? '3.5 mm' : '3.5–4.0 mm'));
     const ettDepthCm = +(6 + wt).toFixed(1);
+    const bladeSize = (ga < 34 || wt < 2.0) ? 'Size 0 (straight)' : 'Size 1 (straight)';
+    const startO2 = ga < 35 ? '30–40% O₂ (Preterm)' : '21% Room Air (Term)';
+    const plasticWrap = wt < 1.5 || ga < 30;
     const uvcDepthCm = +(1.5 * wt + 5.5).toFixed(1);
     const uacHighCm = +(3 * wt + 9).toFixed(1);
     const uacLowCm = +(wt + 7).toFixed(1);
     const adrenalineMinMl = +(wt * 0.1).toFixed(2);
     const adrenalineMaxMl = +(wt * 0.3).toFixed(2);
+    const adrenalineEttMl = +(wt * 1.0).toFixed(1);
     const salineBolusMl = +(wt * 10).toFixed(1);
-    const dex10BolusMl = +(wt * 2).toFixed(1); // SA STG 2 mL/kg 10% Dextrose
+    const dex10BolusMl = +(wt * 2).toFixed(1);
+    const dex10MaxMl = +(wt * 4).toFixed(1);
+    const nahco3Ml = +(wt * 2).toFixed(1);
+    const naloxoneMg = +(wt * 0.1).toFixed(2);
+    const naloxoneMl = +(wt * 0.25).toFixed(2);
 
     return {
-      valid: true, wt, ga, ettSize, ettDepthCm, uvcDepthCm, uacHighCm, uacLowCm,
-      adrenalineMinMl, adrenalineMaxMl, salineBolusMl, dex10BolusMl,
-      ref: 'SA Paediatric STG 5th Ed (Sec 19.1 Neonatal Resuscitation & Sec 19.10) & APLS 7e'
+      valid: true, wt, ga, ettSize, ettDepthCm, bladeSize, startO2, plasticWrap,
+      uvcDepthCm, uacHighCm, uacLowCm,
+      adrenalineMinMl, adrenalineMaxMl, adrenalineEttMl,
+      salineBolusMl, dex10BolusMl, dex10MaxMl, nahco3Ml, naloxoneMg, naloxoneMl,
+      ref: 'SA Neonatal Resuscitation Manual (SAPA / RCSA / USANA, 6th Ed) & SA Paediatric STG Sec 19.1 / 19.10'
     };
   }
 
-  // Sarnat HIE Staging Scorer
-  function calcSarnat(sarnatObj) {
-    const vals = Object.values(sarnatObj || ui.sarnat).map(Number);
-    const counts = { 1: 0, 2: 0, 3: 0 };
-    vals.forEach(v => { if (counts[v] !== undefined) counts[v]++; });
-    let stage = 1;
-    if (counts[3] >= 3 || (counts[3] >= 2 && counts[3] >= counts[2])) stage = 3;
-    else if (counts[2] + counts[3] >= 3) stage = 2;
-    const labels = {
-      1: { title: 'Sarnat Stage I (Mild HIE)', tone: 'emerald', action: 'Supportive care, normothermia, serial neurological exams every 4–6h for first 24h. Therapeutic hypothermia NOT routinely indicated.' },
-      2: { title: 'Sarnat Stage II (Moderate HIE)', tone: 'amber', action: 'ELIGIBLE FOR THERAPEUTIC HYPOTHERMIA (33.5°C × 72h) if ≥36 wks, ≥1.8 kg, <6 hrs postnatal age, and perinatal acidosis (pH ≤7.0 or BE ≤-16). Urgent NICU referral.' },
-      3: { title: 'Sarnat Stage III (Severe HIE)', tone: 'rose', action: 'SEVERE HIE — URGENT NICU / THERAPEUTIC HYPOTHERMIA EVALUATION (if <6 hrs, ≥36 wks, ≥1.8 kg), airway/ventilation support, seizure control (Phenobarbitone 20 mg/kg IV load).' }
+  const FALLBACK_THOMPSON_SIGNS = [
+    { key: 'tone',          label: 'Tone',          opts: ['Normal', 'Hypertonia', 'Hypotonia', 'Flaccid'] },
+    { key: 'consciousness', label: 'Consciousness', opts: ['Normal', 'Hyperalert, stare', 'Lethargic', 'Comatosed'] },
+    { key: 'fits',          label: 'Fits',          opts: ['Normal', 'Infrequent (< 3/day)', 'Frequent (> 2/day)'] },
+    { key: 'posture',       label: 'Posture',       opts: ['Normal', 'Fisting / cycling', 'Strong, distal flexion', 'Decerebrate'] },
+    { key: 'moro',          label: 'Moro',          opts: ['Normal', 'Partial', 'Absent'] },
+    { key: 'grasp',         label: 'Grasp',         opts: ['Normal', 'Poor', 'Absent'] },
+    { key: 'suck',          label: 'Suck',          opts: ['Normal', 'Poor', 'Absent ± bites'] },
+    { key: 'respiration',   label: 'Respiration',   opts: ['Normal', 'Hyperventilation', 'Brief apnoea', 'Apnoea'] },
+    { key: 'fontanelle',    label: 'Fontanelle',    opts: ['Normal', 'Full, not tense', 'Tense'] }
+  ];
+
+  // South African Thompson HIE Score (9 Clinical Signs, Max 22)
+  function calcThompson(thompsonObj) {
+    const src = thompsonObj || ui.thompson;
+    const keys = ['tone', 'consciousness', 'fits', 'posture', 'moro', 'grasp', 'suck', 'respiration', 'fontanelle'];
+    let total = 0;
+    keys.forEach((k) => {
+      const v = Number(src[k]);
+      if (Number.isFinite(v) && v >= 0) total += v;
+    });
+    const coolingEligible = total >= 7;
+    let band = 'Normal';
+    let tone = 'emerald';
+    let title = `Thompson Score ${total} / 22 — Normal`;
+    let action = 'Normal neurological examination. Routine newborn care, maintain normothermia (36.5–37.5°C), and monitor HGT (target 2.6–8 mmol/L).';
+
+    if (total >= 15) {
+      band = 'Severe HIE';
+      tone = 'rose';
+      title = `Thompson Score ${total} / 22 — Severe HIE`;
+      action = 'SEVERE HIE (15–22) — URGENT NICU & THERAPEUTIC HYPOTHERMIA (if < 6 hrs of life, ≥ 36 wks). Cool to 33–34°C × 72 h, rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C, secure airway/ventilation, treat seizures (Phenobarbitone 20 mg/kg IV load), maintain HGT 2.6–8 mmol/L.';
+    } else if (total >= 11) {
+      band = 'Moderate HIE';
+      tone = 'amber';
+      title = `Thompson Score ${total} / 22 — Moderate HIE`;
+      action = 'MODERATE HIE (11–14) — ELIGIBLE FOR THERAPEUTIC HYPOTHERMIA (SA threshold ≥ 7 within 6 hrs of life, ≥ 36 wks). Cool to 33–34°C × 72 h, rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C, maintain HGT 2.6–8 mmol/L, monitor for seizures (Phenobarbitone 20 mg/kg IV load), arrange NICU bed.';
+    } else if (total >= 7) {
+      band = 'Mild HIE (SA Cooling Threshold Met)';
+      tone = 'amber';
+      title = `Thompson Score ${total} / 22 — Mild HIE (Cooling Eligible ≥ 7)`;
+      action = 'MEETS SOUTH AFRICAN COOLING THRESHOLD (Thompson ≥ 7 within 6 hrs of life, ≥ 36 wks). Initiate therapeutic hypothermia (33–34°C × 72 h, rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C), maintain HGT 2.6–8 mmol/L, serial Thompson scoring, arrange NICU bed.';
+    } else if (total >= 1) {
+      band = 'Mild HIE';
+      tone = 'emerald';
+      title = `Thompson Score ${total} / 22 — Mild HIE`;
+      action = 'Mild HIE (1–6) — below SA cooling cut-off (≥ 7). Supportive care, maintain normothermia (36.5–37.5°C), HGT 2.6–8 mmol/L, and repeat Thompson score every 1–2 hrs during the first 6 hours of life to catch progression.';
+    }
+
+    return {
+      total,
+      max: 22,
+      band,
+      coolingEligible,
+      tone,
+      title,
+      action,
+      ref: 'South African Thompson Score for HIE (Max 22) & SA Paediatric STG Sec 19.3 / SA Neonatal Resuscitation Manual'
     };
-    return { stage, counts, ...labels[stage], ref: 'SA Paediatric STG 5th Ed (Sec 19.3 Hypoxic-Ischaemic Encephalopathy) & CHBAH NICU' };
   }
 
   function renderView() {
     const tabs = [
       { id: 'bilirubin', label: 'Bilirubin (PT / Exchange)', icon: 'sun' },
       { id: 'gir', label: 'TPN / Fluids & GIR', icon: 'droplets' },
-      { id: 'resus', label: 'Resus & Line Depths', icon: 'ruler' },
-      { id: 'sarnat', label: 'Sarnat HIE Scorer', icon: 'brain' }
+      { id: 'resus', label: 'SA Neonatal Resus & Lines', icon: 'ruler' },
+      { id: 'thompson', label: 'Thompson HIE Score', icon: 'brain' }
     ];
 
     let panel = '';
@@ -216,15 +274,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <label class="space-y-1">
               <span class="font-bold text-slate-700">Gestational Age (23–42 wks)</span>
-              <input type="number" min="23" max="42" step="1" value="${esc(ui.gaWks)}" oninput="NEONATAL_MODULE.set('gaWks', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+              <input type="number" inputmode="decimal" min="23" max="42" step="1" value="${esc(ui.gaWks)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('gaWks', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
             </label>
             <label class="space-y-1">
               <span class="font-bold text-slate-700">Postnatal Age (0–336 hrs)</span>
-              <input type="number" min="0" max="336" step="1" value="${esc(ui.pnaHrs)}" oninput="NEONATAL_MODULE.set('pnaHrs', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+              <input type="number" inputmode="decimal" min="0" max="336" step="1" value="${esc(ui.pnaHrs)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('pnaHrs', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
             </label>
             <label class="space-y-1">
               <span class="font-bold text-slate-700">Total Serum Bilirubin (µmol/L)</span>
-              <input type="number" min="1" max="1000" step="1" value="${esc(ui.tsbUmol)}" oninput="NEONATAL_MODULE.set('tsbUmol', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+              <input type="number" inputmode="decimal" min="1" max="1000" step="1" value="${esc(ui.tsbUmol)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('tsbUmol', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
             </label>
           </div>
 
@@ -241,7 +299,10 @@
               <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-800 font-semibold">Exchange Line</div><div class="text-lg font-extrabold text-rose-950">${r.etThresh} µmol/L</div><div class="text-[11px] text-rose-700">${r.marginToEt >= 0 ? r.marginToEt + ' below' : Math.abs(r.marginToEt) + ' ABOVE'}</div></div>
               <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-800 font-semibold">Prolonged Jaundice Rule</div><div class="text-[11px] text-teal-900 font-semibold mt-0.5">&gt;14d term / &gt;21d preterm → Split Bilirubin. Conj &gt;17 µmol/L = NO phototherapy (exclude Biliary Atresia).</div></div>
             </div>
-            <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-semibold">
+              ⚠ SA STG / NICE CG98 Risk-Factor Note: Lower thresholds apply if isoimmune haemolysis (Rh/ABO DAT+), G6PD deficiency, sepsis, acidosis, hypoxia, or albumin &lt; 30 g/L.
+            </div>
+            <div class="text-[11px] text-slate-500 font-semibold">Source: Thompson et al. (Cape Town, 1997) • SA Paediatric STG Ch. 19.3 • SA Neonatal Resuscitation Manual</div>
           `}
         </div>
       `;
@@ -255,9 +316,9 @@
               <p class="text-xs text-slate-500">Target basal GIR: 4–8 mg/kg/min • Peripheral max: 12.5% Dextrose</p>
             </div>
             <div class="grid grid-cols-3 gap-2.5 text-xs">
-              <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" min="0.35" max="10" step="0.05" value="${esc(ui.girWt)}" oninput="NEONATAL_MODULE.set('girWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-              <label class="space-y-1"><span class="font-bold text-slate-700">TFI (mL/kg/d)</span><input type="number" min="20" max="220" step="5" value="${esc(ui.tfiMlKgDay)}" oninput="NEONATAL_MODULE.set('tfiMlKgDay', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-              <label class="space-y-1"><span class="font-bold text-slate-700">Dextrose (%)</span><input type="number" min="0" max="30" step="0.5" value="${esc(ui.dexPct)}" oninput="NEONATAL_MODULE.set('dexPct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.35" max="10" step="0.05" value="${esc(ui.girWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('girWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">TFI (mL/kg/d)</span><input type="number" inputmode="decimal" min="20" max="220" step="5" value="${esc(ui.tfiMlKgDay)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('tfiMlKgDay', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Dextrose (%)</span><input type="number" inputmode="decimal" min="0" max="30" step="0.1" value="${esc(ui.dexPct)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('dexPct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             </div>
 
             ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : `
@@ -282,8 +343,8 @@
               <p class="text-xs text-slate-500">Mix 50% Dextrose into 5% or 10% base fluid to hit exact target concentration</p>
             </div>
             <div class="grid grid-cols-3 gap-2.5 text-xs">
-              <label class="space-y-1"><span class="font-bold text-slate-700">Target %</span><input type="number" min="5" max="25" step="0.5" value="${esc(ui.mixTargetPct)}" oninput="NEONATAL_MODULE.set('mixTargetPct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-              <label class="space-y-1"><span class="font-bold text-slate-700">Total Vol (mL)</span><input type="number" min="10" max="1000" step="10" value="${esc(ui.mixTotalMl)}" oninput="NEONATAL_MODULE.set('mixTotalMl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Target %</span><input type="number" inputmode="decimal" min="5" max="25" step="0.1" value="${esc(ui.mixTargetPct)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('mixTargetPct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Total Vol (mL)</span><input type="number" inputmode="decimal" min="10" max="1000" step="10" value="${esc(ui.mixTotalMl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('mixTotalMl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
               <label class="space-y-1"><span class="font-bold text-slate-700">Base Fluid</span>
                 <select onchange="NEONATAL_MODULE.set('mixBasePct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                   <option value="10" ${ui.mixBasePct === '10' ? 'selected' : ''}>10% Dextrose</option>
@@ -305,55 +366,132 @@
       `;
     } else if (ui.tab === 'resus') {
       const r = calcResus(ui.resusWt, ui.resusGa);
+      const spo2Targets = (window.HUB_NEONATAL_RESUS && window.HUB_NEONATAL_RESUS.preductalSpo2) || [
+        { time: '1 min', target: '> 60%' }, { time: '2 min', target: '> 65%' }, { time: '3 min', target: '> 70%' },
+        { time: '4 min', target: '> 75%' }, { time: '5 min', target: '> 80%' }, { time: '> 10 min', target: '90–95%' }
+      ];
       panel = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <div>
-            <h3 class="font-extrabold text-base text-slate-900">Neonatal Resuscitation, ETT &amp; Umbilical Line Depths</h3>
-            <p class="text-xs text-slate-500">SA Paediatric STG Sec 19.1 &amp; 19.10 • Shukla Umbilical Line Formulae</p>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Birth / Current Weight (kg)</span><input type="number" min="0.35" max="6" step="0.1" value="${esc(ui.resusWt)}" oninput="NEONATAL_MODULE.set('resusWt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Gestation (wks)</span><input type="number" min="22" max="43" step="1" value="${esc(ui.resusGa)}" oninput="NEONATAL_MODULE.set('resusGa', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-          </div>
-          ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : `
-            <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-xs">
-              <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">Uncuffed ETT Size</div><div class="text-xl font-extrabold text-teal-950">${r.ettSize}</div><div class="text-[11px] text-teal-700">Oral lip depth (6 + wt): <strong>${r.ettDepthCm} cm</strong></div></div>
-              <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-indigo-700 font-semibold">UVC Depth (Shukla)</div><div class="text-xl font-extrabold text-indigo-950">${r.uvcDepthCm} cm</div><div class="text-[11px] text-indigo-700">(1.5 × wt) + 5.5 cm (+ stump)</div></div>
-              <div class="p-3.5 rounded-xl bg-violet-50 border border-violet-200"><div class="text-violet-700 font-semibold">UAC High Position (T6–T9)</div><div class="text-xl font-extrabold text-violet-950">${r.uacHighCm} cm</div><div class="text-[11px] text-violet-700">Low (L3–L4): <strong>${r.uacLowCm} cm</strong></div></div>
-              <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-semibold">IV/UVC Adrenaline (1:10,000)</div><div class="text-xl font-extrabold text-rose-950">${r.adrenalineMinMl}–${r.adrenalineMaxMl} mL</div><div class="text-[11px] text-rose-700">0.1–0.3 mL/kg (10–30 mcg/kg)</div></div>
-              <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200"><div class="text-sky-700 font-semibold">0.9% NaCl Volume Bolus</div><div class="text-xl font-extrabold text-sky-950">${r.salineBolusMl} mL</div><div class="text-[11px] text-sky-700">10 mL/kg over 5–10 min</div></div>
-              <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-800 font-semibold">10% Dextrose Bolus (SA STG)</div><div class="text-xl font-extrabold text-amber-950">${r.dex10BolusMl} mL</div><div class="text-[11px] text-amber-800">2 mL/kg IV slow push (Sec 19.10)</div></div>
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-extrabold text-base text-slate-900">SA Neonatal Resuscitation, Drugs &amp; Line Depths</h3>
+                <p class="text-xs text-slate-500">SA Neonatal Resuscitation Manual (SAPA / RCSA / USANA 6th Ed) • SA STG Sec 19.1 &amp; 19.10</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-bold">SA RCSA / SAPA</span>
             </div>
-            <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
-          `}
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <label class="space-y-1"><span class="font-bold text-slate-700">Birth / Current Weight (kg)</span><input type="number" inputmode="decimal" min="0.35" max="6" step="0.1" value="${esc(ui.resusWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('resusWt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Gestation (wks)</span><input type="number" inputmode="decimal" min="22" max="43" step="1" value="${esc(ui.resusGa)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="NEONATAL_MODULE.set('resusGa', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              ${r.valid ? `
+                <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">Starting FiO₂</div><div class="text-sm font-extrabold text-teal-950">${esc(r.startO2)}</div><div class="text-[11px] text-teal-700">Blade: ${esc(r.bladeSize)}</div></div>
+                <div class="p-2.5 rounded-xl ${r.plasticWrap ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'} border"><div class="text-slate-700 font-semibold">Thermoregulation</div><div class="text-xs font-extrabold text-slate-950">${r.plasticWrap ? 'VLBW Plastic Wrap (NO drying torso)' : 'Dry + warm towels (36.5–37.5°C)'}</div><div class="text-[11px] text-slate-600">Room 23–25°C • DCC 30–60 s</div></div>
+              ` : ''}
+            </div>
+            ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : `
+              <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">Uncuffed ETT Size</div><div class="text-xl font-extrabold text-teal-950">${r.ettSize}</div><div class="text-[11px] text-teal-700">Lip depth (wt + 6): <strong>${r.ettDepthCm} cm</strong> • Max 20 s/attempt</div></div>
+                <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-indigo-700 font-semibold">UVC Depth (Shukla)</div><div class="text-xl font-extrabold text-indigo-950">${r.uvcDepthCm} cm</div><div class="text-[11px] text-indigo-700">Emergency UVC: cut 2 cm, 5F until blood draws back (tip IVC, NEVER liver)</div></div>
+                <div class="p-3.5 rounded-xl bg-violet-50 border border-violet-200"><div class="text-violet-700 font-semibold">UAC High (T6–T9)</div><div class="text-xl font-extrabold text-violet-950">${r.uacHighCm} cm</div><div class="text-[11px] text-violet-700">Low (L3–L4): <strong>${r.uacLowCm} cm</strong></div></div>
+                <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700 font-semibold">Adrenaline 1:10 000</div><div class="text-lg font-extrabold text-rose-950">IV: ${r.adrenalineMinMl}–${r.adrenalineMaxMl} mL</div><div class="text-[11px] text-rose-800">0.1–0.3 mL/kg + 2 mL NS flush q3–5m • <strong>ETT bridge: ${r.adrenalineEttMl} mL</strong> (1 mL/kg)</div></div>
+                <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200"><div class="text-sky-700 font-semibold">0.9% NaCl Bolus</div><div class="text-xl font-extrabold text-sky-950">${r.salineBolusMl} mL</div><div class="text-[11px] text-sky-700">10 mL/kg IV over 5–10 min</div></div>
+                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-800 font-semibold">10% Dextrose Bolus</div><div class="text-xl font-extrabold text-amber-950">${r.dex10BolusMl}–${r.dex10MaxMl} mL</div><div class="text-[11px] text-amber-800">2–4 mL/kg IV/oral • Target HGT 2.6–8 mmol/L</div></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-300"><div class="text-slate-700 font-semibold">4.25% NaHCO₃ (Diluted 1:1)</div><div class="text-xl font-extrabold text-slate-950">${r.nahco3Ml} mL</div><div class="text-[11px] text-slate-700">2 mL/kg slow IV push ONLY in prolonged arrest after ventilation (<strong>NEVER ETT</strong>)</div></div>
+                <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-800 font-semibold">Adult Naloxone (0.4 mg/mL)</div><div class="text-xl font-extrabold text-emerald-950">${r.naloxoneMl} mL (${r.naloxoneMg} mg)</div><div class="text-[11px] text-emerald-800">0.1 mg/kg IV/IM/SC after PPV • <strong>NEVER Neonatal Narcan</strong></div></div>
+              </div>
+              <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+            `}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="font-extrabold text-sm text-slate-900">SA Neonatal Resuscitation Manual — Delivery Room Quick Reference</h4>
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">Pre-ductal SpO₂ (Right Hand/Ear)</span>
+            </div>
+            <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              ${spo2Targets.map(s => `
+                <div class="p-2 rounded-xl bg-teal-50 border border-teal-200 text-center">
+                  <div class="text-[11px] font-bold text-teal-800">${esc(s.time)}</div>
+                  <div class="text-sm font-extrabold text-teal-950">${esc(s.target)}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-extrabold text-slate-900">Initial Steps, Delayed Cord Clamping &amp; Rule of 5 Suction</div>
+                <ul class="list-disc pl-4 space-y-1 text-slate-700">
+                  <li><strong>Delayed Cord Clamping:</strong> 30–60 s in vigorous term &amp; preterm infants (do <strong>NOT</strong> milk cord).</li>
+                  <li><strong>Rule of 5 Suction:</strong> Mouth <em>then</em> nose, 8F/10F catheter, max <strong>5 cm</strong> depth, max <strong>5 s</strong>, suction ≤ <strong>100 mmHg</strong> (13.3 kPa).</li>
+                  <li><strong>Meconium:</strong> NO routine intrapartum suctioning; vigorous meconium baby = NO tracheal suction.</li>
+                </ul>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                <div class="font-extrabold text-slate-900">PPV (T-Piece Neopuff), 4 Fs &amp; Rule of Three CPR</div>
+                <ul class="list-disc pl-4 space-y-1 text-slate-700">
+                  <li><strong>T-Piece (Neopuff):</strong> PIP <strong>20–25</strong> / PEEP <strong>5 cmH₂O</strong>, rate <strong>30–40/min</strong> ("bag, 2, 3"). Bagging &gt; 10 min → pass NGT.</li>
+                  <li><strong>4 Fs Bag-Mask Traps:</strong> Too <em>Flexed</em> (EC clamp), Too <em>Forceful</em> (pneumothorax), Too <em>Fast</em>, Too <em>Flimsy</em>.</li>
+                  <li><strong>Rule of Three CPR:</strong> Start if HR &lt; 60 after 30 s effective PPV + O₂; lower 1/3 sternum, 1/3 depth, <strong>3:1</strong> per 2 s (90:30/min), two-thumb encircling; stop when HR &gt; 60.</li>
+                </ul>
+              </div>
+              <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
+                <div class="font-extrabold text-amber-950">DOPES &amp; Special Surgical Conditions</div>
+                <ul class="list-disc pl-4 space-y-1 text-amber-950">
+                  <li><strong>DOPES:</strong> <strong>D</strong>isplaced ETT, <strong>O</strong>bstructed, <strong>P</strong>neumothorax, <strong>E</strong>quipment, <strong>S</strong>tomach distension.</li>
+                  <li><strong>CDH:</strong> Immediate intubation + NGT — <strong>NO bag-mask</strong> ventilation.</li>
+                  <li><strong>OA / TOF:</strong> Prone, head up 20°, Replogle pouch suction. <strong>Gastroschisis/Exomphalos:</strong> Prevent heat &amp; fluid loss (plastic wrap).</li>
+                </ul>
+              </div>
+              <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
+                <div class="font-extrabold text-rose-950">SA Resuscitation Ethics &amp; Discontinuation</div>
+                <ul class="list-disc pl-4 space-y-1 text-rose-950">
+                  <li>Do <strong>NOT</strong> confuse NICU ventilation cut-off (&lt; 1 000 g) with resuscitation (&gt; 600 g appropriate). Never "half resuscitate".</li>
+                  <li>Consider stopping after <strong>10 min</strong> confirmed asystole (never rely on a single device) or Apgar 1–3 at <strong>20 min</strong> with no spontaneous breathing (exclude maternal MgSO₄, benzodiazepines, hypothermia).</li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
       `;
-    } else if (ui.tab === 'sarnat') {
-      const r = calcSarnat(ui.sarnat);
-      const domains = [
-        { key: 'consciousness', name: '1. Level of Consciousness', opts: ['Hyperalert / irritable', 'Lethargic / obtunded', 'Stupor / coma'] },
-        { key: 'activity', name: '2. Spontaneous Activity', opts: ['Normal / jittery', 'Decreased', 'Absent'] },
-        { key: 'posture', name: '3. Posture', opts: ['Mild distal flexion', 'Strong distal flexion', 'Decerebrate / frog-leg'] },
-        { key: 'tone', name: '4. Muscle Tone', opts: ['Normal / slightly increased', 'Hypotonic (focal/general)', 'Flaccid'] },
-        { key: 'reflexes', name: '5. Primitive Reflexes (Suck/Moro)', opts: ['Suck weak; Moro strong', 'Suck weak/absent; Moro incomplete', 'Both absent'] },
-        { key: 'autonomic', name: '6. Autonomic (Pupils / HR / Resp)', opts: ['Dilated / Tachycardia / Regular', 'Constricted / Bradycardia / Periodic', 'Skew/fixed / Variable HR / Apnoea'] }
-      ];
-      const bannerCls = r.stage === 3 ? 'bg-rose-600 text-white' : (r.stage === 2 ? 'bg-amber-500 text-slate-950' : 'bg-emerald-600 text-white');
+    } else if (ui.tab === 'thompson') {
+      const r = calcThompson(ui.thompson);
+      const signs = (window.HUB_NEONATAL_RESUS && window.HUB_NEONATAL_RESUS.thompsonSigns) || FALLBACK_THOMPSON_SIGNS;
+      const bannerCls = r.tone === 'rose' ? 'bg-rose-600 text-white' : (r.tone === 'amber' ? 'bg-amber-500 text-slate-950' : 'bg-teal-700 text-white');
       panel = `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <div class="p-4 rounded-xl ${bannerCls} space-y-1">
-            <div class="text-base font-extrabold">${esc(r.title)}</div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-extrabold text-base text-slate-900">South African Thompson Score for HIE (9 Clinical Signs • Max 22)</h3>
+              <p class="text-xs text-slate-500">SA Standard HIE Grading: 0 Normal • 1–10 Mild • 11–14 Moderate • 15–22 Severe • SA Cooling Threshold: ≥ 7 within 6 hrs</p>
+            </div>
+            <button type="button" onclick="NEONATAL_MODULE.resetThompson()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Reset to 0</button>
+          </div>
+
+          <div class="p-4 rounded-xl ${bannerCls} space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-base font-extrabold">${esc(r.title)}</div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${r.coolingEligible ? 'bg-white/20 text-white border border-white/40' : 'bg-black/15 text-white'}">${r.coolingEligible ? 'SA COOLING ELIGIBLE (≥ 7)' : 'BELOW COOLING CUT-OFF (< 7)'}</span>
+            </div>
             <div class="text-xs opacity-95">${esc(r.action)}</div>
           </div>
-          <div class="space-y-2.5">
-            ${domains.map(d => `
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+            <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">SA Cooling Window</div><div class="font-extrabold text-teal-950">≥ 7 within 6 hrs (≥ 36 wks)</div></div>
+            <div class="p-2.5 rounded-xl bg-sky-50 border border-sky-200"><div class="text-sky-700 font-semibold">Target Core Temp</div><div class="font-extrabold text-sky-950">33–34°C × 72 hrs</div></div>
+            <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-indigo-700 font-semibold">Rewarming</div><div class="font-extrabold text-indigo-950">≤ 0.5°C/hr over 6–8h to 36.5°C</div></div>
+            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-800 font-semibold">Post-Resus HGT</div><div class="font-extrabold text-amber-950">2.6–8.0 mmol/L</div></div>
+          </div>
+
+          <div class="space-y-2">
+            ${signs.map((s, sIdx) => `
               <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div class="text-xs font-extrabold text-slate-800 mb-2">${esc(d.name)}</div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                  ${d.opts.map((opt, idx) => {
-                    const val = idx + 1;
-                    const active = ui.sarnat[d.key] === val;
-                    return `<button type="button" onclick="NEONATAL_MODULE.setSarnat('${d.key}', ${val})" class="px-3 py-2 rounded-lg border text-left font-semibold transition ${active ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">Stage ${val}: ${esc(opt)}</button>`;
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-extrabold text-slate-800">${sIdx + 1}. ${esc(s.label)}</span>
+                  <span class="text-[11px] font-bold text-teal-700">Selected: ${ui.thompson[s.key] || 0}</span>
+                </div>
+                <div class="grid grid-cols-2 ${s.opts.length === 4 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-2 text-xs">
+                  ${s.opts.map((opt, scoreVal) => {
+                    const active = Number(ui.thompson[s.key] || 0) === scoreVal;
+                    return `<button type="button" onclick="NEONATAL_MODULE.setThompson('${s.key}', ${scoreVal})" class="px-3 py-2 rounded-lg border text-left font-semibold transition ${active ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}"><span class="font-extrabold">${scoreVal}:</span> ${esc(opt)}</button>`;
                   }).join('')}
                 </div>
               </div>
@@ -368,8 +506,8 @@
       <div class="space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-xl font-extrabold text-slate-900">Neonatology Clinical Workbench</h2>
-            <p class="text-xs text-slate-500">SA Paediatric STG Ch 19 • Bilirubin Thresholds, TPN/GIR &amp; Dextrose Mixer, Resus/Lines, and Sarnat HIE</p>
+            <div class="flex flex-wrap items-center gap-2"><h2 class="text-xl font-extrabold text-slate-900">Neonatology Clinical Workbench</h2>${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA RCSA/SAPA 6th Ed • Thompson HIE • SA STG Ch. 19', 'Dec 2026') : ''}</div>
+            <p class="text-xs text-slate-500">SA Paediatric STG Ch 19 • Bilirubin Thresholds, TPN/GIR &amp; Dextrose Mixer, SA Neonatal Resus &amp; Lines, and Thompson HIE (SA)</p>
           </div>
           <button type="button" onclick="HUB.navigate('neonatal')" class="px-3 py-1.5 rounded-xl bg-cyan-50 border border-cyan-200 text-cyan-900 text-xs font-bold hover:bg-cyan-100">Open CHBAH Neonatal Teaching →</button>
         </div>
@@ -391,12 +529,15 @@
 
   window.NEONATAL_MODULE = {
     renderView,
-    setTab(t) { ui.tab = t; rerender(); },
+    setTab(t) { ui.tab = (t === 'sarnat' ? 'thompson' : t); rerender(); },
     set(k, v) { ui[k] = v; rerender(); },
-    setSarnat(k, v) { ui.sarnat[k] = v; rerender(); },
+    syncWeight(w) { ui.resusWt = String(w); ui.girWt = String(w); },
+    resetFromPatient() { ui.resusWt = '1.5'; ui.girWt = '1.8'; },
+    setThompson(k, v) { ui.thompson[k] = Number(v) || 0; rerender(); },
+    resetThompson() { Object.keys(ui.thompson).forEach(k => { ui.thompson[k] = 0; }); rerender(); },
     calcBilirubin,
     calcGir,
     calcResus,
-    calcSarnat
+    calcThompson
   };
 })();

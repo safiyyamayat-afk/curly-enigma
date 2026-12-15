@@ -44,11 +44,22 @@
     return +v.toFixed(2);
   }
 
+  function getAgeDays(ageValOverride, ageUnitOverride) {
+    const v = num(ageValOverride !== undefined ? ageValOverride : ctx.ageVal);
+    if (v === null || v < 0) return null;
+    const u = ageUnitOverride || ctx.ageUnit || 'years';
+    if (u === 'days') return v;
+    if (u === 'months') return v * 30.4375;
+    return v * 365.25;
+  }
+
   function isNeonate(wtOverride, ageYearsOverride) {
-    const ay = ageYearsOverride !== undefined ? num(ageYearsOverride) : getAgeYears();
-    if (ay !== null) return ay <= 0.08; // <= 29 days
-    if (ctx.ageUnit === 'days' && num(ctx.ageVal) !== null) return num(ctx.ageVal) <= 28;
-    return false;
+    if (ageYearsOverride !== undefined) {
+      const ay = num(ageYearsOverride);
+      return ay !== null && ay >= 0 && (ay * 365.25) <= 28;
+    }
+    const ad = getAgeDays();
+    return ad !== null && ad <= 28;
   }
 
   // Paediatric Ideal Body Weight (Traub-Johnson formula, height 70-190 cm)
@@ -97,7 +108,16 @@
     { re: /levetiracetam|keppra/i, msg: 'LEVETIRACETAM: Reduce maintenance dose by 50% if eGFR < 50 mL/min/1.73m².' },
     { re: /ethambutol|tenofovir|tdf|lamivudine|3tc|emtricitabine/i, msg: 'TB / ART RENAL ADJUSTMENT: Avoid TDF in AKI; extend Ethambutol to 3×/week and reduce 3TC dose when eGFR < 50 (SA HIV/TB Guidelines).' },
     { re: /ibuprofen|nsaid|diclofenac|naproxen|ketorolac/i, msg: 'NSAID CONTRAINDICATED IN AKI: Avoid in eGFR < 60 mL/min/1.73m² or dehydration — worsens afferent arteriolar constriction.' },
-    { re: /ciprofloxacin|levofloxacin/i, msg: 'FLUOROQUINOLONE: Extend interval / reduce dose by 50% when eGFR < 30–50 mL/min/1.73m².' }
+    { re: /ciprofloxacin|levofloxacin/i, msg: 'FLUOROQUINOLONE: Extend interval / reduce dose by 50% when eGFR < 30–50 mL/min/1.73m².' },
+    { re: /spironolactone/i, msg: 'POTASSIUM-SPARING DIURETIC: High risk of severe hyperkalaemia if eGFR < 50; contraindicated in severe AKI / anuria.' },
+    { re: /enalapril|captopril/i, msg: 'ACE INHIBITOR: Can precipitate acute-on-chronic renal failure & hyperkalaemia in AKI — reduce/hold and monitor creatinine + K⁺.' },
+    { re: /acetazolamide/i, msg: 'CARBONIC ANHYDRASE INHIBITOR: Avoid if eGFR < 30–50 (risk of severe metabolic acidosis and drug accumulation).' },
+    { re: /methotrexate/i, msg: 'METHOTREXATE (Renally cleared): Severe myelosuppression & mucositis risk in AKI — reduce/hold and monitor serum levels.' },
+    { re: /lithium/i, msg: 'LITHIUM (100% renally cleared): Narrow therapeutic index — high toxicity risk in AKI/dehydration; check trough levels.' },
+    { re: /metformin/i, msg: 'METFORMIN: Lactic acidosis risk — contraindicated if eGFR < 30; review/reduce if eGFR 30–45 mL/min/1.73m².' },
+    { re: /colistin/i, msg: 'COLISTIN (Nephrotoxic): Adjust loading & maintenance interval strictly by CrCl/eGFR and monitor daily creatinine.' },
+    { re: /gabapentin/i, msg: 'GABAPENTIN (100% renally cleared): Reduce dose & frequency if eGFR < 60 to prevent severe sedation/neurotoxicity.' },
+    { re: /allopurinol/i, msg: 'ALLOPURINOL: Reduce maintenance dose by 50% if eGFR < 50 mL/min/1.73m² (oxipurinol accumulation / hypersensitivity risk).' }
   ];
 
   function checkRenalDrug(drugName, egfrVal) {
@@ -161,13 +181,29 @@
     }
   }
 
+  function resetModulesFromPatient() {
+    try {
+      if (window.DOSING_CALC && typeof window.DOSING_CALC.resetFromPatient === 'function') window.DOSING_CALC.resetFromPatient();
+      if (window.FLUIDS_DKA_MODULE && typeof window.FLUIDS_DKA_MODULE.resetFromPatient === 'function') window.FLUIDS_DKA_MODULE.resetFromPatient();
+      if (window.CRASH_CARD_MODULE && typeof window.CRASH_CARD_MODULE.resetFromPatient === 'function') window.CRASH_CARD_MODULE.resetFromPatient();
+      if (window.NEONATAL_MODULE && typeof window.NEONATAL_MODULE.resetFromPatient === 'function') window.NEONATAL_MODULE.resetFromPatient();
+      if (window.VENTILATOR_MODULE && typeof window.VENTILATOR_MODULE.resetFromPatient === 'function') window.VENTILATOR_MODULE.resetFromPatient();
+    } catch (_) {}
+  }
+
   function clear() {
     ctx.weightKg = '';
     ctx.ageVal = '';
     ctx.ageUnit = 'years';
+    ctx.pmaBand = 'ge37';
     ctx.heightCm = '';
     ctx.egfr = '';
     ctx.useIbw = false;
+    ctx.allergyBetaLactam = false;
+    ctx.flagG6pd = false;
+    ctx.flagBleeding = false;
+    ctx.flagIvCalcium = false;
+    resetModulesFromPatient();
     if (window.HUB && typeof window.HUB.renderCurrentView === 'function') {
       window.HUB.renderCurrentView();
     }
@@ -299,9 +335,9 @@
     const aVal = num(ageValOverride !== undefined ? ageValOverride : ctx.ageVal);
     const aUnit = ageUnitOverride || ctx.ageUnit || 'years';
     if (aVal === null) return null;
-    const isNeo = (aUnit === 'days' && aVal <= 28) || (aUnit === 'months' && aVal < 1) || (aUnit === 'years' && aVal <= 0.08);
+    const pnaDays = aUnit === 'days' ? aVal : (aUnit === 'months' ? aVal * 30.4375 : aVal * 365.25);
+    const isNeo = pnaDays >= 0 && pnaDays <= 28;
     if (!isNeo) return null;
-    const pnaDays = aUnit === 'days' ? aVal : (aUnit === 'months' ? aVal * 30 : aVal * 365);
     const pma = pmaBandOverride || ctx.pmaBand || 'ge37';
     const exact = getExactNeonatalInterval(drugName, pnaDays, pma);
     const name = String(drugName || '');
@@ -322,7 +358,7 @@
     if (ctx.allergyBetaLactam && /amoxicillin|ampicillin|penicillin|piperacillin|co-amoxiclav|augmentin|cloxacillin|flucloxacillin|ceftriaxone|cefotaxime|ceftazidime|cefepime|cefuroxime|cefazolin|meropenem|ertapenem/.test(n)) {
       alerts.push({ severity: 'critical', message: 'BETA-LACTAM / PENICILLIN ALLERGY FLAG — Avoid penicillins; verify anaphylaxis history before cephalosporins/carbapenems.' });
     }
-    if (ctx.flagG6pd && /co-?trimoxazole|sulfamethoxazole|nitrofurantoin|dapsone|primaquine|ciprofloxacin/.test(n)) {
+    if (ctx.flagG6pd && /co-?trimoxazole|sulfamethoxazole|nitrofurantoin|dapsone|primaquine|ciprofloxacin|rasburicase|methylene[- ]?blue/.test(n)) {
       alerts.push({ severity: 'critical', message: 'G6PD DEFICIENCY FLAG — Risk of acute haemolytic crisis! Avoid sulphonamides/nitrofurantoin/primaquine.' });
     }
     if (ctx.flagBleeding && /ibuprofen|diclofenac|naproxen|ketorolac|aspirin|enoxaparin|heparin|warfarin/.test(n)) {

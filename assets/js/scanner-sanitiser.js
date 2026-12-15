@@ -123,6 +123,7 @@
     if (!clean) return '';
     return esc(clean)
       .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-bold text-slate-900">$1</strong>')
+      .replace(/(^|[\s(>])\*([^*\n]+)\*(?=[\s.,;:!?)]|$)/g, '$1<em class="italic text-slate-800">$2</em>')
       .replace(/\[(EXTRACTED|CALCULATED|CRITICAL|HIGH|LOW|NORMAL|REQUIRES CONTEXT|NOT AVAILABLE|SA STG CITED|UNCERTAIN)\]/g, (_, badge) => {
         const cls = badge === 'CRITICAL' ? 'bg-rose-600 text-white border-rose-700'
           : badge === 'HIGH' ? 'bg-rose-100 text-rose-800 border-rose-200'

@@ -307,12 +307,12 @@
       stem: 'A 39-week, 3.2 kg infant born after placental abruption (cord pH 6.94) is assessed at 3 hours of life using the South African Thompson HIE Score: hypotonic (2), lethargic (2), frequent fits > 2/day (2), strong distal flexion (2), absent Moro (2), poor grasp (1), absent suck (2), brief apnoea (2), and full non-tense fontanelle (1). What is the Thompson score, severity, and priority neuroprotective management?',
       options: [
         { key: 'A', text: 'Thompson score 10 (Mild HIE) — routine ward observation only, no cooling indicated.', is_correct: false, explanation: 'Sum is 2+2+2+2+2+1+2+2+1 = 16 (Severe HIE).' },
-        { key: 'B', text: 'Thompson score 16/22 (Severe HIE) — initiate therapeutic hypothermia within 6 hours of life (33–34°C for 72 hours, then rewarm over 4 hours in NICU) and maintain HGT 2.6–8 mmol/L.', is_correct: true, explanation: 'Total Thompson score = 16/22 (≥ 15 = Severe HIE; 11–14 = Moderate; 1–10 = Mild; SA cooling eligibility threshold ≥ 7 within 6 h). Cool to 33–34°C × 72 h, rewarm over 4 h, and keep blood glucose 2.6–8 mmol/L.' },
+        { key: 'B', text: 'Thompson score 16/22 (Severe HIE) — initiate therapeutic hypothermia within 6 hours of life (33–34°C for 72 hours, then rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C in NICU) and maintain HGT 2.6–8 mmol/L.', is_correct: true, explanation: 'Total Thompson score = 16/22 (≥ 15 = Severe HIE; 11–14 = Moderate; 1–10 = Mild; SA cooling eligibility threshold ≥ 7 within 6 h). Cool to 33–34°C × 72 h, rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C, and keep blood glucose 2.6–8 mmol/L.' },
         { key: 'C', text: 'Thompson score 16/22 (Severe HIE) — cool to 30°C for 24 hours and allow permissive hyperglycaemia > 12 mmol/L.', is_correct: false, explanation: 'Target cooling temperature is strictly 33–34°C for 72 hours, and BOTH hypo- and hyperglycaemia worsen neurological outcome (keep HGT 2.6–8 mmol/L).' },
         { key: 'D', text: 'Thompson score is not used in South Africa; wait 12 hours to perform a Sarnat stage before considering cooling.', is_correct: false, explanation: 'South Africa uses the 9-sign Thompson HIE score (max 22), and therapeutic hypothermia MUST start within 6 hours of life.' }
       ],
       correct_key: 'B',
-      explanation_correct: 'In South Africa, HIE severity is scored with the 9-domain Thompson Score (max 22: 0 Normal, 1–10 Mild, 11–14 Moderate, 15–22 Severe; cooling threshold ≥ 7 within 6 h per SA NICU protocols). Per SA Neonatal Resus Manual (Sec 2.3.3.2–2.3.3.3), initiate therapeutic hypothermia within 6 h at 33–34°C × 72 h, rewarm over 4 h, and maintain HGT 2.6–8 mmol/L.',
+      explanation_correct: 'In South Africa, HIE severity is scored with the 9-domain Thompson Score (max 22: 0 Normal, 1–10 Mild, 11–14 Moderate, 15–22 Severe; cooling threshold ≥ 7 within 6 h per SA NICU protocols). Per SA Neonatal Resus Manual (Sec 2.3.3.2–2.3.3.3), initiate therapeutic hypothermia within 6 h at 33–34°C × 72 h, rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C, and maintain HGT 2.6–8 mmol/L.',
       images: [],
       review_flags: [],
       origin: 'source_derived'
@@ -490,7 +490,7 @@
       section: 'Thompson HIE Score (South Africa)',
       card_type: 'SA HIE High-Yield',
       front: 'Thompson HIE Score severity bands & SA Therapeutic Hypothermia protocol?',
-      back: '• Bands (Max 22): 0 Normal | 1–10 Mild | 11–14 Moderate | 15–22 Severe.\n• SA Cooling Protocol: Start within 6 hours of life (Thompson ≥ 7 in SA cooling criteria / moderate–severe HIE, ≥ 36 wks), strict 33–34°C for 72 hours, then rewarm over 4 hours in NICU.\n• If cooling unavailable: strictly avoid hyperthermia & keep HGT 2.6–8 mmol/L.',
+      back: '• Bands (Max 22): 0 Normal | 1–10 Mild | 11–14 Moderate | 15–22 Severe.\n• SA Cooling Protocol: Start within 6 hours of life (Thompson ≥ 7 in SA cooling criteria / moderate–severe HIE, ≥ 36 wks), strict 33–34°C for 72 hours, then rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C in NICU.\n• If cooling unavailable: strictly avoid hyperthermia & keep HGT 2.6–8 mmol/L.',
       source_document: 'Neonatal Resus course booklet 2023.pdf (p. 27) & SA Thompson HIE',
       source_page: 27,
       origin: 'source_derived'

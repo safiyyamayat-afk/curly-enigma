@@ -604,7 +604,7 @@
           ` : ''}
 
           <div class="flex items-center gap-1.5">
-            <input id="stkTargetAmt" type="number" step="any" min="0" value="${esc(state.targetAmount)}" oninput="STG_STOCK.setTargetManual(this.value)" placeholder="Dose"
+            <input id="stkTargetAmt" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.targetAmount)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_STOCK.setTargetManual(this.value)" placeholder="Dose"
                    class="w-24 sm:w-28 px-2.5 py-1.5 rounded-xl border ${out.outOfRange ? 'border-amber-500 bg-amber-50/60' : 'border-slate-300 bg-white'} text-sm font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <select onchange="STG_STOCK.setTargetUnit(this.value)" class="px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-800">
               ${units.map(u => `<option value="${u}" ${state.targetUnit === u ? 'selected' : ''}>${u}</option>`).join('')}
@@ -653,7 +653,7 @@
 
           <!-- Natural Single-Line Clinical Ratio -->
           <div class="flex flex-wrap items-center gap-1.5">
-            <input id="stkStrength" type="number" step="any" min="0" value="${esc(state.stockStrength)}" oninput="STG_STOCK.setField('stockStrength', this.value, 'stkStrength')" placeholder="100"
+            <input id="stkStrength" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.stockStrength)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_STOCK.setField('stockStrength', this.value, 'stkStrength')" placeholder="100"
                    class="w-20 sm:w-24 px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-black text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <select onchange="STG_STOCK.setField('stockUnit', this.value)" class="px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-extrabold text-slate-800">
               ${units.map(u => `<option value="${u}" ${state.stockUnit === u ? 'selected' : ''}>${u}</option>`).join('')}
@@ -667,7 +667,7 @@
               </select>
             ` : `
               <span class="text-xs font-bold text-slate-500 px-0.5">${state.formType === 'oral_liquid' ? 'per' : 'in'}</span>
-              <input id="stkVolume" type="number" step="any" min="0" value="${esc(state.stockVolume)}" oninput="STG_STOCK.setField('stockVolume', this.value, 'stkVolume')" placeholder="5"
+              <input id="stkVolume" type="number" inputmode="decimal" step="any" min="0" value="${esc(state.stockVolume)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_STOCK.setField('stockVolume', this.value, 'stkVolume')" placeholder="5"
                      class="w-16 sm:w-20 px-2 py-1.5 rounded-xl border border-slate-300 bg-white text-sm font-black text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
               <span class="text-xs font-extrabold text-slate-600">mL</span>
             `}
@@ -686,7 +686,7 @@
           ${state.formType === 'iv_infusion' ? `
             <div class="flex flex-wrap items-center gap-2 pt-0.5">
               <span class="text-[11px] font-bold text-slate-500">Over</span>
-              <input id="stkInfHr" type="number" step="any" min="0.1" value="${esc(state.infusionHours)}" oninput="STG_STOCK.setField('infusionHours', this.value, 'stkInfHr')" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-black text-center">
+              <input id="stkInfHr" type="number" inputmode="decimal" step="any" min="0.1" value="${esc(state.infusionHours)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_STOCK.setField('infusionHours', this.value, 'stkInfHr')" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-black text-center">
               <span class="text-[11px] font-bold text-slate-500">hr •</span>
               <select onchange="STG_STOCK.setField('dropFactor', this.value)" class="flex-1 min-w-[130px] px-2 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-slate-800">
                 <option value="60" ${state.dropFactor === '60' ? 'selected' : ''}>60 drops/mL (Paed micro)</option>

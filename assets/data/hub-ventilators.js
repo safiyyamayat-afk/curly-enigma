@@ -58,6 +58,13 @@
         scope: 'Bubble CPAP liquid-seal mechanism (5–6 cmH₂O start; 8 vs 5 triples neonatal pneumothorax), HFNC flow formula (2 L/kg/min first 10 kg + 0.5 L/kg/min >10 kg), NIV failure predictors, PALICC NIV limits.'
       },
       {
+        id: 'SA_RCSA_NEONATAL',
+        tier: 'SA Primary',
+        title: 'Neonatal Resuscitation Manual (6th Ed) — SAPA / Resuscitation Council of Southern Africa (RCSA) / USANA / PPASA',
+        author: 'Ballot, Velaphi, Saloojee et al. (South Africa)',
+        scope: 'Delivery-room neonatal ventilation: T-Piece (Neopuff PIP 20–25 / PEEP 5) vs Self-Inflating Bag, pre-ductal SpO₂ targets (1–10 min), 4 Fs bag-mask traps, Rule of 5 suction, Rule of Three 3:1 CPR, ETT size/depth (Wt + 6 cm), DOPES.'
+      },
+      {
         id: 'US_ALIBRAHIM_2022',
         tier: 'US Secondary (Pathophysiology & Mechanics Only)',
         title: 'Mechanical Ventilation and Respiratory Support in the PICU (Pediatr Clin N Am 69, 2022)',

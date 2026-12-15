@@ -46,10 +46,14 @@
     return n;
   }
 
-  function hollidaySegarDay(wt) {
+  function hollidaySegarRawDay(wt) {
     if (wt <= 10) return wt * 100;
     if (wt <= 20) return 1000 + (wt - 10) * 50;
     return 1500 + (wt - 20) * 20;
+  }
+
+  function hollidaySegarDay(wt) {
+    return Math.min(2400, hollidaySegarRawDay(wt));
   }
 
   // Deterministic Maintenance + Deficit + SAM Safety Calculator
@@ -61,7 +65,9 @@
     if (wt === null || defPct === null || hrs === null || ongoing === null) {
       return { valid: false, error: 'Enter valid Weight (0.5–120 kg), Deficit (0–15%), Hours (4–72h), and Ongoing Losses (0–500 mL/hr).' };
     }
-    const maintDay = Math.round(hollidaySegarDay(wt));
+    const rawMaintDay = Math.round(hollidaySegarRawDay(wt));
+    const maintCapped = rawMaintDay > 2400;
+    const maintDay = Math.min(2400, rawMaintDay);
     const maintHr = +(maintDay / 24).toFixed(1);
     const deficitMl = Math.round(wt * defPct * 10);
     const deficitHr = +(deficitMl / hrs).toFixed(1);
@@ -89,7 +95,7 @@
     return {
       valid: true, wt, defPct, hrs, ongoing, samMode: !!samMode, samOedema: !!samOedema,
       hyperNaMode: !!ui.hyperNaMode, hyperNaVal: naNum, freeWaterDefMl, hyperHrs, hyperTotalHr,
-      maintDay, maintHr, deficitMl, deficitHr, totalHr, stdBolus10, stdBolus20,
+      maintDay, maintCapped, maintHr, deficitMl, deficitHr, totalHr, stdBolus10, stdBolus20,
       sam: {
         bolusLockedOut: !!samMode,
         resomal30Min: samResomal30Min,
@@ -137,8 +143,8 @@
     const corrNa = +(na + 0.3 * (hgt - 5.5)).toFixed(1); // SA/ISPAD standard: Na + 0.3 * (Gluc - 5.5)
     const effOsmo = Math.round(2 * na + hgt);
     const shockBolus10 = Math.round(wt * 10);
-    const hts3Ml = Math.round(wt * 5); // 3% NaCl 5 mL/kg
-    const mannitol20Ml = Math.round(wt * 2.5); // 20% Mannitol 2.5-5 mL/kg
+    const hts3Ml = Math.min(250, Math.round(wt * 5)); // 3% NaCl 5 mL/kg (max 250 mL)
+    const mannitol20Ml = Math.min(500, Math.round(wt * 2.5)); // 20% Mannitol 2.5-5 mL/kg (max 500 mL / 100 g)
 
     return {
       valid: true, wt, severity, defPct, hrs, hgt, na, cl, ins,
@@ -273,7 +279,7 @@
             ` : `
               <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">Total IV Rate</div><div class="text-2xl font-extrabold text-teal-950">${r.totalHr} mL/hr</div><div class="text-[11px] text-teal-700">Maint ${r.maintHr} + Def ${r.deficitHr}${r.ongoing ? ' + Loss ' + r.ongoing : ''}</div></div>
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-600 font-semibold">24h Maintenance</div><div class="text-xl font-extrabold text-slate-900">${r.maintDay} mL/d</div><div class="text-[11px] text-slate-500">${r.maintHr} mL/hr (Holliday-Segar)</div></div>
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-600 font-semibold">24h Maintenance</div><div class="text-xl font-extrabold text-slate-900">${r.maintDay} mL/d ${r.maintCapped ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 align-middle">Capped at 2 400 mL/24h</span>' : ''}</div><div class="text-[11px] text-slate-500">${r.maintHr} mL/hr (Holliday-Segar)</div></div>
                 <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200"><div class="text-sky-700 font-semibold">${r.defPct}% Fluid Deficit</div><div class="text-xl font-extrabold text-sky-950">${r.deficitMl} mL</div><div class="text-[11px] text-sky-700">${r.deficitHr} mL/hr over ${r.hrs}h</div></div>
                 <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-indigo-700 font-semibold">Shock Bolus (Non-SAM)</div><div class="text-xl font-extrabold text-indigo-950">${r.stdBolus10}–${r.stdBolus20} mL</div><div class="text-[11px] text-indigo-700">10–20 mL/kg isotonic crystalloid</div></div>
               </div>
@@ -315,7 +321,7 @@
             <label class="space-y-1"><span class="font-bold text-slate-700">HGT (mmol/L)</span><input type="number" inputmode="decimal" min="1" max="80" step="0.1" value="${esc(ui.dkaHgt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaHgt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Measured Na⁺</span><input type="number" inputmode="decimal" min="100" max="180" step="1" value="${esc(ui.dkaNa)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaNa', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Chloride Cl⁻</span><input type="number" inputmode="decimal" min="70" max="140" step="1" value="${esc(ui.dkaCl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaCl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Serum K⁺ (mmol/L)</span><input type="number" inputmode="decimal" min="1.5" max="9" step="0.1" value="${esc(ui.dkaK)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaK', this.value)" class="w-full px-2.5 py-2 rounded-xl border ${Number(ui.dkaK) < 3.0 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300'} font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Serum K⁺ (mmol/L)</span><input type="number" inputmode="decimal" min="1.5" max="9" step="0.1" value="${esc(ui.dkaK)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaK', this.value)" class="w-full px-2.5 py-2 rounded-xl border ${ui.dkaK !== '' && Number.isFinite(Number(ui.dkaK)) && Number(ui.dkaK) < 3.0 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300'} font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Actrapid Rate</span>
               <select onchange="FLUIDS_DKA_MODULE.set('dkaInsRate', this.value)" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                 <option value="0.05" ${ui.dkaInsRate === '0.05' ? 'selected' : ''}>0.05 U/kg/hr</option>
@@ -342,10 +348,10 @@
 
               <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
                 <div class="font-extrabold text-rose-900 uppercase text-[11px]">3. Insulin, Osmolality &amp; Cerebral Oedema</div>
-                ${Number(ui.dkaK) < 3.0 ? `<div class="p-2 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">⛔ HOLD INSULIN (K⁺ ${esc(ui.dkaK)} &lt; 3.0 mmol/L) — Replace K⁺ first before starting Actrapid!</div>` : `<div class="text-lg font-extrabold text-rose-950">Actrapid: ${r.insulinUnitsHr} U/hr <span class="text-xs font-semibold">(${r.ins} U/kg/hr)</span></div>`}
+                ${ui.dkaK !== '' && Number.isFinite(Number(ui.dkaK)) && Number(ui.dkaK) < 3.0 ? `<div class="p-2 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">⛔ HOLD INSULIN (K⁺ ${esc(ui.dkaK)} &lt; 3.0 mmol/L) — Replace K⁺ first before starting Actrapid!</div>` : `<div class="text-lg font-extrabold text-rose-950">Actrapid: ${r.insulinUnitsHr} U/hr <span class="text-xs font-semibold">(${r.ins} U/kg/hr)</span></div>`}
                 <div class="text-slate-700"><strong>NO IV Bolus.</strong> Start 1–2h after fluids. Target HGT drop 3–5 mmol/L/hr.</div>
                 <div class="flex justify-between pt-1 border-t border-rose-200/70"><span>Corrected Na⁺: <strong>${r.corrNa} mmol/L</strong></span><span>Eff. Osmo: <strong>${r.effOsmo} mOsm/kg</strong></span></div>
-                <div class="text-[11px] font-bold text-rose-800">Cerebral Oedema Rescue: 3% NaCl ${r.hts3Ml} mL (5 mL/kg) OR 20% Mannitol ${r.mannitol20Ml}–${r.mannitol20Ml * 2} mL IV.</div>
+                <div class="text-[11px] font-bold text-rose-800">Cerebral Oedema Rescue: 3% NaCl ${r.hts3Ml} mL (5 mL/kg, max 250 mL) OR 20% Mannitol ${r.mannitol20Ml}–${Math.min(500, r.mannitol20Ml * 2)} mL IV (max 500 mL).</div>
               </div>
             </div>
             <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
@@ -377,7 +383,7 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
               <div class="font-extrabold text-rose-950">Symptomatic Hyponatraemia (Seizures / Na⁺ &lt; 125): 3% NaCl ${Math.round((Number(ui.wt)||10)*3)}–${Math.round((Number(ui.wt)||10)*5)} mL (3–5 mL/kg) IV over 15–30 min</div>
-              <div class="text-rose-900"><strong>SA Ward 3% NaCl Recipe (500 mL):</strong> Mix <strong>440 mL 0.9% NaCl</strong> + <strong>60 mL 20% NaCl</strong> (or 250 mL 5% NaCl + 250 mL 0.9% NaCl).</div>
+              <div class="text-rose-900"><strong>SA Ward 3% NaCl Recipe (500 mL):</strong> Mix <strong>445 mL 0.9% NaCl</strong> + <strong>55 mL 20% NaCl</strong> (or 250 mL 5% NaCl + 250 mL 0.9% NaCl).</div>
             </div>
             <div>
               <h3 class="font-extrabold text-base text-slate-900">Potassium (KCl) Concentration Cap Checker</h3>
@@ -434,9 +440,14 @@
     },
     setPatientParams(p) {
       if (!p) return;
-      if (p.weightKg != null && Number.isFinite(Number(p.weightKg))) ui.weightKg = String(p.weightKg);
+      if (p.weightKg != null && Number.isFinite(Number(p.weightKg))) { ui.wt = String(p.weightKg); ui.dkaWt = String(p.weightKg); }
       if (typeof p.isSam === 'boolean') ui.samMode = p.isSam;
       if (p.isDka) ui.tab = 'dka';
+    },
+    resetFromPatient() {
+      ui.wt = '10';
+      ui.dkaWt = '25';
+      ui.heightCm = '';
     },
     toggleSam() { ui.samMode = !ui.samMode; rerender(); },
     toggleSamOedema() { ui.samOedema = !ui.samOedema; rerender(); },

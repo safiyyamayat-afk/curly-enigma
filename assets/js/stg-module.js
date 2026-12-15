@@ -1049,7 +1049,7 @@
             ${!isFixedNoWeight ? `
               <div class="space-y-1">
                 <label class="text-xs font-bold text-slate-700">3. Patient Weight (kg)</label>
-                <input id="stgCalcWeightInput" type="number" step="0.1" min="0.5" max="150" value="${esc(ui.calcWeight)}" oninput="STG_MODULE.setCalcWeight(this.value)" placeholder="e.g. 12.5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <input id="stgCalcWeightInput" type="number" inputmode="decimal" step="0.1" min="0.5" max="150" value="${esc(ui.calcWeight)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_MODULE.setCalcWeight(this.value)" placeholder="e.g. 12.5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
               </div>
             ` : `
               <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
@@ -1060,7 +1060,7 @@
             ${needsAgeMonths ? `
               <div class="space-y-1">
                 <label class="text-xs font-bold text-rose-800">4. Patient Age in Months (Required Safety Check)</label>
-                <input id="stgCalcAgeInput" type="number" step="1" min="0" max="216" value="${esc(ui.calcAgeMonths)}" oninput="STG_MODULE.setCalcAgeMonths(this.value)" placeholder="e.g. 36 (for 3 years)" class="w-full px-3 py-2 rounded-xl border border-rose-300 text-sm font-bold focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                <input id="stgCalcAgeInput" type="number" inputmode="decimal" step="1" min="0" max="216" value="${esc(ui.calcAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_MODULE.setCalcAgeMonths(this.value)" placeholder="e.g. 36 (for 3 years)" class="w-full px-3 py-2 rounded-xl border border-rose-300 text-sm font-bold focus:ring-2 focus:ring-rose-500 focus:outline-none">
                 <p class="text-[11px] text-rose-700">${esc(ind.ageRestriction)}</p>
               </div>
             ` : ''}

@@ -70,7 +70,7 @@
     {
       re: /\b(hie|thompson|sarnat|hypoxic[ -]?ischaemic|encephalopathy|cooling|therapeutic hypothermia|asphyxia)\b/i,
       topic: 'South African Thompson Score for HIE (Not Sarnat)',
-      saRule: 'South Africa uses the 9-sign Thompson Score (max 22: Tone, Consciousness, Fits, Posture, Moro, Grasp, Suck, Respiration, Fontanelle; 0 Normal, 1–10 Mild, 11–14 Moderate, 15–22 Severe). SA therapeutic hypothermia eligibility: Thompson ≥ 7 within 6 hours of life (≥ 36 wks), cool 33–34°C × 72 h, rewarm over 4 h, maintain HGT 2.6–8 mmol/L.',
+      saRule: 'South Africa uses the 9-sign Thompson Score (max 22: Tone, Consciousness, Fits, Posture, Moro, Grasp, Suck, Respiration, Fontanelle; 0 Normal, 1–10 Mild, 11–14 Moderate, 15–22 Severe). SA therapeutic hypothermia eligibility: Thompson ≥ 7 within 6 hours of life (≥ 36 wks), cool 33–34°C × 72 h, rewarm ≤ 0.5°C/hour over 6–8 hours to 36.5°C, maintain HGT 2.6–8 mmol/L.',
       intlDiff: 'US/UK guidelines often default to modified Sarnat staging; in South African practice always score and report the Thompson Score.'
     },
     {

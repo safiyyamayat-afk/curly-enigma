@@ -923,6 +923,18 @@
     const cases = (window.HUB_BLOOD_GAS && window.HUB_BLOOD_GAS.practiceCases) || [];
     return `
       <div class="space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm text-xs space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-extrabold text-slate-900">Electrolyte &amp; Unit Safety Strip (SI Units: mmol/L • µmol/L • kPa/mmHg)</span>
+          ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG 5th Ed • Highveld Norms', 'Dec 2026') : ''}
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200"><strong>Albumin-Corrected Ca²⁺:</strong> <span class="font-mono">Corr Ca = Ca + 0.02 × (40 − Albumin)</span>. Refractory hypocalcaemia / hypokalaemia? Check &amp; replace <strong>Mg²⁺</strong> (MgSO₄ 50% 0.1–0.2 mL/kg = 50–100 mg/kg IV).</div>
+          <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200"><strong>Mixed Acid-Base (Winter &amp; Δ/Δ):</strong> Highveld baseline PaCO₂ ~35 mmHg. <span class="font-mono">Winter: 1.5 × HCO₃⁻ + 8 ± 2</span>. <span class="font-mono">Δ/Δ = (AG−12)/(24−HCO₃⁻)</span>: &lt;0.8 HAGMA+NAGMA, &gt;2.0 HAGMA+Met Alk.</div>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><strong>SI Conversion Guard:</strong> Glucose 1 mmol/L = 18 mg/dL • Bilirubin 17.1 µmol/L = 1 mg/dL • Creatinine 88.4 µmol/L = 1 mg/dL • 1 kPa = 7.5 mmHg.</div>
+        </div>
+      </div>
+    
         <div class="bg-slate-900 text-white rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 class="text-sm font-extrabold">Worked South African Ward Printout Audits &amp; Applied Cases (${cases.length})</h3>

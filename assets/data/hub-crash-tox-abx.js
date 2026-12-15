@@ -149,7 +149,7 @@
        2. STATUS EPILEPTICUS & ANAPHYLAXIS (SA STG & APLS 7e)
        ---------------------------------------------------------------------- */
     statusEpilepticusSteps: [
-      { time: '0–5 min', title: 'Airway, High-Flow O₂ & Bedside HGT', detail: 'Check blood glucose IMMEDIATELY. If HGT < 2.6 mmol/L (or < 3.0 symptomatic), give 10% Dextrose 2 mL/kg IV (max 20 mL/kg? No: 2 mL/kg = 200 mg/kg) immediately.' },
+      { time: '0–5 min', title: 'Airway, High-Flow O₂ & Bedside HGT', detail: 'Check blood glucose IMMEDIATELY. If HGT < 2.6 mmol/L (or < 3.0 symptomatic), give 10% Dextrose 2 mL/kg IV (200 mg/kg; max 250 mL) immediately.' },
       { time: '5 min (1st Line)', title: 'Benzodiazepine (Max 2 Doses Total)', detail: 'IV/IO access: Lorazepam 0.1 mg/kg IV (max 4 mg) OR Midazolam 0.1–0.15 mg/kg IV (max 10 mg) OR Diazepam 0.2 mg/kg IV. No IV: Buccal Midazolam 0.3–0.5 mg/kg (max 10 mg) or IM Midazolam 0.2 mg/kg.' },
       { time: '15–20 min (2nd Line)', title: 'Long-Acting Anticonvulsant', detail: 'Phenobarbitone 20 mg/kg IV over 20 min (preferred in neonates & infants per SA STG) OR Phenytoin 20 mg/kg IV over 20 min (ECG monitoring, 0.9% NaCl only) OR Levetiracetam 40–60 mg/kg IV (max 3 g) over 10–15 min.' },
       { time: '35–40 min (Refractory)', title: 'PICU / RSI & Anaesthetic Infusion', detail: 'Prepare controlled RSI (SA STG Ch. 23.1), secure airway, and initiate Midazolam infusion (50–200 mcg/kg/h) or Ketamine/Thiopentone per PICU consultant.' }
@@ -181,7 +181,7 @@
         source: 'SA Paediatric STG & Western Cape / Red Cross Poison Information Centre'
       },
       paracetamol: {
-        title: 'Paracetamol (Acetaminophen) Overdose — SA 3-Bag IV NAC',
+        title: 'Paracetamol (Acetaminophen) Overdose — SA STG Ch. 18 20-Hour 2-Bag IV NAC (200 mg/kg over 4h + 100 mg/kg over 16h)',
         threshold: 'Plot serum paracetamol at ≥ 4 hours post single acute ingestion on the Rumack-Matthew nomogram (treatment line: 150 mcg/mL = 1,000 µmol/L at 4 h). Start NAC empirically if > 150 mg/kg ingested and 4h level will be delayed beyond 8 hours, or in staggered overdose / elevated ALT.',
         source: 'SA Paediatric STG Ch. 20 (Poisoning)'
       },

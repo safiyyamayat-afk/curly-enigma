@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '28.0'"), 'HUB_CONFIG version 26.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v28.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v28.0');
+assert(indexHtml.includes("version: '28.1'"), 'HUB_CONFIG version 26.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v28.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v28.1');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -210,10 +210,10 @@ const meta = form.meta || {};
 const totalInds = drugs.reduce((acc, d) => acc + (d.indications || []).length, 0);
 assert(drugs.length >= 210, `Dosing Formulary loaded (${drugs.length} canonical drugs, ${totalInds} indications)`);
 assert(
-  meta.version === 'v21.1' &&
+  meta.version === 'v28.1' &&
   meta.totalDrugs === drugs.length && meta.drugCount === drugs.length &&
   meta.totalIndications === totalInds && meta.indicationCount === totalInds,
-  `Formulary meta synced (v21.1, ${meta.totalDrugs} drugs, ${meta.totalIndications} indications)`
+  `Formulary meta synced (v28.1, ${meta.totalDrugs} drugs, ${meta.totalIndications} indications)`
 );
 
 // Helper to normalize unit strings for parity check
@@ -722,8 +722,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=28.0') && idxHtml2.includes('ventilator-module.js?v=28.0'), 'index.html wires Ventilators into Ward + Study nav and loads v28.0 scripts');
-assert(swJs2.includes('mayat-hub-v28.0') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v28.0 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=28.1') && idxHtml2.includes('ventilator-module.js?v=28.1'), 'index.html wires Ventilators into Ward + Study nav and loads v28.1 scripts');
+assert(swJs2.includes('mayat-hub-v28.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v28.1 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -836,7 +836,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v28.0') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v28.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v28.1') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v28.1 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -866,7 +866,7 @@ const rtHtml = RT_M.renderView();
 assert(rtHtml.includes('POPIA-SAFE PAEDIATRIC BEDSIDE NOTE') && !rawLatexRe.test(rtHtml.replace(/<[^>]+>/g, ' ')), 'Real Time PT renders offline plan & SBAR note with zero raw LaTeX');
 
 
-// === v28.0: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
+// === v28.1: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
 ['tailwind.min.js', 'chart.umd.min.js', 'lucide.min.js', 'supabase.min.js'].forEach(vf => {
   const vp = path.join(ROOT, 'assets/vendor', vf);
   assert(fs.existsSync(vp) && fs.statSync(vp).size > 50000, `Vendored library assets/vendor/${vf} exists locally`);
@@ -924,7 +924,7 @@ assert(appJs2.includes('openEcgScanner'), 'ECG Mastery header links directly to 
 assert(typeof TBHIV_M.openMissedQueue === 'function' && typeof TBHIV_M.openDueFlashcards === 'function' && appJs2.includes('TB_HIV_CORNER_MODULE.openMissedQueue()'), '50 TB & HIV MCQs & flashcards merged into main Dashboard missed-question / SRS queue');
 
 
-// === v28.0: @Home | @Work Split, Persistent Ward Beds, Claude Vision, T1->T2 Scan Handoff, Copy Ward Order, SW Banner ===
+// === v28.1: @Home | @Work Split, Persistent Ward Beds, Claude Vision, T1->T2 Scan Handoff, Copy Ward Order, SW Banner ===
 assert(!idxHtml2.includes('welcomeNoteModal') && !idxHtml2.includes('to-my-n.webp') && !idxHtml2.includes('Note for N.'), 'Removed To my N. popup and footer trigger completely');
 assert(idxHtml2.includes('modeGateModal') && idxHtml2.includes('mode-home.webp') && idxHtml2.includes('mode-work.webp'), '@Home | @Work Entry Gate with cropped icons present in index.html');
 assert(fs.existsSync(path.join(ROOT, 'assets/img/mode-home.webp')) && fs.existsSync(path.join(ROOT, 'assets/img/mode-work.webp')), 'mode-home.webp and mode-work.webp exist on disk');
@@ -954,7 +954,7 @@ const abgRecipes = SC._test.buildAbgCorrectionRecipes({ glucose: 1.8, k: 6.8, ca
 assert(abgRecipes.length >= 6 && abgRecipes.some(r => r.key === 'hypoglycaemia' && r.chip.includes('24 mL 10% Dex')) && abgRecipes.some(r => r.key === 'hyperkalaemia' && r.chip.includes('6 mL CaGlu')), 'ABG clickable weight-based correction recipes compute exact 2 mL/kg Dextrose (24 mL) & 0.5 mL/kg CaGlu (6 mL) for 12 kg');
 const rtDkaRefs = RT_M.retrieveLocalReferences('presented with hyperglycaemia and decreased level of consciousness, polyuria and polydipsia for 3 weeks and loss of weight', ['endo'], { glucose: 28.2 });
 assert(rtDkaRefs.length >= 1 && rtDkaRefs[0].title.includes('Diabetic Ketoacidosis') && !rtDkaRefs.some(r => /Tumour Lysis/i.test(r.title)), 'Real Time PT grounds DKA story in SA STG 7.5.2.2 DKA (and never invents Tumour Lysis)');
-console.log(`\n=== MAYAT STUDY HUB v28.0 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v28.1 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

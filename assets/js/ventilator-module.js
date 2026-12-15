@@ -1905,6 +1905,7 @@
     applyBridgePayload,
     setTab(t) { state.activeTab = t; rerender(); },
     syncWeight(w) { state.weightKg = String(w); },
+    resetFromPatient() { state.weightKg = ''; state.initWeightKg = '12'; state.hfncWeightKg = '10'; },
     setInitAgeGroup(id) {
       state.initAgeGroup = id;
       const data = window.HUB_VENTILATORS;

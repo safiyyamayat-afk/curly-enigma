@@ -22,10 +22,10 @@
     pram: { scalene: 0, suprasternal: 0, wheezing: 1, airEntry: 1, spo2: 0 },
     epiAgeMonths: '14',
     epiGiven: {
-      bcg: true, opv0: true,
+      bcg: true, opv0: true, hepb0: true,
       w6: true, w10: false, w14: false,
       m6: false, m9: false, m12: false, m18: false,
-      y6: false, y12: false
+      y6: false, hpv: false, y12: false
     },
     surf: { wtKg: '1.2', gaWks: '29', fio2Pct: '40', peep: '6' }
   };
@@ -85,10 +85,11 @@
     const src = c || ui.croup;
     const wt = Math.max(2, num(wtKg, 12));
     const total = (Number(src.stridor) || 0) + (Number(src.retractions) || 0) + (Number(src.airEntry) || 0) + (Number(src.cyanosis) || 0) + (Number(src.loc) || 0);
-    const dexLow = +(wt * 0.15).toFixed(2);
+    const dexLow = +Math.min(10, wt * 0.15).toFixed(2);
     const dexHigh = +Math.min(10, wt * 0.6).toFixed(1);
     const nebAdr = +Math.min(5, wt * 0.5).toFixed(1);
-    let band = 'Mild Croup (0–2)', tone = 'emerald', action = `Single dose oral Dexamethasone ${dexLow}–${dexHigh} mg (0.15–0.6 mg/kg, max 10 mg) or Prednisone 1–2 mg/kg; observe and discharge if settled.`;
+    const dexRangeTxt = dexLow === dexHigh ? `${dexHigh} mg` : `${dexLow}–${dexHigh} mg`;
+    let band = 'Mild Croup (0–2)', tone = 'emerald', action = `Single dose oral Dexamethasone ${dexRangeTxt} (0.15–0.6 mg/kg, max 10 mg; SA STG Sec 15.5.2: 0.5–0.6 mg/kg) or Prednisone 1–2 mg/kg; observe and discharge if settled.`;
     if (total >= 8) {
       band = 'Severe / Impending Airway Obstruction (≥ 8)';
       tone = 'rose';
@@ -107,22 +108,26 @@
     const wt = Math.max(2, num(wtKg, 12));
     const total = (Number(src.scalene) || 0) + (Number(src.suprasternal) || 0) + (Number(src.wheezing) || 0) + (Number(src.airEntry) || 0) + (Number(src.spo2) || 0);
     const predMg = +Math.min(40, wt * 2).toFixed(0);
+    const hydroMg = +Math.min(100, Math.round(wt * 4));
+    const ageYrCtx = window.PATIENT_CTX && typeof window.PATIENT_CTX.getAgeYears === 'function' ? window.PATIENT_CTX.getAgeYears() : null;
+    const isUnder5 = ageYrCtx != null ? ageYrCtx < 5 : wt < 20;
+    const nebSalbMg = isUnder5 ? 2.5 : 5;
     const mgso4Mg = +Math.min(2000, wt * 50).toFixed(0);
     const mgso4Ml = +((mgso4Mg / 500)).toFixed(2); // 50% MgSO4 = 500 mg/mL
     let band = 'Mild Asthma (0–3)', tone = 'emerald', action = `Salbutamol MDI + Spacer 4–10 puffs q20min × 3 + Oral Prednisone ${predMg} mg (1–2 mg/kg, max 40 mg).`;
     if (total >= 8) {
       band = 'Severe / Life-Threatening Asthma (8–12)';
       tone = 'rose';
-      action = `High-flow O₂ (target SpO₂ ≥ 94%), continuous/back-to-back Nebulised Salbutamol (2.5–5 mg) + Ipratropium (250–500 mcg) q20min × 3, IV Hydrocortisone 4 mg/kg (or Oral Prednisone ${predMg} mg), and IV MgSO₄ ${mgso4Mg} mg (${mgso4Ml} mL of 50% MgSO₄ diluted in 0.9% NaCl over 20 min, max 2 g).`;
+      action = `High-flow O₂ (target SpO₂ ≥ 94%), continuous/back-to-back Nebulised Salbutamol ${nebSalbMg} mg (${isUnder5 ? '< 5y' : '≥ 5y'}) + Ipratropium (250–500 mcg) q20min × 3, IV Hydrocortisone ${hydroMg} mg (4 mg/kg, max 100 mg; or Oral Prednisone ${predMg} mg), and IV MgSO₄ ${mgso4Mg} mg (${mgso4Ml} mL of 50% MgSO₄ diluted in 0.9% NaCl over 20 min, max 2 g).`;
     } else if (total >= 4) {
       band = 'Moderate Asthma (4–7)';
       tone = 'amber';
-      action = `Salbutamol 6–10 puffs via spacer (or nebulised 2.5–5 mg) + Ipratropium q20min × 3 + Oral Prednisone ${predMg} mg (1–2 mg/kg, max 40 mg). Reassess PRAM at 1 hour.`;
+      action = `Salbutamol 6–10 puffs via spacer (or nebulised ${nebSalbMg} mg [${isUnder5 ? '< 5y' : '≥ 5y'}]) + Ipratropium q20min × 3 + Oral Prednisone ${predMg} mg (1–2 mg/kg, max 40 mg). Reassess PRAM at 1 hour.`;
     }
-    return { total, band, tone, action, predMg, mgso4Mg, mgso4Ml };
+    return { total, band, tone, action, predMg, hydroMg, nebSalbMg, mgso4Mg, mgso4Ml };
   }
 
-  // 5. EPI-SA Catch-Up Engine
+  // 5. EPI-SA Catch-Up Engine (2024 NDoH Revised EPI-SA)
   function calcEpiCatchUp(ageMonthsVal, given) {
     const ageM = Math.max(0, num(ageMonthsVal, 14));
     const g = given || ui.epiGiven;
@@ -134,15 +139,21 @@
       if (ageM < 12) dueToday.push('BCG (0.05 mL intradermal right deltoid — give if < 12 months and no symptomatic HIV)');
       else notes.push('BCG omitted: Child ≥ 12 months (per EPI-SA guidelines, BCG is not given as catch-up ≥ 1 year).');
     }
-    if (!g.opv0 && ageM < 1.5) dueToday.push('OPV 0 (2 drops oral)');
+    if (!g.opv0 && ageM < 1.5) dueToday.push('OPV-0 (2 drops oral at birth)');
+    if (!g.hepb0 && ageM < 1.5) dueToday.push('HepB-0 Birth Dose (0.5 mL IM within 24h–6w per 2024 EPI-SA)');
+    if (ageM >= 1.5 && ageM < 60 && !g.w6) dueToday.push('OPV-1 (2 drops oral — 6-week primary polio dose)');
 
-    // Hexavalent (DTaP-IPV-Hib-HBV) 6w, 10w, 14w, 18m
-    const hexDone = (g.w6 ? 1 : 0) + (g.w10 ? 1 : 0) + (g.w14 ? 1 : 0) + (g.m18 ? 1 : 0);
-    if (ageM >= 1.5 && hexDone < 3) {
-      dueToday.push(`Hexavalent (DTaP-IPV-Hib-HBV) Dose #${hexDone + 1} (0.5 mL IM anterolateral thigh)`);
-      if (3 - (hexDone + 1) > 0) followUp.push(`Give remaining ${3 - (hexDone + 1)} primary Hexavalent dose(s) at 4-week minimum intervals, then booster 6–12 months after Dose #3.`);
-    } else if (ageM >= 18 && !g.m18) {
-      dueToday.push('Hexavalent (DTaP-IPV-Hib-HBV) 18-month Booster (0.5 mL IM)');
+    // Hexavalent (DTaP-IPV-Hib-HBV) 6w, 10w, 14w, 18m — strictly < 60 months (< 5 yrs)
+    const hexPrimaryDone = (g.w6 ? 1 : 0) + (g.w10 ? 1 : 0) + (g.w14 ? 1 : 0);
+    if (ageM >= 1.5 && ageM < 60) {
+      if (hexPrimaryDone < 3) {
+        dueToday.push(`Hexavalent (DTaP-IPV-Hib-HBV) Dose #${hexPrimaryDone + 1} (0.5 mL IM anterolateral thigh)`);
+        if (3 - (hexPrimaryDone + 1) > 0) followUp.push(`Give remaining ${3 - (hexPrimaryDone + 1)} primary Hexavalent dose(s) at 4-week minimum intervals, then 18m booster 6–12 months after Dose #3.`);
+      } else if (ageM >= 18 && !g.m18) {
+        dueToday.push('Hexavalent (DTaP-IPV-Hib-HBV) 18-month Booster (0.5 mL IM)');
+      }
+    } else if (ageM >= 60 && hexPrimaryDone < 3) {
+      notes.push('Hexavalent omitted (≥ 5 years): Use Tdap + HepB catch-up per 2024 NDoH EPI-SA (DTaP-IPV-Hib-HBV is < 5 yrs only).');
     }
 
     // Rotavirus (RV1 6w, RV2 14w) — strict max age 24 weeks (~5.5 months)
@@ -151,27 +162,32 @@
       else notes.push('Rotavirus omitted: Child > 24 weeks of age (EPI-SA upper age cut-off to avoid intussusception risk).');
     }
 
-    // PCV (6w, 14w, 9m)
+    // PCV (PCV-10 / PCV-13 interchangeable; 6w, 14w, 9m; catch-up up to 59–71m)
     const pcvDone = (g.w6 ? 1 : 0) + (g.w14 ? 1 : 0) + (g.m9 ? 1 : 0);
     if (ageM >= 1.5) {
       if (ageM < 12 && pcvDone < 3) {
-        dueToday.push(`PCV-13 Dose #${pcvDone + 1} (0.5 mL IM)`);
+        dueToday.push(`PCV (PCV-10/PCV-13 interchangeable) Dose #${pcvDone + 1} (0.5 mL IM)`);
         if (pcvDone + 1 < 3) followUp.push('Complete remaining PCV doses at ≥ 4-week intervals (booster at ≥ 9 months).');
-      } else if (ageM >= 12 && ageM < 60 && pcvDone < 2) {
-        dueToday.push('PCV-13 Catch-Up Dose (0.5 mL IM — 2 doses 8 weeks apart if 12–23m; 1 dose if 24–59m)');
+      } else if (ageM >= 12 && ageM < 24 && pcvDone < 2) {
+        dueToday.push('PCV (PCV-10/PCV-13) Catch-Up Dose #1 (0.5 mL IM)');
+        followUp.push('Give 2nd PCV catch-up dose 8 weeks later (12–23 months schedule).');
+      } else if (ageM >= 24 && ageM < 60 && pcvDone < 2) {
+        dueToday.push('PCV (PCV-10/PCV-13) Catch-Up Single Dose (0.5 mL IM; 24–59m, or up to 71m if high-risk)');
       }
     }
 
-    // Measles (6m, 12m)
+    // Measles-Rubella (MR) at 6m & 12m (2024 EPI-SA)
     if (ageM >= 6 && !g.m6) {
-      dueToday.push('Measles #1 (0.5 mL SC — give today; if ≥ 12m, give Measles #2 ≥ 4 weeks later)');
-      if (ageM >= 12 && !g.m12) followUp.push('Schedule Measles #2 at least 4 weeks after today.');
+      dueToday.push('Measles-Rubella (MR) #1 (0.5 mL SC — give today; if ≥ 12m, give MR #2 ≥ 4 weeks later)');
+      if (ageM >= 12 && !g.m12) followUp.push('Schedule Measles-Rubella (MR) #2 at least 4 weeks after today.');
     } else if (ageM >= 12 && !g.m12) {
-      dueToday.push('Measles #2 (0.5 mL SC)');
+      dueToday.push('Measles-Rubella (MR) #2 (0.5 mL SC)');
     }
 
-    if (ageM >= 72 && !g.y6) dueToday.push('Td (Tetanus-Diphtheria) 6-year Booster (0.5 mL IM)');
-    if (ageM >= 144 && !g.y12) dueToday.push('Td 12-year Booster (0.5 mL IM) + HPV (per SA school/clinic programme)');
+    // Tdap at 6y (72m) & 12y (144m, up to 15y / 180m) — never co-prescribed with Hexavalent
+    if (ageM >= 72 && !g.y6) dueToday.push('Tdap (Tetanus-Diphtheria-acellular Pertussis) 6-year Booster (0.5 mL IM)');
+    if (ageM >= 108 && !g.hpv) dueToday.push('HPV Vaccine (Grade 5 / ≥ 9 years — 0.5 mL IM per 2024 NDoH EPI-SA)');
+    if (ageM >= 144 && ageM <= 180 && !g.y12) dueToday.push('Tdap 12-year Booster (0.5 mL IM; catch-up up to 15 years)');
 
     return { ageM, dueToday, followUp, notes };
   }
@@ -360,10 +376,10 @@
     } else if (ui.tab === 'episa') {
       const r = calcEpiCatchUp(ui.epiAgeMonths, ui.epiGiven);
       const boxes = [
-        ['bcg','Birth: BCG'], ['opv0','Birth: OPV 0'], ['w6','6 wks: Hexa1 + RV1 + PCV1 + OPV1'],
-        ['w10','10 wks: Hexa2'], ['w14','14 wks: Hexa3 + RV2 + PCV2'], ['m6','6 mos: Measles 1'],
-        ['m9','9 mos: PCV 3'], ['m12','12 mos: Measles 2'], ['m18','18 mos: Hexa 4 (Booster)'],
-        ['y6','6 yrs: Td'], ['y12','12 yrs: Td + HPV']
+        ['bcg','Birth: BCG'], ['opv0','Birth: OPV 0'], ['hepb0','Birth: HepB 0'], ['w6','6 wks: Hexa1 + RV1 + PCV1 + OPV1'],
+        ['w10','10 wks: Hexa2'], ['w14','14 wks: Hexa3 + RV2 + PCV2'], ['m6','6 mos: MR 1'],
+        ['m9','9 mos: PCV 3'], ['m12','12 mos: MR 2'], ['m18','18 mos: Hexa 4 (Booster)'],
+        ['y6','6 yrs: Tdap'], ['hpv','9+ yrs (Gr 5): HPV'], ['y12','12 yrs: Tdap']
       ];
       body = `
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4 text-xs">
@@ -372,7 +388,7 @@
               <h3 class="font-extrabold text-base text-slate-900">EPI-SA Catch-Up Immunisation Engine (NDoH South Africa)</h3>
               <p class="text-slate-500">Enter child's current age (months) and tick vaccines already received on the Road-to-Health Booklet</p>
             </div>
-            <label class="flex items-center gap-1.5 font-bold">Age (months): <input type="number" inputmode="decimal" step="0.5" min="0" max="216" value="${esc(ui.epiAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setEpiAge(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
+            <label class="flex items-center gap-1.5 font-bold">Age (months): <input type="number" inputmode="decimal" step="0.1" min="0" max="216" value="${esc(ui.epiAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setEpiAge(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
             ${boxes.map(([k, lbl]) => `

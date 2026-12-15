@@ -1,8 +1,8 @@
 window.HUB_APLS = {
   "meta": {
     "edition": "APLS 7th Edition (2023 / 2024)",
-    "totalAlgorithms": 27,
-    "note": "Complete APLS 7th Edition Hub — 27 structured algorithms & 36 official visual charts with live WETFLAG, Trauma, Sepsis Six, and Parkland Burns calculators."
+    "totalAlgorithms": 35,
+    "note": "Complete APLS 7th Edition Hub — 35 structured algorithms & 44 visual charts with live WETFLAG, Trauma, Sepsis Six, and Parkland Burns calculators."
   },
   "algorithms": [
     {

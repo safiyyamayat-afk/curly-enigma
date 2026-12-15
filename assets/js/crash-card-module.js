@@ -64,8 +64,25 @@
     const adrImMg = Math.min(0.5, r2(wt * 0.01)); // 1:1,000 = 1 mg/mL
     const adrImMl = Math.min(0.5, r2(wt * 0.01));
     const amiodaroneMg = Math.min(300, Math.round(wt * 5));
-    const bolus10Ml = Math.round(wt * 10);
+    const bolus10Ml = Math.min(500, Math.round(wt * 10));
     const bolus20Ml = Math.min(1000, Math.round(wt * 20));
+    // RSI & Blood product caps (APLS 7e / SA STG adult single-unit/dose ceilings)
+    const ketamineLow = Math.min(200, +(wt * 1).toFixed(1));
+    const ketamineHigh = Math.min(200, +(wt * 2).toFixed(1));
+    const fentanylLow = Math.min(200, +(wt * 1).toFixed(1));
+    const fentanylHigh = Math.min(200, +(wt * 2).toFixed(1));
+    const rocuroniumMg = Math.min(100, +(wt * 1).toFixed(1));
+    const suxLow = Math.min(150, +(wt * 1.5).toFixed(1));
+    const suxHigh = Math.min(150, +(wt * 2).toFixed(1));
+    const prbcLowMl = Math.min(600, Math.round(wt * 10));
+    const prbcHighMl = Math.min(600, Math.round(wt * 15));
+    const prbcSevereMl = Math.min(300, Math.round(wt * 5));
+    const plateletsLowMl = Math.min(300, Math.round(wt * 10));
+    const plateletsHighMl = Math.min(300, Math.round(wt * 15));
+    const ffpLowMl = Math.min(600, Math.round(wt * 10));
+    const ffpHighMl = Math.min(600, Math.round(wt * 15));
+    const cryoLowMl = Math.min(150, Math.round(wt * 5));
+    const cryoHighMl = Math.min(200, Math.round(wt * 10));
     const dex10Ml = Math.min(250, Math.round(wt * 2));
 
     // Status Epilepticus doses
@@ -115,6 +132,10 @@
       bolus10Ml,
       bolus20Ml,
       dex10Ml,
+      ketamineLow, ketamineHigh, fentanylLow, fentanylHigh,
+      rocuroniumMg, suxLow, suxHigh,
+      prbcLowMl, prbcHighMl, prbcSevereMl,
+      plateletsLowMl, plateletsHighMl, ffpLowMl, ffpHighMl, cryoLowMl, cryoHighMl,
       lorazepamMg,
       midazIvMg,
       midazBuccalMg,
@@ -301,13 +322,13 @@
             <div class="p-4 rounded-xl bg-slate-900 text-white space-y-1.5">
               <div class="font-extrabold text-teal-300 uppercase">Rapid Sequence Intubation (RSI) Drug &amp; Equipment Lock</div>
               <div>• <strong>ETT:</strong> Cuffed <strong>${esc(c.ettCuffed)}</strong> / Uncuffed <strong>${esc(c.ettUncuffed)}</strong> • Oral depth: <strong>${esc(c.oralDepth)}</strong> • Blade: <strong>${esc(c.blade)}</strong></div>
-              <div>• <strong>Induction:</strong> Ketamine <strong>${+(c.wt*1).toFixed(1)}–${+(c.wt*2).toFixed(1)} mg</strong> (1–2 mg/kg) OR Fentanyl <strong>${+(c.wt*1).toFixed(1)}–${+(c.wt*2).toFixed(1)} mcg</strong>. <span class="text-rose-300 font-bold">⚠ Avoid Propofol/Midazolam push in septic shock!</span></div>
-              <div>• <strong>Paralytic:</strong> Rocuronium <strong>${+(c.wt*1).toFixed(1)} mg</strong> (1 mg/kg) OR Suxamethonium <strong>${+(c.wt*1.5).toFixed(1)}–${+(c.wt*2).toFixed(1)} mg</strong> <span class="text-amber-300">(Avoid Sux in burns &gt;24h, crush, K⁺↑, neuromuscular disease)</span>.</div>
+              <div>• <strong>Induction:</strong> Ketamine <strong>${c.ketamineLow === c.ketamineHigh ? c.ketamineLow : c.ketamineLow + '–' + c.ketamineHigh} mg</strong> (1–2 mg/kg, max 200 mg) OR Fentanyl <strong>${c.fentanylLow === c.fentanylHigh ? c.fentanylLow : c.fentanylLow + '–' + c.fentanylHigh} mcg</strong> (max 200 mcg). <span class="text-rose-300 font-bold">⚠ Avoid Propofol/Midazolam push in septic shock!</span></div>
+              <div>• <strong>Paralytic:</strong> Rocuronium <strong>${c.rocuroniumMg} mg</strong> (1 mg/kg, max 100 mg) OR Suxamethonium <strong>${c.suxLow === c.suxHigh ? c.suxLow : c.suxLow + '–' + c.suxHigh} mg</strong> (max 150 mg) <span class="text-amber-300">(Avoid Sux in burns &gt;24h, crush, K⁺↑, neuromuscular disease)</span>.</div>
             </div>
             <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5 text-rose-950">
               <div class="font-extrabold uppercase">Blood Products &amp; Post-ROSC Checklist</div>
-              <div>• <strong>PRBC:</strong> <strong>${Math.round(c.wt*10)}–${Math.round(c.wt*15)} mL</strong> (10–15 mL/kg over 3–4h) • Severe anaemia (Hb &lt;4) / CCF: <strong>${Math.round(c.wt*5)} mL</strong> (5 mL/kg) + Furosemide 1 mg/kg.</div>
-              <div>• <strong>Platelets:</strong> ${Math.round(c.wt*10)}–${Math.round(c.wt*15)} mL • <strong>FFP:</strong> ${Math.round(c.wt*10)}–${Math.round(c.wt*15)} mL • <strong>Cryo:</strong> ${Math.round(c.wt*5)}–${Math.round(c.wt*10)} mL.</div>
+              <div>• <strong>PRBC:</strong> <strong>${c.prbcLowMl === c.prbcHighMl ? c.prbcLowMl : c.prbcLowMl + '–' + c.prbcHighMl} mL</strong> (10–15 mL/kg over 3–4h; max 2 units/single transfusion order) • Severe anaemia (Hb &lt;4) / CCF: <strong>${c.prbcSevereMl} mL</strong> (5 mL/kg) + Furosemide 1 mg/kg.</div>
+              <div>• <strong>Platelets:</strong> ${c.plateletsLowMl === c.plateletsHighMl ? c.plateletsLowMl : c.plateletsLowMl + '–' + c.plateletsHighMl} mL (max 1 adult unit) • <strong>FFP:</strong> ${c.ffpLowMl === c.ffpHighMl ? c.ffpLowMl : c.ffpLowMl + '–' + c.ffpHighMl} mL • <strong>Cryo:</strong> ${c.cryoLowMl === c.cryoHighMl ? c.cryoLowMl : c.cryoLowMl + '–' + c.cryoHighMl} mL.</div>
               <div>• <strong>Post-ROSC:</strong> Target <strong>SpO₂ 90–95%</strong> (avoid hyperoxia), <strong>HGT 2.6–8.0 mmol/L</strong>, normothermia (or cooling if HIE Thompson ≥7), normocapnia.</div>
             </div>
           </div>
@@ -471,6 +492,7 @@
     logAdrenaline,
     setTab(t) { state.activeTab = t; rerender(); },
     setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
-    setAge(a, opts) { state.ageYears = String(a || ''); if (!opts || !opts.silent) rerender(); }
+    setAge(a, opts) { state.ageYears = String(a || ''); if (!opts || !opts.silent) rerender(); },
+    resetFromPatient() { state.weightKg = '12'; state.ageYears = '2'; }
   };
 })();

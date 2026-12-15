@@ -1,6 +1,6 @@
 /* ============================================================================
- * MAYAT STUDY HUB v20.5 — SINGLE-SCREEN MOBILE PAEDIATRIC DOSING CALCULATOR
- * Preserves ALL 231 drugs & 656 indications (SA STG Mar 2026 + CHBAH Bara PICU
+ * MAYAT STUDY HUB v28.1 — SINGLE-SCREEN MOBILE PAEDIATRIC DOSING CALCULATOR
+ * Preserves ALL 210 drugs & 533 indications (SA STG Mar 2026 + CHBAH Bara PICU
  * + Epilepsy/Neuro Clinic + APLS 7e) in a sharp, single-screen ward workflow:
  *   1. Compact Patient Bar (Weight + Age with days | mos | yrs toggle)
  *   2. Smart Searchable Drug Picker with SA Brand Aliases & Category Groups
@@ -16,6 +16,8 @@
     ageVal: '3',
     ageUnit: 'years',       // 'days' | 'months' | 'years'
     heightCm: '',
+    egfr: '',
+    useIbw: false,
     showVitals: false,
     pickerOpen: false,
     pickerQuery: '',
@@ -205,7 +207,13 @@
   }
 
   function computeDrugDose(drug, ind) {
-    const wt = parseFloat(ui.weightKg);
+    const rawWt = parseFloat(ui.weightKg);
+    const activeIbw = (ui.useIbw && window.PATIENT_CTX && typeof window.PATIENT_CTX.calcIbw === 'function')
+      ? window.PATIENT_CTX.calcIbw(ui.heightCm)
+      : null;
+    const wt = activeIbw || rawWt;
+    const ibwApplied = !!(activeIbw && isFinite(rawWt) && rawWt > 0);
+    const ibwPrefix = ibwApplied ? `Calculated on IBW (${activeIbw} kg) • ` : '';
     const bsa = getBSA();
     if (!ind) return { status: 'awaiting', reason: 'Select an indication.' };
 
@@ -213,7 +221,7 @@
       const strata = getStgStrata(ind);
       const chosenStratum = autoPickStratum(strata, getAgeMonths());
       const stgRes = window.STG_MODULE.calculateDose(ind.stgDrugId, ind.stgIndId, {
-        weightKg: ui.weightKg,
+        weightKg: String(wt || ui.weightKg),
         ageMonths: getAgeMonths() != null ? String(Math.round(getAgeMonths())) : '',
         stratumId: chosenStratum
       });
@@ -225,9 +233,11 @@
           frequency: stgRes.frequency,
           maxSingleDose: stgRes.maxSingleDose,
           maxDailyDose: stgRes.maxDailyDose,
-          explanation: stgRes.explanation,
+          explanation: ibwPrefix + stgRes.explanation,
           capApplied: stgRes.capApplied,
           capNote: stgRes.capNote,
+          ibwApplied,
+          ibwKg: activeIbw,
           dosesPerDay: ind.dosesPerDay || 1,
           basis: ind.basis
         };
@@ -294,7 +304,11 @@
         frequency: `Continuous IV (${txtMin})`,
         maxSingleDose: ind.maxSingle || 'Titrate to clinical response',
         maxDailyDose: ind.maxDaily || 'Continuous infusion',
-        explanation: `${wt} kg × ${dMin}${dMax !== dMin ? '–' + dMax : ''} ${unit}/kg/min = ${txtMin} (= ${txtHr}).`,
+        explanation: `${ibwPrefix}${wt} kg × ${dMin}${dMax !== dMin ? '–' + dMax : ''} ${unit}/kg/min = ${txtMin} (= ${txtHr}).`,
+        ibwApplied,
+        ibwKg: activeIbw,
+        uncappedAdultWarn: wt > 40 && !ind.maxObj,
+        uncappedWarnNote: (wt > 40 && !ind.maxObj) ? '⚠ Weight > 40 kg with no structured adult ceiling — verify SA STG adult maximum dose before administering.' : '',
         dosesPerDay: 1,
         basis
       };
@@ -310,7 +324,11 @@
         frequency: 'Continuous IV infusion',
         maxSingleDose: ind.maxSingle || 'Titrate to effect',
         maxDailyDose: ind.maxDaily || 'Continuous infusion',
-        explanation: `${wt} kg × ${dMin}${dMax !== dMin ? '–' + dMax : ''} ${unit}/kg/hr = ${txtHr}.`,
+        explanation: `${ibwPrefix}${wt} kg × ${dMin}${dMax !== dMin ? '–' + dMax : ''} ${unit}/kg/hr = ${txtHr}.`,
+        ibwApplied,
+        ibwKg: activeIbw,
+        uncappedAdultWarn: wt > 40 && !ind.maxObj,
+        uncappedWarnNote: (wt > 40 && !ind.maxObj) ? '⚠ Weight > 40 kg with no structured adult ceiling — verify SA STG adult maximum dose before administering.' : '',
         dosesPerDay: 1,
         basis
       };
@@ -380,9 +398,17 @@
     const dailyTxt = Math.abs(dailyLo - dailyHi) < 0.001 ? `${fmtNum(dailyLo)} ${unit}/day` : `${fmtNum(dailyLo)}–${fmtNum(dailyHi)} ${unit}/day`;
 
     let extraCalc = '';
+    let ageContraWarn = '';
     if (drug.name.toLowerCase().includes('tilidine')) {
-      extraCalc = ` • Valoron Drops (2.5 mg/drop): ${Math.round(wt / 2.5)} drops/dose`;
+      const drops = Math.min(20, Math.round(wt / 2.5));
+      extraCalc = ` • Valoron Drops (2.5 mg/drop): ${drops} drops/dose (max 20 drops)`;
+      const ay = getAgeYears();
+      if (ay != null && ay < 2) {
+        ageContraWarn = '⛔ CONTRAINDICATED < 2 years (severe respiratory depression risk with Tilidine).';
+      }
     }
+    const uncappedAdultWarn = wt > 40 && !ind.maxObj;
+    const uncappedWarnNote = uncappedAdultWarn ? '⚠ Weight > 40 kg with no structured adult ceiling — verify SA STG adult maximum dose before administering.' : '';
 
     return {
       status: 'ok',
@@ -393,7 +419,12 @@
       maxDailyDose: ind.maxDaily || 'See reference',
       capApplied,
       capNote,
-      explanation: `${wt} kg × ${dMin}${dMax !== dMin ? '–' + dMax : ''} ${unit}/kg${basis === 'per_day' ? '/day ÷ ' + dpd + ' doses' : '/dose'} = ${singleTxt}/dose (${dailyTxt}).${extraCalc}`,
+      ibwApplied,
+      ibwKg: activeIbw,
+      uncappedAdultWarn,
+      uncappedWarnNote,
+      ageContraWarn,
+      explanation: `${ibwPrefix}${wt} kg × ${dMin}${dMax !== dMin ? '–' + dMax : ''} ${unit}/kg${basis === 'per_day' ? '/day ÷ ' + dpd + ' doses' : '/dose'} = ${singleTxt}/dose (${dailyTxt}).${extraCalc}`,
       dosesPerDay: dpd,
       basis
     };
@@ -406,11 +437,11 @@
     const bsa = getBSA();
     const hs = computeHollidaySegar(wt);
 
-    const ettSize = ageYr != null ? (ageYr < 1 ? '3.0–3.5 mm' : `${(4 + ageYr / 4).toFixed(1)} mm`) : '—';
+    const ettSize = ageYr != null ? (ageYr < 1 ? '3.0–3.5 mm' : `${Math.min(7.5, Math.round((3.5 + ageYr / 4) * 2) / 2)} mm`) : '—';
     const ettOral = ageYr != null && ageYr >= 1 ? `${(12 + ageYr / 2).toFixed(1)} cm` : (ageYr != null ? '9–11 cm' : '—');
     const minMap = ageMo != null ? (ageMo < 1 ? '45 mmHg' : (ageMo <= 12 ? '50–60 mmHg' : '60–80 mmHg')) : '—';
-    const bolus = isFinite(wt) && wt > 0 ? `${Math.round(wt * 10)}–${Math.round(wt * 20)} mL` : '—';
-    const defib = isFinite(wt) && wt > 0 ? `${Math.round(wt * 4)} J` : '—';
+    const bolus = isFinite(wt) && wt > 0 ? `${Math.min(500, Math.round(wt * 10))}–${Math.min(1000, Math.round(wt * 20))} mL` : '—';
+    const defib = isFinite(wt) && wt > 0 ? `${Math.min(200, Math.round(wt * 4))} J` : '—';
 
     return `
       <div class="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-sm space-y-2">
@@ -418,8 +449,8 @@
           <!-- Weight -->
           <div class="flex items-center gap-1.5">
             <label for="dcWeightInput" class="text-[11px] font-extrabold text-slate-600 uppercase">Wt</label>
-            <input id="dcWeightInput" type="number" step="0.1" min="0.4" max="150" value="${esc(ui.weightKg)}"
-                   oninput="DOSING_CALC.setField('weightKg', this.value, 'dcWeightInput')" placeholder="15"
+            <input id="dcWeightInput" type="number" inputmode="decimal" step="0.1" min="0.4" max="150" value="${esc(ui.weightKg)}"
+                   onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('weightKg', this.value, 'dcWeightInput')" placeholder="15"
                    class="w-16 sm:w-20 px-2 py-1 rounded-xl border-2 border-teal-500 bg-teal-50/40 text-sm font-black text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <span class="text-xs font-extrabold text-slate-500">kg</span>
           </div>
@@ -429,8 +460,8 @@
           <!-- Age + Compact days | mos | yrs Toggle -->
           <div class="flex items-center gap-1.5 flex-1 min-w-[185px]">
             <label for="dcAgeInput" class="text-[11px] font-extrabold text-slate-600 uppercase">Age</label>
-            <input id="dcAgeInput" type="number" step="1" min="0" max="365" value="${esc(ui.ageVal)}"
-                   oninput="DOSING_CALC.setField('ageVal', this.value, 'dcAgeInput')" placeholder="3"
+            <input id="dcAgeInput" type="number" inputmode="decimal" step="1" min="0" max="365" value="${esc(ui.ageVal)}"
+                   onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('ageVal', this.value, 'dcAgeInput')" placeholder="3"
                    class="w-14 px-2 py-1 rounded-xl border border-slate-300 bg-white text-sm font-black text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-extrabold">
               ${[['days', 'days'], ['months', 'mos'], ['years', 'yrs']].map(([k, lbl]) => `
@@ -440,11 +471,27 @@
             </div>
           </div>
 
+          <!-- eGFR (mL/min/1.73m²) -->
+          <div class="flex items-center gap-1">
+            <label for="dcEgfrInput" class="text-[10px] font-extrabold text-slate-500 uppercase">eGFR</label>
+            <input id="dcEgfrInput" type="number" inputmode="decimal" step="1" min="1" max="250" value="${esc(ui.egfr)}"
+                   onchange="DOSING_CALC.setField('egfr', this.value, 'dcEgfrInput')" placeholder="opt"
+                   class="w-14 px-1.5 py-1 rounded-xl border ${ui.egfr && Number(ui.egfr) < 60 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300 bg-white text-slate-900'} text-xs font-black text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+
           <button type="button" onclick="DOSING_CALC.toggleVitals()"
                   class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700 shrink-0">
             ${ui.showVitals ? 'Vitals ▴' : 'Vitals ▾'}
           </button>
         </div>
+        ${(() => {
+          const ob = window.PATIENT_CTX ? window.PATIENT_CTX.assessObesity(ui.weightKg, ui.heightCm) : null;
+          if (!ob || !ob.flagged) return '';
+          return `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <span>⚠ <strong>IBW / Obesity Guardrail:</strong> ${esc(ob.note)}</span>
+            ${ob.ibw ? `<button type="button" onclick="DOSING_CALC.applyIbw(${ob.ibw})" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[10px] font-extrabold shrink-0">Use IBW (${ob.ibw} kg)</button>` : ''}
+          </div>`;
+        })()}
 
         ${ui.showVitals ? `
           <div class="pt-2 border-t border-slate-100 space-y-2">
@@ -455,7 +502,7 @@
               <div class="px-2 py-1 rounded-lg bg-slate-50"><span class="text-slate-500 font-bold">Bolus:</span> <b class="text-slate-900">${bolus}</b></div>
               <div class="px-2 py-1 rounded-lg bg-slate-50 flex items-center gap-1">
                 <span class="text-slate-500 font-bold">Ht:</span>
-                <input id="dcHeightInput" type="number" step="1" min="30" max="200" value="${esc(ui.heightCm)}" oninput="DOSING_CALC.setField('heightCm', this.value, 'dcHeightInput')" placeholder="cm" class="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-bold" />
+                <input id="dcHeightInput" type="number" inputmode="decimal" step="1" min="30" max="200" value="${esc(ui.heightCm)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('heightCm', this.value, 'dcHeightInput')" placeholder="cm" class="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-bold" />
                 <span class="text-[10px] font-bold text-teal-800">${bsa ? bsa.toFixed(2) + 'm²' : ''}</span>
               </div>
             </div>
@@ -617,7 +664,32 @@
           ` : ''}
 
           ${ageWarning ? `<div class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-300 text-[11px] font-extrabold text-rose-900">⛔ ${esc(ageWarning)}</div>` : ''}
+          ${(() => {
+            const renal = (window.PATIENT_CTX && activeDrug && ui.egfr) ? window.PATIENT_CTX.checkRenalDrug(activeDrug.name, ui.egfr) : null;
+            if (!renal) return '';
+            const cls = renal.severity === 'critical' ? 'bg-rose-600 text-white border-rose-700' : 'bg-rose-50 text-rose-950 border-rose-300';
+            return `<div class="px-3 py-2 rounded-xl border ${cls} text-[11px] font-extrabold leading-snug">⚠ ${esc(renal.message)}</div>`;
+          })()}
+          ${(() => {
+            const neo = (window.PATIENT_CTX && activeDrug) ? window.PATIENT_CTX.checkNeonatalDrug(activeDrug.name, ui.ageVal, ui.ageUnit) : null;
+            if (!neo) return '';
+            const cls = neo.severity === 'critical'
+              ? 'bg-rose-600 text-white border-rose-700'
+              : (neo.severity === 'warning' ? 'bg-amber-50 text-amber-950 border-amber-300' : 'bg-teal-50 text-teal-950 border-teal-200');
+            return `<div class="px-3 py-2 rounded-xl border ${cls} text-[11px] font-extrabold leading-snug">${neo.severity === 'critical' ? '⛔' : '👶'} ${esc(neo.message)}</div>`;
+          })()}
+          ${(() => {
+            const ciAlerts = (window.PATIENT_CTX && activeDrug) ? window.PATIENT_CTX.checkContraindications(activeDrug.name) : [];
+            const infSafe = (window.PATIENT_CTX && activeDrug) ? window.PATIENT_CTX.getInfusionSafety(activeDrug.name) : null;
+            return [
+              ...ciAlerts.map(a => `<div class="px-3 py-2 rounded-xl bg-rose-600 text-white border border-rose-700 text-[11px] font-extrabold leading-snug">⛔ ${esc(a.message)}</div>`),
+              infSafe ? `<div class="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-950 leading-snug">💉 <strong>Infusion &amp; Flush Safety:</strong> ${esc(infSafe)}</div>` : ''
+            ].join('');
+          })()}
           ${activeDrug && activeDrug.safetyWarning ? `<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-950 leading-snug">⚠️ ${esc(activeDrug.safetyWarning)}</div>` : ''}
+          ${res.ageContraWarn ? `<div class="px-3 py-2 rounded-xl bg-rose-600 text-white border border-rose-700 text-[11px] font-extrabold leading-snug">${esc(res.ageContraWarn)}</div>` : ''}
+          ${res.uncappedAdultWarn ? `<div class="px-3 py-2 rounded-xl bg-amber-100 border border-amber-400 text-[11px] font-extrabold text-amber-950 leading-snug">${esc(res.uncappedWarnNote)}</div>` : ''}
+          ${res.ibwApplied ? `<div class="px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-300 text-[11px] font-extrabold text-teal-900">✓ Calculated on IBW (${esc(res.ibwKg)} kg)</div>` : ''}
           ${res.status === 'info_only' ? `
             <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-300 space-y-2.5">
               <div class="text-xs font-extrabold text-teal-950">Weight-Band / Fixed-Table Regimen — No Single mg/kg Formula</div>
@@ -634,6 +706,15 @@
 
         <!-- Pinned High-Contrast Live Administer Card -->
         ${res.status === 'info_only' ? '' : converter.pinnedHtml}
+        ${res.status === 'ok' ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-teal-50 border border-teal-200 text-xs">
+            <div class="space-y-0.5">
+              <div class="font-semibold text-teal-900">${(window.WARD_BEDS_MODULE && window.WARD_BEDS_MODULE.hasFlag('Renal') && activeDrug && activeDrug.renalAdjust) ? '⚠️ Renal Flag Active on Bed — Verify renal dose adjustment!' : 'Ready to prescribe for ' + esc(ui.weightKg) + ' kg' + (ui.useIbw ? ' (IBW)' : ' (Actual Wt)')}</div>
+              <div class="text-[10px] font-mono text-teal-800">${esc(activeInd && activeInd.doseText ? activeInd.doseText : '')} × ${esc(ui.weightKg)} kg${res && res.maxCapApplied ? ' (Adult/Max Cap Applied: ' + esc(res.maxCapApplied) + ')' : ''}</div>
+            </div>
+            <button type="button" onclick="DOSING_CALC.copyWardOrder()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px]">Copy Ward Order (mg / mL)</button>
+          </div>
+        ` : ''}
 
         <!-- SA STG vs Bara PICU / APLS 7e / Neurodev Clinic Protocol Variances -->
         ${activeDrug && Array.isArray(activeDrug.sourceVariances) && activeDrug.sourceVariances.length ? `
@@ -729,7 +810,7 @@
             </select>
             <div>
               <label class="text-[11px] font-extrabold text-slate-700">Dose (mcg/kg/min) • Typical: ${esc(ino.range)}</label>
-              <input id="dcInoDose" type="number" step="any" min="0" value="${esc(ui.inoDose)}" oninput="DOSING_CALC.setField('inoDose', this.value, 'dcInoDose')" class="w-full mt-0.5 px-3 py-2 rounded-xl border-2 border-teal-500 text-base font-black">
+              <input id="dcInoDose" type="number" inputmode="decimal" step="any" min="0" value="${esc(ui.inoDose)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('inoDose', this.value, 'dcInoDose')" class="w-full mt-0.5 px-3 py-2 rounded-xl border-2 border-teal-500 text-base font-black">
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 text-xs text-slate-700">
               <b>${esc(ino.dilution)}</b> • ${ino.concMcgMl} mcg/mL (÷ ${ino.divisor})
@@ -802,11 +883,11 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="text-[10px] font-bold text-slate-500">Actual Hb (g/dL)</label>
-                <input id="dcActHb" type="number" step="0.1" value="${esc(ui.actualHb)}" oninput="DOSING_CALC.setField('actualHb', this.value, 'dcActHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
+                <input id="dcActHb" type="number" inputmode="decimal" step="0.1" value="${esc(ui.actualHb)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('actualHb', this.value, 'dcActHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
               </div>
               <div>
                 <label class="text-[10px] font-bold text-slate-500">Desired Hb (g/dL)</label>
-                <input id="dcDesHb" type="number" step="0.1" value="${esc(ui.desiredHb)}" oninput="DOSING_CALC.setField('desiredHb', this.value, 'dcDesHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
+                <input id="dcDesHb" type="number" inputmode="decimal" step="0.1" value="${esc(ui.desiredHb)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('desiredHb', this.value, 'dcDesHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2 text-xs">
@@ -887,7 +968,7 @@
         <!-- Slim Single-Row Header + Sub-Tabs -->
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <h2 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">Paediatric Dosing Calculator</h2>
+            <div class="flex flex-wrap items-center gap-2"><h2 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">Paediatric Dosing Calculator</h2>${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG 5th Ed • Bara PICU • APLS 7e', 'Dec 2026') : ''}</div>
             <span class="px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[10px] font-extrabold">STG + Bara</span>
           </div>
           <div class="inline-flex rounded-xl bg-slate-200/80 p-0.5 gap-0.5">
@@ -931,6 +1012,24 @@
     refresh() { rerender(); },
     setSubTab(tab) { ui.subTab = tab; rerender(); },
     toggleVitals() { ui.showVitals = !ui.showVitals; rerender(); },
+    applyIbw(ibwVal) { ui.weightKg = String(ibwVal); ui.useIbw = true; rerender(); },
+    syncFromPatient(p) {
+      if (!p) return;
+      if (p.weightKg) ui.weightKg = String(p.weightKg);
+      if (p.ageVal) ui.ageVal = String(p.ageVal);
+      if (p.ageUnit) ui.ageUnit = p.ageUnit;
+      if (p.heightCm !== undefined) ui.heightCm = String(p.heightCm);
+      if (p.egfr !== undefined) ui.egfr = String(p.egfr);
+      if (typeof p.useIbw === 'boolean') ui.useIbw = p.useIbw;
+    },
+    resetFromPatient() {
+      ui.weightKg = '15';
+      ui.ageVal = '3';
+      ui.ageUnit = 'years';
+      ui.heightCm = '';
+      ui.egfr = '';
+      ui.useIbw = false;
+    },
     openPicker() { ui.pickerOpen = true; ui.pickerQuery = ''; rerender('dcPickerSearch'); },
     closePicker() { ui.pickerOpen = false; rerender(); },
     setField(key, val, focusId) {
@@ -955,6 +1054,30 @@
         window.STG_STOCK.resyncFromStg();
       }
       rerender();
+    },
+    setPatientParams(p) {
+      if (!p) return;
+      if (p.weightKg != null && Number.isFinite(Number(p.weightKg))) ui.weightKg = String(p.weightKg);
+      if (p.ageMonths != null && Number.isFinite(Number(p.ageMonths))) ui.ageMonths = String(p.ageMonths);
+    },
+    copyWardOrder() {
+      const drug = findDrug(ui.selectedDrugId);
+      const inds = (drug && drug.indications) || [];
+      const ind = inds[ui.selectedIndIdx] || inds[0];
+      const res = computeDrugDose(drug, ind);
+      if (!drug || !ind || res.status !== 'ok') return;
+      const single = res.targetVal != null ? res.targetVal : (res.singleMid != null ? res.singleMid : res.singleMin);
+      const unit = res.unit || ind.unit || 'mg';
+      const freq = ind.freq || (ind.dosesPerDay ? ind.dosesPerDay + 'x/day' : '');
+      let mlPart = '';
+      try {
+        const pinnedEl = document.querySelector('#dosingCalcRoot .text-2xl, #dosingCalcRoot .text-3xl');
+        if (pinnedEl && /ml/i.test(pinnedEl.textContent || '')) mlPart = ' (' + pinnedEl.textContent.trim() + ')';
+      } catch (e) {}
+      const orderText = `${drug.name} (${ui.weightKg} kg): ${single} ${unit}${mlPart} ${ind.route || ''} ${freq} — ${ind.indication || ''}`.replace(/\s+/g, ' ').trim();
+      try { navigator.clipboard.writeText(orderText); } catch (e) {}
+      if (window.HUB && window.HUB.showToast) window.HUB.showToast('Copied: ' + orderText);
+      return orderText;
     },
     selectInotrope(id) {
       ui.inoDrug = id;
