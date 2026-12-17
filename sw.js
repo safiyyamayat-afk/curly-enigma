@@ -1,5 +1,5 @@
 /* Mayat Study Hub v29.0 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v30.8';
+const CACHE_VERSION = 'mayat-hub-v31.0';
 
 const CORE_PRECACHE = [
   './',
@@ -15,20 +15,23 @@ const CORE_PRECACHE = [
   './assets/img/naushad-family-hero.webp?v=25.0',
   './assets/img/mode-home.webp',
   './assets/img/mode-work.webp',
-  './assets/js/ward-beds-module.js?v=30.8',
-  './assets/data/hub-neonatal-resus-addon.js?v=30.8',
-  './assets/js/patient-context.js?v=30.8',
-  './assets/js/bedside-scores-module.js?v=30.8',
-  './assets/js/biostats-ebm-module.js?v=30.8',
-  './assets/data/hub-lab-ddx.js?v=30.8',
-  './assets/data/hub-easy-paeds-pathophys.js?v=30.8',
-  './assets/data/hub-study-guide-v29.js?v=30.8',
-  './assets/js/study-guide-engine.js?v=30.8',
-  './assets/js/smart-search-engine.js?v=30.8',
-  './assets/data/hub-neonatology-v30.js?v=30.8',
-  './assets/js/neonatal-module.js?v=30.8',
-  './assets/js/wits-mmed-module.js?v=30.8',
-  './assets/css/wits-mmed.css?v=30.8'
+  './assets/js/ward-beds-module.js?v=31.0',
+  './assets/data/hub-neonatal-resus-addon.js?v=31.0',
+  './assets/js/patient-context.js?v=31.0',
+  './assets/js/bedside-scores-module.js?v=31.0',
+  './assets/js/biostats-ebm-module.js?v=31.0',
+  './assets/data/hub-lab-ddx.js?v=31.0',
+  './assets/data/hub-easy-paeds-pathophys.js?v=31.0',
+  './assets/data/hub-study-guide-v29.js?v=31.0',
+  './assets/js/study-guide-engine.js?v=31.0',
+  './assets/js/unified-topic-view.js?v=31.0',
+  './assets/data/hub-stg-eml.js?v=31.0',
+  './assets/js/smart-search-engine.js?v=31.0',
+  './assets/js/cockpit-ux.js?v=31.0',
+  './assets/data/hub-neonatology-v30.js?v=31.0',
+  './assets/js/neonatal-module.js?v=31.0',
+  './assets/js/wits-mmed-module.js?v=31.0',
+  './assets/css/wits-mmed.css?v=31.0'
 ];
 
 self.addEventListener('install', (event) => {

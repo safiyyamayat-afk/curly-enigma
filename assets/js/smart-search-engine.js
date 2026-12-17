@@ -21,7 +21,7 @@
 
   const CLINICAL_SYNONYMS = [
     // Lab markers & enzymes
-    ['alp', 'alkaline phosphatase', 'hyperphosphatasaemia', 'rickets', 'osteopenia', 'cholestasis', 'bth'],
+    ['alp', 'alk phos', 'alkphos', 'alkaline phosphatase', 'hyperphosphatasaemia', 'transient hyperphosphatasaemia', 'rickets', 'osteopenia', 'cholestasis', 'bth'],
     ['ggt', 'gamma gt', 'cholestasis', 'biliary atresia', 'conjugated bilirubin'],
     ['alt', 'ast', 'transaminitis', 'transaminases', 'lft', 'lfts', 'liver enzymes', 'hepatitis'],
     ['bilirubin', 'tsb', 'jaundice', 'icterus', 'yellow', 'hyperbilirubinaemia', 'phototherapy', 'kernicterus'],
@@ -62,7 +62,10 @@
     ['seizure', 'seizures', 'fits', 'convulsion', 'status epilepticus', 'epilepsy', 'infantile spasms', 'west'],
     ['stridor', 'croup', 'epiglottitis', 'laryngomalacia', 'westley', 'barking cough'],
     ['asthma', 'wheeze', 'bronchospasm', 'pram', 'gina', 'salbutamol', 'ipratropium'],
-    ['bronchiolitis', 'rsv', 'pneumonia', 'cap', 'empyema', 'pibo', 'bronchiectasis'],
+    ['pneumonia', 'cap', 'lrti', 'community acquired pneumonia', 'pjp', 'pcp', 'pneumocystis', 'empyema', 'pleural effusion', 'consolidation'],
+    ['bronchiolitis', 'rsv', 'viral wheeze', 'pibo', 'bronchiectasis'],
+    ['meningitis', 'lp', 'lumbar puncture', 'csf', 'bacterial meningitis', 'encephalitis'],
+    ['sepsis', 'septic shock', 'bacteraemia', 'sir', 'sirs', 'empiric antibiotics'],
     ['chd', 'congenital heart', 'tof', 'tetralogy', 'tet spell', 'vsd', 'asd', 'avsd', 'pda', 'tga', 'coa', 'coarctation', 'svt', 'adenosine'],
     ['palf', 'acute liver failure', 'liver failure', 'nac', 'acetylcysteine', 'impila', 'wilson'],
     ['cah', 'congenital adrenal hyperplasia', 'adrenal crisis', 'hydrocortisone', '21 hydroxylase'],
@@ -699,6 +702,38 @@
       });
     }
 
+    // 14. Personal Ward Pearls (mayat_ward_pearls_v1)
+    try {
+      const rawPearls = localStorage.getItem('mayat_ward_pearls_v1');
+      const pearls = rawPearls ? JSON.parse(rawPearls) : [];
+      if (Array.isArray(pearls)) {
+        pearls.forEach(p => {
+          if (!p || !p.text) return;
+          const t = p.topic || p.view || 'Ward Pearl';
+          const title = 'Ward Pearl: ' + t;
+          const body = String(p.text || '');
+          const _t = norm(title);
+          const _k = norm(t + ' pearl consultant note ' + (p.view || ''));
+          const _b = norm(body);
+          docs.push({
+            id: p.id || ('pearl-' + Math.random().toString(36).slice(2, 8)),
+            cat: 'notes',
+            badge: 'My Ward Pearl',
+            title,
+            sub: 'Personal Ward Teaching Note',
+            rawText: body,
+            body,
+            action: `if(window.UNIFIED_TOPIC_VIEW){UNIFIED_TOPIC_VIEW.open('${escJsAttr(t)}');}SMART_SEARCH.close();`,
+            _title: _t,
+            _kw: _k,
+            _body: _b,
+            _titleWords: _t.split(' ').filter(Boolean),
+            _kwWords: _k.split(' ').filter(Boolean)
+          });
+        });
+      }
+    } catch (e) {}
+
     _index = docs;
     _indexSig = sig;
     return _index;
@@ -774,9 +809,17 @@
       else return 0;
     }
 
-    // Slight priority boost for Instant Lab/DDx cards & Workbenches when relevant
-    if (doc.cat === 'ddx' && doc.cardRef) score += 65;
-    if (doc.cat === 'tools') score += 8;
+    // v31.0 Clinical Priority Hierarchy: Lab DDx & SA STG/Notes always outrank MCQs
+    if (doc.cat === 'ddx' && doc.cardRef) score += 85;
+    else if (doc.cat === 'ddx') score += 40;
+    else if (doc.cat === 'guidelines') score += 48;
+    else if (doc.cat === 'notes') {
+      score += 36;
+      const b = String(doc.badge || '').toLowerCase();
+      if (b.includes('sa stg') || b.includes('nelson') || b.includes('registrar') || b.includes('ward pearl')) score += 16;
+    } else if (doc.cat === 'drugs') score += 22;
+    else if (doc.cat === 'tools') score += 18;
+    else if (doc.cat === 'mcqs') score = Math.max(1, score - 18);
 
     return score;
   }
@@ -1014,7 +1057,25 @@
         ${pq.coreTokens.length && pq.corePhrase !== pq.clean ? `<div class="text-[10px] text-teal-700 font-medium">Understood: <b>${esc((pq.direction ? pq.direction + ' ' : '') + pq.corePhrase)}</b></div>` : ''}
       </div>`;
 
+    if (window.COCKPIT_UX && typeof window.COCKPIT_UX.trackSearch === 'function') {
+      window.COCKPIT_UX.trackSearch(raw);
+    }
+
     const showCat = (c) => _activeCat === 'all' || _activeCat === c;
+
+    // v31.0 Unified Topic View Launcher (consolidates STG + Lab DDx + Notes + Dosing + MCQs in 1 screen)
+    if (counts.all > 0 && window.UNIFIED_TOPIC_VIEW) {
+      const stgTotal = stg.sections.length + stg.pathways.length + bg.length;
+      html += `
+        <div class="rounded-xl bg-slate-900 text-white px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <div class="min-w-0">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-300">Unified Clinical Topic View</div>
+            <div class="text-xs font-bold text-white truncate">"${esc(raw.trim())}" <span class="font-normal text-slate-300">• STG (${stgTotal + counts.guidelines}) • DDx (${counts.ddx}) • Notes (${counts.notes}) • Drugs (${counts.drugs}) • MCQs (${counts.mcqs})</span></div>
+          </div>
+          <button type="button" data-search-item="1" onclick="UNIFIED_TOPIC_VIEW.open('${escJsAttr(raw.trim())}')" class="shrink-0 px-3 py-1.5 rounded-lg bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold transition">Open Unified View →</button>
+        </div>`;
+    }
+
     html += renderInstantAnswersBlock(raw);
 
     // Top Integrated Study Guide v29.0 Card OR On-Demand Generator Banner (Rules 2 & 5)
@@ -1068,54 +1129,100 @@
         </div>`;
     }
 
-    const renderGroup = (catKey, heading, colorClass, limit, skipId) => {
+    const badgeColor = (cat) => {
+      if (cat === 'ddx') return 'bg-amber-100 text-amber-900';
+      if (cat === 'guidelines') return 'bg-teal-100 text-teal-900';
+      if (cat === 'notes') return 'bg-indigo-100 text-indigo-900';
+      if (cat === 'drugs') return 'bg-emerald-100 text-emerald-900';
+      if (cat === 'tools') return 'bg-sky-100 text-sky-900';
+      return 'bg-slate-100 text-slate-700';
+    };
+
+    const renderGroup = (catKey, heading, colorClass, limit, skipId, collapsible) => {
       if (!showCat(catKey)) return '';
       const list = items.filter(x => x.doc.cat === catKey && x.doc.id !== skipId).slice(0, _activeCat === catKey ? 18 : limit);
       if (!list.length) return '';
+      const rows = list.map(({ doc }) => {
+        const snip = makeSnippet(doc.rawText || doc.body, pq);
+        return `
+          <button type="button" data-search-item="1" onclick="${doc.action}" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-slate-100 focus:bg-teal-50 focus:outline-none transition block border border-transparent hover:border-slate-200">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-900 truncate">${esc(doc.title)}</span>
+              <span class="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded ${badgeColor(doc.cat)}">${esc(doc.badge)}</span>
+            </div>
+            ${doc.sub ? `<div class="text-[10px] font-semibold text-teal-800 mt-0.5 truncate">Opens → ${esc(doc.sub)}</div>` : ''}
+            ${snip ? `<div class="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">${snip}</div>` : ''}
+          </button>`;
+      }).join('');
+      if (collapsible && _activeCat === 'all') {
+        return `
+          <details class="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-1.5">
+            <summary class="cursor-pointer text-[10px] font-extrabold uppercase ${colorClass} select-none py-0.5">${heading} — Tap to expand</summary>
+            <div class="space-y-0.5 mt-1.5">${rows}</div>
+          </details>`;
+      }
       return `
         <div>
           <div class="text-[10px] font-extrabold uppercase ${colorClass} mb-1">${heading}</div>
-          <div class="space-y-0.5">
-            ${list.map(({ doc }) => {
-              const snip = makeSnippet(doc.rawText || doc.body, pq);
-              return `
-                <button type="button" data-search-item="1" onclick="${doc.action}" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 focus:bg-teal-50 focus:outline-none transition block">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-900 truncate">${esc(doc.title)}</span>
-                    <span class="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(doc.badge)}</span>
-                  </div>
-                  ${snip ? `<div class="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">${snip}</div>` : ''}
-                </button>`;
-            }).join('')}
-          </div>
+          <div class="space-y-0.5">${rows}</div>
         </div>`;
     };
 
-    html += renderGroup('ddx', 'Quick Clinical Differentials & Lab Guides', 'text-amber-800', 4, topInstant ? topInstant.doc.id : null);
-    html += renderGroup('tools', 'Clinical Workbenches & Calculators', 'text-sky-800', 4);
-    html += renderGroup('drugs', '210-Drug Dosing Formulary (Click to Dose)', 'text-emerald-800', 5);
-
-    // STG & Blood Gas Results
+    // SHELF 1: SA Paediatric STG & EML + Blood Gas Lab (ALWAYS #1 for conditions)
     if (showCat('guidelines') && (stg.sections.length || stg.pathways.length || bg.length)) {
-      html += `<div><div class="text-[10px] font-extrabold uppercase text-teal-800 mb-1">SA Paediatric STG &amp; EML + Blood Gas Lab</div><div class="space-y-0.5">`;
+      html += `<div class="rounded-xl border border-teal-200 bg-teal-50/40 p-2">
+        <div class="text-[10px] font-extrabold uppercase text-teal-900 mb-1">1. SA Paediatric STG &amp; EML (Mar 2026) + Blood Gas Lab</div>
+        <div class="space-y-1">`;
       stg.sections.forEach(s => {
-        html += `<button type="button" data-search-item="1" onclick="STG_MODULE.openDrawer('section','${esc(s.id)}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-teal-50 text-xs font-semibold"><b>SA STG Sec ${esc(s.sectionNum)}:</b> ${esc(s.title)} <span class="text-[10px] text-slate-500">(p.${esc(s.stgPageStart)})</span></button>`;
+        const sSnip = s.summary ? `<div class="text-[11px] text-slate-600 line-clamp-2 mt-0.5">${esc(String(s.summary).slice(0, 160))}</div>` : '';
+        html += `<button type="button" data-search-item="1" onclick="STG_MODULE.openDrawer('section','${escJsAttr(s.id)}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-teal-50 border border-teal-100 block">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-900 truncate">Sec ${esc(s.sectionNum)}: ${esc(s.title)}</span>
+            <span class="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-teal-700 text-white">SA STG p.${esc(s.stgPageStart || '')}</span>
+          </div>
+          ${sSnip}
+        </button>`;
       });
       stg.pathways.forEach(pw => {
-        html += `<button type="button" data-search-item="1" onclick="STG_MODULE.openDrawer('pathway','${esc(pw.id)}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-xs font-semibold"><b>STG Pathway Sec ${esc(pw.stgSection)}:</b> ${esc(pw.title)}</button>`;
+        html += `<button type="button" data-search-item="1" onclick="STG_MODULE.openDrawer('pathway','${escJsAttr(pw.id)}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-100 block">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-900 truncate">${esc(pw.title)}</span>
+            <span class="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-700 text-white">STG Pathway ${esc(pw.stgSection)}</span>
+          </div>
+        </button>`;
       });
       bg.forEach(b => {
-        html += `<button type="button" data-search-item="1" onclick="BLOOD_GAS_MODULE.openFromSearch('${esc(b.type)}','${esc(b.id || '')}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 text-xs font-semibold"><b>Blood Gas:</b> ${esc(b.title)} <span class="text-[10px] text-slate-500">(${esc(b.sub)})</span></button>`;
+        html += `<button type="button" data-search-item="1" onclick="BLOOD_GAS_MODULE.openFromSearch('${escJsAttr(b.type)}','${escJsAttr(b.id || '')}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-cyan-50 border border-cyan-100 block">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-900 truncate">${esc(b.title)}</span>
+            <span class="shrink-0 text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-cyan-700 text-white">Blood Gas</span>
+          </div>
+          <div class="text-[10px] text-slate-600">${esc(b.sub || '')}</div>
+        </button>`;
       });
       html += `</div></div>`;
     }
+
+    // SHELF 2: Study Notes, Nelson 7e, Neonatology & Registrar Manual (ALWAYS ABOVE MCQs!)
+    html += renderGroup('notes', '2. Study Notes, Nelson 7e, Neonatology & Ward Pearls', 'text-indigo-800', 7);
+
+    // SHELF 3: Quick Clinical Differentials & Lab Guides
+    html += renderGroup('ddx', '3. Lab Differentials & Bedside Approaches', 'text-amber-800', 5, topInstant ? topInstant.doc.id : null);
+
+    // SHELF 4: APLS, Protocols & Emergency Guides
+    html += renderGroup('guidelines', '4. APLS, Protocols & Emergency Guides', 'text-rose-800', 5);
+
+    // SHELF 5: Clinical Workbenches & Calculators
+    html += renderGroup('tools', '5. Clinical Workbenches & Calculators', 'text-sky-800', 4);
+
+    // SHELF 6: Dosing Formulary & SA STG Drugs
+    html += renderGroup('drugs', '6. Dosing Formulary (Click to Dose)', 'text-emerald-800', 5);
     if (showCat('drugs') && stg.drugs.length) {
-      html += `<div><div class="text-[10px] font-extrabold uppercase text-emerald-700 mb-1">SA STG &amp; EML Drug Directory</div><div class="space-y-0.5">${stg.drugs.map(dr => `<button type="button" data-search-item="1" onclick="STG_MODULE.openDrawer('drug','${esc(dr.id)}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-xs font-semibold"><b>${esc(dr.genericName)}</b> — <span class="text-slate-600">${esc(dr.drugClass)}</span></button>`).join('')}</div></div>`;
+      html += `<div><div class="text-[10px] font-extrabold uppercase text-emerald-700 mb-1">SA STG &amp; EML Drug Directory</div><div class="space-y-0.5">${stg.drugs.map(dr => `<button type="button" data-search-item="1" onclick="STG_MODULE.openDrawer('drug','${escJsAttr(dr.id)}');SMART_SEARCH.close();" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-xs font-semibold"><b>${esc(dr.genericName)}</b> — <span class="text-slate-600">${esc(dr.drugClass)}</span></button>`).join('')}</div></div>`;
     }
 
-    html += renderGroup('guidelines', 'APLS, Protocols & Emergency Guides', 'text-rose-800', 4);
-    html += renderGroup('notes', 'Study Notes, ERN Chapters, Nelson & Registrar Manual', 'text-indigo-800', 6);
-    html += renderGroup('mcqs', `Related MCQs (${counts.mcqs} matches)`, 'text-slate-600', 5);
+    // SHELF 7: Practice MCQs (ALWAYS BELOW STUDY NOTES — collapsible in All view so they never drown out notes)
+    html += renderGroup('mcqs', `7. Practice MCQs (${counts.mcqs} matches)`, 'text-slate-600', 6, null, true);
 
     box.innerHTML = html;
     box.classList.remove('hidden');

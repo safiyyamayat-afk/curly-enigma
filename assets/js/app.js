@@ -1918,7 +1918,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v30.8 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v31.0 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -10828,7 +10828,7 @@ create policy "Users manage own progress only"
           if (!document.getElementById('wits-mmed-fallback-loader')) {
             const sc = document.createElement('script');
             sc.id = 'wits-mmed-fallback-loader';
-            sc.src = './assets/js/wits-mmed-module.js?v=30.8';
+            sc.src = './assets/js/wits-mmed-module.js?v=31.0';
             sc.onload = () => { if (currentView === 'wits-mmed') render(); };
             document.body.appendChild(sc);
           }

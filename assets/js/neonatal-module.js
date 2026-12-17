@@ -1184,7 +1184,7 @@
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-xl font-black text-slate-900">Neonatology Hub <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 align-middle">SA STG Ch. 19 First</span></h2>
-              ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 19 (Mar 2026) • Gomella\'s 8e Depth', 'v30.8') : ''}
+              ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 19 (Mar 2026) • Gomella\'s 8e Depth', 'v31.0') : ''}
             </div>
             <p class="text-xs text-slate-500 mt-0.5">Unified SA STG-First Neonatology Reference • SI Units First (mmol/L, µmol/L, kPa) • Conditions, On-Call, DR/Preterm, Procedures, Formulary &amp; 7 Calculator Suites</p>
           </div>
