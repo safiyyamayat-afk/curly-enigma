@@ -1,4 +1,4 @@
-/* Mayat Study Hub v28.3 — Intelligent Unified Clinical Search Engine
+/* Mayat Study Hub v29.0 — Intelligent Unified Clinical Search Engine
  * Natural-language intent parsing, directional lab recognition, 110+ SA paediatric clinical synonyms,
  * typo tolerance, highlighted snippets, category filters, and 100% unified indexing across all 18 data files.
  */
@@ -247,9 +247,12 @@
   function computeDataSig() {
     return [
       window.HUB_LAB_DDX ? window.HUB_LAB_DDX.length : 0,
+      window.STUDY_GUIDE_ENGINE ? window.STUDY_GUIDE_ENGINE.getAllEntries().length : 0,
+      window.HUB_EASY_PAEDS_PATHOPHYS && window.HUB_EASY_PAEDS_PATHOPHYS.topics ? window.HUB_EASY_PAEDS_PATHOPHYS.topics.length : 0,
       window.HUB_DB && window.HUB_DB.questions ? window.HUB_DB.questions.length : 0,
       window.HUB_DB && window.HUB_DB.study_notes ? window.HUB_DB.study_notes.length : 0,
       window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs ? window.HUB_DOSING_FORMULARY.drugs.length : 0,
+      window.HUB_NEONATOLOGY_V30 && window.HUB_NEONATOLOGY_V30.conditions ? window.HUB_NEONATOLOGY_V30.conditions.length : 0,
       window.HUB_CURATED ? Object.keys(window.HUB_CURATED).length : 0,
       window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections ? window.HUB_NELSON_7E.sections.length : 0,
       window.HUB_STG_EML ? 1 : 0,
@@ -298,6 +301,45 @@
       doc._kwWords = doc._kw.split(/\s+/).filter(w => w.length >= 3);
       docs.push(doc);
     };
+
+    // 0. Integrated 8-Section Study Guide Entries (v29.0 Pre-Authored + Saved On-Demand)
+    if (window.STUDY_GUIDE_ENGINE && typeof window.STUDY_GUIDE_ENGINE.getAllEntries === 'function') {
+      window.STUDY_GUIDE_ENGINE.getAllEntries().forEach(entry => {
+        const s = entry.standard || {};
+        const d = entry.deepDive || {};
+        const bodyStr = [s.overview, s.pathophysiology, s.presentation, s.diagnosis, s.management, s.redFlags, d.pathophysiology, d.management, (entry.quickGuide || []).join(' ')].filter(Boolean).join(' ');
+        add({
+          cat: 'notes',
+          badge: entry.autoDeepDive ? 'Study Guide • Deep Dive' : 'Study Guide (8-Sec)',
+          id: entry.id,
+          title: entry.title,
+          sub: entry.specialty_id,
+          kw: (entry.aliases || []).join(' ') + ' ' + entry.specialty_id + ' study guide pathophysiology',
+          body: bodyStr,
+          rawText: s.overview || s.pathophysiology || '',
+          sgRef: entry,
+          action: `STUDY_GUIDE_ENGINE.openEntryModal('${esc(entry.id)}')`
+        });
+      });
+    }
+
+    // 0b. Easy Paediatrics (2011) Foundational Pathophysiology Topics (triggers instant 8-Section Study Guide generation!)
+    if (window.HUB_EASY_PAEDS_PATHOPHYS && Array.isArray(window.HUB_EASY_PAEDS_PATHOPHYS.topics)) {
+      window.HUB_EASY_PAEDS_PATHOPHYS.topics.forEach(t => {
+        add({
+          cat: 'notes',
+          badge: 'Pathophysiology → Generate Guide',
+          id: t.id,
+          title: t.title,
+          sub: `${t.chapterName} (p.${t.page})`,
+          kw: `${t.title} ${t.chapterName} ${t.specialty_id} pathophysiology mechanism`,
+          body: t.pathophys,
+          rawText: t.pathophys,
+          epTopicRef: t,
+          action: `STUDY_GUIDE_ENGINE.generateAndOpen('${esc(t.title)}')`
+        });
+      });
+    }
 
     // 1. Instant Lab & Clinical DDx Cards (hub-lab-ddx.js)
     (window.HUB_LAB_DDX || []).forEach(card => {
@@ -603,6 +645,40 @@
       });
     });
 
+
+    // 19. SA STG-First Neonatology Hub v30.0 (Conditions, On-Call, Perinatal, Procedures, Formulary)
+    const neoV30 = window.HUB_NEONATOLOGY_V30;
+    if (neoV30) {
+      const addNeo = (id, cat, badge, title, subtitle, text, action) => {
+        add({ id, cat, badge, title, sub: subtitle, kw: title + ' neonatal neonate newborn nicu stg ch 19 ' + subtitle, body: text, rawText: text, action });
+      };
+      (neoV30.conditions || []).forEach(c => {
+        addNeo('neo-cond-' + c.id, 'guidelines', 'Neonatology [SA STG]', c.title, `${c.stgRef} • ${c.category}`,
+          [c.overview && c.overview.standard, c.management && c.management.standard, c.dosing && c.dosing.standard, (c.keywords || []).join(' '), (c.quickGuide || []).join(' ')].filter(Boolean).join(' '),
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.openCondition('${c.id}');SMART_SEARCH.close();`);
+      });
+      (neoV30.onCallProblems || []).forEach(o => {
+        addNeo('neo-oc-' + o.id, 'guidelines', 'Neonatal On-Call', 'On-Call: ' + o.title, `${o.urgency} • SA STG Ch. 19 + Gomella's`,
+          (o.immediateActions || []).join(' ') + ' ' + (o.differentials || []).join(' ') + ' ' + (o.escalation || ''),
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.setSection('oncall');SMART_SEARCH.close();`);
+      });
+      (neoV30.perinatalCare || []).forEach(p => {
+        addNeo('neo-peri-' + p.id, 'guidelines', 'Perinatal / Preterm', p.title, 'SA STG Ch. 19 Delivery Room & Preterm Care',
+          (p.summary || '') + ' ' + (p.points || []).join(' '),
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.setSection('perinatal');SMART_SEARCH.close();`);
+      });
+      (neoV30.procedures || []).forEach(pr => {
+        addNeo('neo-proc-' + pr.id, 'tools', 'Neonatal Procedure', pr.title, 'Step-by-Step SA Hospital Procedure',
+          [pr.indications, pr.landmarks, (pr.steps || []).join(' ')].filter(Boolean).join(' '),
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.setSection('procedures');SMART_SEARCH.close();`);
+      });
+      (neoV30.formulary || []).forEach(d => {
+        addNeo('neo-drug-' + d.id, 'drugs', 'Neonatal Drug [SA STG]', d.name + ' (Neonatal)', `${d.level} • ${d.route}`,
+          `${d.indication} ${d.stratifiedDosing} ${d.duration} ${d.adverseTdm} ${d.contraindications}`,
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.openDrug('${d.name.replace(/'/g, '')}');SMART_SEARCH.close();`);
+      });
+    }
+
     _index = docs;
     _indexSig = sig;
     return _index;
@@ -759,6 +835,103 @@
     return { pq, items: scored, stg, bg };
   }
 
+
+  // v30.0 INSTANT ANSWER ENGINE: Immediate Tool/Calculator Launch + Live Drug Dose Cards
+  const INSTANT_TOOLS = [
+    { id: 'dosing-calc', title: 'Paediatric & Neonatal Dosing Calculator', sub: 'Weight-based mg/kg, stock mL, renal & SA STG guardrails', keys: ['dosing calculator', 'dose calculator', 'drug calculator', 'dosing', 'formulary calculator', 'mg/kg'], action: "HUB.navigate('dosing-calculator'); SMART_SEARCH.close();" },
+    { id: 'neo-hub', title: 'Neonatology Hub (SA STG Ch. 19 First)', sub: 'Conditions, On-Call, DR/Preterm, Procedures, Formulary & 7 Calculators', keys: ['neonatology', 'neonatal hub', 'nicu', 'newborn', 'neonate'], action: "HUB.navigate('neonatal-workbench'); SMART_SEARCH.close();" },
+    { id: 'neo-jaundice', title: 'Neonatal Jaundice / Phototherapy & Exchange Calculator', sub: 'SA STG Ch. 19.2.1 (Horn et al.) SI µmol/L thresholds', keys: ['jaundice calculator', 'bilirubin calculator', 'phototherapy', 'exchange transfusion', 'tsb'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('bilirubin'); SMART_SEARCH.close();" },
+    { id: 'neo-gir', title: 'Neonatal Fluids, GIR, Dextrose Mixer & Feeds Calculator', sub: 'TFI mL/kg/d, GIR mg/kg/min, Dextrose mixing, Enteral feeds & UOP', keys: ['gir', 'gir calculator', 'dextrose mixer', 'neonatal fluids', 'enteral feeds', 'urine output'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('fluids'); SMART_SEARCH.close();" },
+    { id: 'neo-resus', title: 'Neonatal Airway, Resuscitation & Lines (ETT / UVC / UAC)', sub: 'SA STG Ch. 19.1 Adrenaline, Bolus, ETT size/depth & UVC/UAC', keys: ['neonatal resus', 'ett', 'uvc', 'uac', 'umbilical', 'resuscitation calculator'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('resus'); SMART_SEARCH.close();" },
+    { id: 'neo-thompson', title: 'Thompson HIE Score & Cooling Eligibility [SA STG 19.6.1]', sub: '9-item SA STG Thompson Score (0–22) + 72h cooling criteria', keys: ['thompson', 'thompson score', 'hie score', 'cooling', 'sarnat'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('scores','thompson'); SMART_SEARCH.close();" },
+    { id: 'neo-apgar-ballard', title: 'Apgar, New Ballard GA, NAS Finnegan & N-PASS Pain Scores', sub: 'Interactive neonatal bedside clinical scoring suite', keys: ['apgar', 'ballard', 'new ballard', 'finnegan', 'nas score', 'n-pass', 'neonatal pain'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('scores','apgar'); SMART_SEARCH.close();" },
+    { id: 'neo-resp', title: 'Neonatal OI, A–a Gradient, P/F, Silverman-Anderson & Downes', sub: 'SI kPa/mmHg oxygenation indices & respiratory distress scores', keys: ['oxygenation index', 'oi calculator', 'a-a gradient', 'silverman', 'downes', 'p/f ratio'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('resp'); SMART_SEARCH.close();" },
+    { id: 'neo-growth', title: 'Neonatal PMA, Corrected Age & Growth Velocity (g/kg/day)', sub: 'GA/PMA, % weight loss & daily weight gain calculator', keys: ['pma', 'corrected age', 'weight loss', 'weight gain', 'g/kg/day'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('growth'); SMART_SEARCH.close();" },
+    { id: 'neo-drugconv', title: 'Neonatal Drug Volume & Continuous Infusion Converter', sub: 'mg/kg → mL vial converter + mcg/kg/min ↔ mL/hr with 10-fold guards', keys: ['infusion calculator', 'infusion converter', 'mcg/kg/min', 'ml/hr', 'vial converter', 'stock converter'], action: "HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openCalc('drugconv'); SMART_SEARCH.close();" },
+    { id: 'crash-card', title: 'Paediatric Crash Card & Resuscitation Tape (APLS 7e)', sub: 'Weight-based RSI, arrest drugs, defibrillation & blood products', keys: ['crash card', 'apls', 'resus tape', 'rsi', 'defib', 'cardiac arrest'], action: "HUB.navigate('crash-card'); SMART_SEARCH.close();" },
+    { id: 'fluids-dka', title: 'IV Fluids, Holliday-Segar & RMMCH/SA DKA Calculator', sub: 'Maintenance, deficit, shock bolus & DKA insulin/potassium engine', keys: ['fluids calculator', 'dka calculator', 'holliday', 'maintenance fluids', 'dka'], action: "HUB.navigate('fluids-dka'); SMART_SEARCH.close();" },
+    { id: 'blood-gas', title: 'SA Blood Gas Interpreter (kPa & mmHg)', sub: 'Acid-base, Winters, anion gap, delta ratio & neonatal gas', keys: ['blood gas', 'abg', 'vbg', 'anion gap', 'acidosis'], action: "HUB.navigate('blood-gas'); SMART_SEARCH.close();" },
+    { id: 'ventilators', title: 'Paediatric & Neonatal Ventilator Workbench', sub: 'Initial settings, tidal volume, OI & troubleshooting', keys: ['ventilator', 'ventilation', 'cpap', 'peep', 'pip'], action: "HUB.navigate('ventilators'); SMART_SEARCH.close();" },
+    { id: 'stg-eml', title: 'SA Paediatric STG & EML (Mar 2026) Browser', sub: 'Full South African Hospital Level Standard Treatment Guidelines', keys: ['stg', 'eml', 'sa stg', 'standard treatment'], action: "HUB.navigate('stg-eml'); SMART_SEARCH.close();" },
+    { id: 'growth-bp', title: 'Growth Percentiles & Paediatric BP Calculator', sub: 'WHO Z-scores, mid-parental height & BP centiles', keys: ['growth chart', 'bp calculator', 'blood pressure', 'z score', 'centile'], action: "HUB.navigate('growth-bp'); SMART_SEARCH.close();" }
+  ];
+
+  function resolveInstantAnswers(raw) {
+    const q = String(raw || '').trim().toLowerCase();
+    if (q.length < 2) return { tools: [], neoDrugs: [], paedDrugs: [] };
+
+    // 1. Match Instant Tools / Calculators
+    const tools = INSTANT_TOOLS.filter(t =>
+      t.keys.some(k => q.includes(k) || k.includes(q)) ||
+      t.title.toLowerCase().includes(q)
+    ).slice(0, 3);
+
+    // 2. Match Neonatal Formulary Drugs [SA STG Ch. 19]
+    const neoForm = (window.HUB_NEONATOLOGY_V30 && window.HUB_NEONATOLOGY_V30.formulary) || [];
+    const neoDrugs = neoForm.filter(d => {
+      const nm = d.name.toLowerCase();
+      return nm.includes(q) || q.includes(nm.split(/[\s/(]/)[0]) && nm.split(/[\s/(]/)[0].length >= 4;
+    }).slice(0, 2);
+
+    // 3. Match General Paediatric Formulary Drugs
+    const pDrugs = (window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs) || [];
+    const paedDrugs = pDrugs.filter(d => {
+      const nm = (d.name || '').toLowerCase();
+      const aliases = (d.aliases || []).map(a => String(a).toLowerCase());
+      return nm.includes(q) || aliases.some(a => a.includes(q)) || (q.length >= 4 && nm.split(/[\s/(]/)[0] === q);
+    }).slice(0, 2);
+
+    return { tools, neoDrugs, paedDrugs };
+  }
+
+  function renderInstantAnswersBlock(raw) {
+    const { tools, neoDrugs, paedDrugs } = resolveInstantAnswers(raw);
+    if (!tools.length && !neoDrugs.length && !paedDrugs.length) return '';
+    const activeWt = (window.PATIENT_CTX && window.PATIENT_CTX.get && window.PATIENT_CTX.get().weightKg) ? Number(window.PATIENT_CTX.get().weightKg) : null;
+
+    let out = '<div class="my-2 space-y-2">';
+    if (tools.length) {
+      out += `<div class="rounded-xl bg-teal-50 border-2 border-teal-300 p-2.5 space-y-1.5">
+        <div class="text-[10px] font-black uppercase tracking-wide text-teal-900">⚡ Instant Tool / Calculator Jump</div>
+        ${tools.map(t => `
+          <button type="button" data-search-item="1" onclick="${t.action}" class="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white hover:bg-teal-700 hover:text-white border border-teal-200 transition group">
+            <div><div class="text-xs font-extrabold">${esc(t.title)}</div><div class="text-[10px] opacity-75">${esc(t.sub)}</div></div>
+            <span class="text-xs font-black shrink-0">Open →</span>
+          </button>`).join('')}
+      </div>`;
+    }
+    if (neoDrugs.length || paedDrugs.length) {
+      out += `<div class="rounded-xl bg-emerald-50 border-2 border-emerald-300 p-2.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-black uppercase tracking-wide text-emerald-900">💊 Instant SA STG Drug Dosing</span>
+          ${activeWt ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-700 text-white">Active Pt: ${activeWt} kg</span>` : ''}
+        </div>
+        ${neoDrugs.map(d => `
+          <div class="bg-white rounded-lg p-2.5 border border-emerald-200 text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-black text-slate-900">${esc(d.name)} <span class="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">Neonatal [SA STG]</span></div>
+              <button type="button" onclick="HUB.navigate('neonatal-workbench'); NEONATAL_MODULE.openDrug('${esc(d.name).replace(/'/g, '')}'); SMART_SEARCH.close();" class="px-2 py-0.5 rounded bg-teal-700 text-white text-[10px] font-bold hover:bg-teal-800">Full Card →</button>
+            </div>
+            <div class="text-[11px] font-bold text-teal-900">${esc(d.stratifiedDosing)}</div>
+            <div class="text-[10px] text-slate-600">${esc(d.route)} • ${esc(d.level)}</div>
+          </div>`).join('')}
+        ${paedDrugs.map(d => {
+          const doseText = d.doseSummary || d.standardDose || (d.indications && d.indications[0] && (d.indications[0].doseText || d.indications[0].regimen)) || 'Open Dosing Calculator for weight-based calculation';
+          return `
+          <div class="bg-white rounded-lg p-2.5 border border-emerald-200 text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-black text-slate-900">${esc(d.name)} <span class="text-[10px] font-extrabold text-sky-800 bg-sky-100 px-1.5 py-0.5 rounded">Paeds Formulary</span></div>
+              <button type="button" onclick="SMART_SEARCH.openDrug('${esc(d.id || d.name).replace(/'/g, '')}')" class="px-2 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold hover:bg-indigo-800">Calculate Dose →</button>
+            </div>
+            <div class="text-[11px] font-bold text-slate-800">${esc(String(doseText).slice(0, 220))}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+    out += '</div>';
+    return out;
+  }
+
   function renderResults(raw, box) {
     _lastQuery = raw;
     _focusIdx = -1;
@@ -773,11 +946,23 @@
     counts.drugs += stg.drugs.length;
     counts.all = counts.ddx + counts.drugs + counts.guidelines + counts.notes + counts.mcqs + counts.tools;
 
-    if (counts.all === 0) {
+    const instantHtml0 = renderInstantAnswersBlock(raw);
+    if (counts.all === 0 && !instantHtml0) {
+      const canGen = !!(window.STUDY_GUIDE_ENGINE && raw.trim().length >= 3);
       box.innerHTML = `
-        <div class="text-xs text-slate-600 py-4 text-center space-y-1.5">
-          <div class="font-bold text-slate-800">No exact match for "${esc(raw)}"</div>
-          <div class="text-[11px] text-slate-500">Try a lab marker (e.g. <b>raised ALP</b>, <b>low Na</b>, <b>high K</b>), a disease (<b>biliary atresia</b>, <b>Kawasaki</b>, <b>DKA</b>), or a drug name.</div>
+        <div class="text-xs text-slate-600 py-4 px-3 text-center space-y-2.5">
+          <div class="font-bold text-slate-800">No existing entry for "${esc(raw)}" yet</div>
+          ${canGen ? `
+            <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-left space-y-2">
+              <div class="text-[11px] font-extrabold text-indigo-900">On-Demand Study Guide Generator (8-Section Template • SA STG 2026)</div>
+              <p class="text-[11px] text-slate-700">Automatically build &amp; save a complete Study Guide entry for <strong>${esc(raw)}</strong> pulling foundational pathophysiology + current South African clinical standards.</p>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-search-item="1" onclick="STUDY_GUIDE_ENGINE.generateAndOpen('${esc(raw)}', {mode:'standard'})" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Generate Standard Guide</button>
+                <button type="button" onclick="STUDY_GUIDE_ENGINE.generateAndOpen('${esc(raw)}', {mode:'deep'})" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold">Generate Deep Dive (Full Depth)</button>
+                <button type="button" onclick="HUB.navigate('neonatal-workbench'); if(window.NEONATAL_MODULE) NEONATAL_MODULE.generateAndOpen('${esc(raw).replace(/'/g, '')}'); SMART_SEARCH.close();" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">Generate Neonatal [SA STG] Entry</button>
+              </div>
+            </div>
+          ` : `<div class="text-[11px] text-slate-500">Try a lab marker (e.g. <b>raised ALP</b>, <b>low Na</b>, <b>high K</b>), a disease (<b>biliary atresia</b>, <b>Kawasaki</b>, <b>DKA</b>), or a drug name.</div>`}
         </div>`;
       box.classList.remove('hidden');
       return;
@@ -807,6 +992,44 @@
       </div>`;
 
     const showCat = (c) => _activeCat === 'all' || _activeCat === c;
+    html += renderInstantAnswersBlock(raw);
+
+    // Top Integrated Study Guide v29.0 Card OR On-Demand Generator Banner (Rules 2 & 5)
+    if (window.STUDY_GUIDE_ENGINE && (_activeCat === 'all' || _activeCat === 'notes')) {
+      const matchedSg = window.STUDY_GUIDE_ENGINE.findBestEntry(raw);
+      const wantDeep = window.STUDY_GUIDE_ENGINE.queryRequestsDeepDive(raw);
+      if (matchedSg && window.STUDY_GUIDE_ENGINE.isCompleteEntry(matchedSg)) {
+        html += `
+          <div class="rounded-xl border-2 border-indigo-200 bg-indigo-50/70 p-3 space-y-2">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[9px] font-extrabold uppercase tracking-wider">8-Section Study Guide • ${esc(matchedSg.specialty_id)}</span>
+                ${matchedSg.conflicts && matchedSg.conflicts.length ? `<span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-extrabold uppercase">⚠ 2011 Conflict Flagged</span>` : ''}
+                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">${esc(matchedSg.title)}</h4>
+              </div>
+              <div class="flex flex-wrap gap-1.5 shrink-0">
+                <button type="button" data-search-item="1" onclick="STUDY_GUIDE_ENGINE.openEntryModal('${esc(matchedSg.id)}', {mode:'standard'})" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shadow-sm">Standard</button>
+                <button type="button" onclick="STUDY_GUIDE_ENGINE.openEntryModal('${esc(matchedSg.id)}', {mode:'deep'})" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold shadow-sm">${wantDeep ? '⚡ Deep Dive (Auto)' : 'Deep Dive →'}</button>
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-700 line-clamp-2 leading-snug">${esc((matchedSg.standard && matchedSg.standard.overview) || '')}</p>
+          </div>`;
+      } else if (pq.corePhrase && pq.corePhrase.length >= 3) {
+        const bookMatch = window.STUDY_GUIDE_ENGINE.matchBookPathophys(pq.corePhrase);
+        const labelTitle = (bookMatch && bookMatch.topic) ? bookMatch.topic.title : raw.trim();
+        html += `
+          <div class="rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-teal-50 p-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">${bookMatch && bookMatch.topic ? `Found in Easy Paediatrics (Ch.${bookMatch.topic.chapter} p.${bookMatch.topic.page}) • Not yet expanded in Study Guide` : 'Not yet a full 8-Section Study Guide entry'}</div>
+              <div class="text-xs font-bold text-slate-900 truncate">Generate &amp; Save Study Guide: "${esc(labelTitle)}"</div>
+            </div>
+            <div class="flex gap-1.5 shrink-0">
+              <button type="button" onclick="STUDY_GUIDE_ENGINE.generateAndOpen('${esc(labelTitle)}', {mode:'standard'})" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold">Standard</button>
+              <button type="button" onclick="STUDY_GUIDE_ENGINE.generateAndOpen('${esc(labelTitle)}', {mode:'deep'})" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold">Deep Dive</button>
+            </div>
+          </div>`;
+      }
+    }
 
     // Top Instant Lab / DDx Answer Card (preview right inside dropdown!)
     const topInstant = items.find(x => x.doc.cat === 'ddx' && x.doc.cardRef && x.score >= 45);
@@ -934,7 +1157,7 @@
             <span class="text-[10px] text-slate-500">Ref: ${esc(card.ref || 'SA NDoH Paediatric STGs (Mar 2026)')}</span>
             <div class="flex gap-2">
               ${card.relatedSpec ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.openTopicRevisionNote('${esc(card.relatedSpec)}');" class="px-3 py-1.5 rounded-lg border border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-bold">Open Study Note</button>` : ''}
-              ${card.relatedView ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.jumpFromGlobalSearch('${esc(card.relatedView)}');" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open Workbench →</button>` : ''}
+              ${card.relatedView && card.relatedView !== 'library' ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.jumpFromGlobalSearch('${esc(card.relatedView)}','${esc(card.relatedSpec || '')}');" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open Workbench →</button>` : ''}
             </div>
           </div>
         </div>
@@ -985,6 +1208,7 @@
 
   window.SMART_SEARCH = {
     parseQuery,
+    resolveInstantAnswers,
     query,
     renderResults,
     buildIndex,

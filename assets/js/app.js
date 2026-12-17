@@ -1310,6 +1310,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     window.HUB = {
+      refreshStudyLibraryIfActive() { if (currentView === 'library') render(); },
       renderCurrentView() { render(); },
       cacheAllOffline,
       openImagingScanner() {
@@ -6724,6 +6725,9 @@ create policy "Users manage own progress only"
         activeSpecId = specId;
         v9Ui.genNoteSpec = specId;
         v9Ui.genNoteFilter = '';
+        if (window.MINDMAP_MODULE && typeof window.MINDMAP_MODULE.setViewMode === 'function') {
+          window.MINDMAP_MODULE.setViewMode('classic', true);
+        }
         navigate('library');
         setTimeout(() => { const el = document.getElementById('generatedTopicDoc'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
       },
@@ -7105,6 +7109,9 @@ create policy "Users manage own progress only"
         const inp = document.getElementById('globalSearchInput');
         if (inp) inp.value = '';
         if (specId) activeSpecId = specId;
+        if (view === 'library' && window.MINDMAP_MODULE && typeof window.MINDMAP_MODULE.setViewMode === 'function') {
+          window.MINDMAP_MODULE.setViewMode('classic', true);
+        }
         navigate(view);
       }
     });
@@ -10075,9 +10082,12 @@ create policy "Users manage own progress only"
     }
 
     function renderStructuredClinicalGuidesForSpec(specId) {
-      const cg = window.HUB_CLINICAL_GUIDES;
-      if (!cg) return '';
       const out = [];
+      if (window.STUDY_GUIDE_ENGINE && typeof window.STUDY_GUIDE_ENGINE.renderSpecialtyGuides === 'function') {
+        out.push(window.STUDY_GUIDE_ENGINE.renderSpecialtyGuides(specId));
+      }
+      const cg = window.HUB_CLINICAL_GUIDES;
+      if (!cg) return out.join('');
 
       // Cross-link card in Neonatology to ASUM Cranial US in Neonatal Imaging & Radiology
       if (specId === 'neonatology' && cg.cranial_us) {
