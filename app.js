@@ -1918,7 +1918,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v30.6 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v30.7 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -10819,7 +10819,21 @@ create policy "Users manage own progress only"
       else if (currentView === 'growth-detective') root.innerHTML = (window.GROWTH_DETECTIVE_MODULE ? window.GROWTH_DETECTIVE_MODULE.renderView() : '');
       else if (currentView === 'bedside-scores') root.innerHTML = (window.BEDSIDE_SCORES_MODULE ? window.BEDSIDE_SCORES_MODULE.renderView() : '');
       else if (currentView === 'biostats-ebm') root.innerHTML = (window.BIOSTATS_EBM_MODULE ? window.BIOSTATS_EBM_MODULE.renderView() : '');
-      else if (currentView === 'wits-mmed') { root.innerHTML = (window.WITS_MMED_MODULE ? window.WITS_MMED_MODULE.renderView() : ''); if (window.WITS_MMED_MODULE && typeof window.WITS_MMED_MODULE.mount === 'function') window.WITS_MMED_MODULE.mount(); }
+      else if (currentView === 'wits-mmed') {
+        if (window.WITS_MMED_MODULE && typeof window.WITS_MMED_MODULE.renderView === 'function') {
+          root.innerHTML = window.WITS_MMED_MODULE.renderView();
+          if (typeof window.WITS_MMED_MODULE.mount === 'function') window.WITS_MMED_MODULE.mount();
+        } else {
+          root.innerHTML = '<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-sm"><div class="text-sm font-bold text-slate-800">Loading Wits MMed (Paediatrics) Hub...</div><div class="text-xs text-slate-500 mt-1">If this persists, verify assets/js/wits-mmed-module.js is uploaded and hard-refresh.</div></div>';
+          if (!document.getElementById('wits-mmed-fallback-loader')) {
+            const sc = document.createElement('script');
+            sc.id = 'wits-mmed-fallback-loader';
+            sc.src = './assets/js/wits-mmed-module.js?v=30.7';
+            sc.onload = () => { if (currentView === 'wits-mmed') render(); };
+            document.body.appendChild(sc);
+          }
+        }
+      }
 
       _injectPatientBar();
       if (window.lucide) window.lucide.createIcons();
