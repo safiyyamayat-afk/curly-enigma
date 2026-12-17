@@ -1310,7 +1310,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     window.HUB = {
-      refreshStudyLibraryIfActive() { if (activeView === 'library') render(); },
+      refreshStudyLibraryIfActive() { if (currentView === 'library') render(); },
       renderCurrentView() { render(); },
       cacheAllOffline,
       openImagingScanner() {
@@ -1546,8 +1546,13 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         navigate('library');
       },
       practiceSpecialty(specId) {
-        activeBankFilters = { spec: specId, subspec: 'all', section: 'all', mode: 'all', query: '', page: 1, ernChapter: null };
+        activeBankFilters = { spec: specId, subspec: 'all', section: 'all', mode: 'all', query: '', exactId: null, page: 1, ernChapter: null };
         recordRecent(specId, specName(specId) + ' MCQs');
+        navigate('mcq-bank');
+      },
+      openSpecificMcq(qId) {
+        const q = (DB.questions || []).find(x => x.id === qId);
+        activeBankFilters = { spec: q ? q.specialty_id : 'all', subspec: 'all', section: 'all', mode: 'all', query: '', exactId: qId, page: 1, ernChapter: null };
         navigate('mcq-bank');
       },
       setLetsStudyTab(tab) {
@@ -1913,7 +1918,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v26.0 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v30.6 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -2418,6 +2423,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         if (f.mode === 'visual' && !(q.images && q.images.length)) return false;
         if (f.mode === 'flagged' && !(q.review_flags && q.review_flags.length)) return false;
         if (f.mode === 'unseen' && state.attempts[q.id]) return false;
+        if (f.exactId && q.id !== f.exactId) return false;
         if (f.query) {
           const qq = f.query.toLowerCase();
           if (!q.stem.toLowerCase().includes(qq) && !q.section.toLowerCase().includes(qq) && !q.explanation_correct.toLowerCase().includes(qq)) return false;
@@ -6721,12 +6727,53 @@ create policy "Users manage own progress only"
         state.completedSpecs[specId] = (status === 'completed');
         saveState(); render();
       },
-      openTopicRevisionNote(specId) {
+      scrollToExactAnchor(anchorText) {
+        const needle = String(anchorText || '').trim().toLowerCase();
+        if (!needle || needle.length < 2) return;
+        const tokens = needle.split(/[^a-z0-9]+/).filter(t => t.length >= 3);
+        setTimeout(() => {
+          const root = document.getElementById('mainContent') || document.querySelector('main') || document.body;
+          const candidates = Array.from(root.querySelectorAll('h1, h2, h3, h4, summary, [data-anchor], .rounded-2xl, .rounded-xl'));
+          let bestEl = null, bestScore = 0;
+          for (const el of candidates) {
+            if (!el.offsetParent && el.tagName !== 'SUMMARY') continue;
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (!txt || txt.length > 500) continue;
+            let sc = 0;
+            if (txt === needle) sc += 120;
+            else if (txt.includes(needle)) sc += 80;
+            else if (tokens.length) {
+              let hits = 0;
+              for (const t of tokens) if (txt.includes(t)) hits++;
+              if (hits === tokens.length) sc += 55;
+              else if (hits >= Math.ceil(tokens.length * 0.6)) sc += 30 * (hits / tokens.length);
+            }
+            if (sc > 0 && /^H[1-4]$|^SUMMARY$/.test(el.tagName)) sc += 25;
+            if (sc > bestScore) { bestScore = sc; bestEl = el; }
+          }
+          if (bestEl) {
+            const det = bestEl.closest('details');
+            if (det) det.open = true;
+            const target = bestEl.closest('.rounded-2xl, .rounded-xl, details') || bestEl;
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('ring-4', 'ring-teal-400', 'transition-all');
+            setTimeout(() => target.classList.remove('ring-4', 'ring-teal-400'), 2200);
+          }
+        }, 90);
+      },
+      openTopicRevisionNote(specId, anchorText) {
         activeSpecId = specId;
         v9Ui.genNoteSpec = specId;
         v9Ui.genNoteFilter = '';
+        if (window.MINDMAP_MODULE && typeof window.MINDMAP_MODULE.setViewMode === 'function') {
+          window.MINDMAP_MODULE.setViewMode('classic', true);
+        }
         navigate('library');
-        setTimeout(() => { const el = document.getElementById('generatedTopicDoc'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
+        if (anchorText) {
+          this.scrollToExactAnchor(anchorText);
+        } else {
+          setTimeout(() => { const el = document.getElementById('generatedTopicDoc'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
+        }
       },
       generateTopicRevisionDoc(specId) {
         const inp = document.getElementById('genNoteFilterInput');
@@ -7100,13 +7147,17 @@ create policy "Users manage own progress only"
           navigate('apls');
         }
       },
-      jumpFromGlobalSearch(view, specId) {
+      jumpFromGlobalSearch(view, specId, anchorText) {
         const box = document.getElementById('globalSearchResults');
         if (box) box.classList.add('hidden');
         const inp = document.getElementById('globalSearchInput');
         if (inp) inp.value = '';
         if (specId) activeSpecId = specId;
+        if (view === 'library' && window.MINDMAP_MODULE && typeof window.MINDMAP_MODULE.setViewMode === 'function') {
+          window.MINDMAP_MODULE.setViewMode('classic', true);
+        }
         navigate(view);
+        if (anchorText) this.scrollToExactAnchor(anchorText);
       }
     });
 
@@ -10768,6 +10819,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'growth-detective') root.innerHTML = (window.GROWTH_DETECTIVE_MODULE ? window.GROWTH_DETECTIVE_MODULE.renderView() : '');
       else if (currentView === 'bedside-scores') root.innerHTML = (window.BEDSIDE_SCORES_MODULE ? window.BEDSIDE_SCORES_MODULE.renderView() : '');
       else if (currentView === 'biostats-ebm') root.innerHTML = (window.BIOSTATS_EBM_MODULE ? window.BIOSTATS_EBM_MODULE.renderView() : '');
+      else if (currentView === 'wits-mmed') { root.innerHTML = (window.WITS_MMED_MODULE ? window.WITS_MMED_MODULE.renderView() : ''); if (window.WITS_MMED_MODULE && typeof window.WITS_MMED_MODULE.mount === 'function') window.WITS_MMED_MODULE.mount(); }
 
       _injectPatientBar();
       if (window.lucide) window.lucide.createIcons();
@@ -10936,15 +10988,15 @@ create policy "Users manage own progress only"
 
       // MCQ Bank filters
       const bSearch = document.getElementById('bankSearch');
-      if (bSearch) bSearch.oninput = (e) => { activeBankFilters.query = e.target.value; activeBankFilters.page = 1; render(); document.getElementById('bankSearch').focus(); };
+      if (bSearch) bSearch.oninput = (e) => { activeBankFilters.exactId = null; activeBankFilters.query = e.target.value; activeBankFilters.page = 1; render(); document.getElementById('bankSearch').focus(); };
       const bSpec = document.getElementById('bankSpec');
-      if (bSpec) bSpec.onchange = (e) => { activeBankFilters.spec = e.target.value; activeBankFilters.subspec = 'all'; activeBankFilters.page = 1; render(); };
+      if (bSpec) bSpec.onchange = (e) => { activeBankFilters.exactId = null; activeBankFilters.spec = e.target.value; activeBankFilters.subspec = 'all'; activeBankFilters.page = 1; render(); };
       const bSub = document.getElementById('bankSubspec');
       if (bSub) bSub.onchange = (e) => { activeBankFilters.subspec = e.target.value; activeBankFilters.page = 1; render(); };
       const bMode = document.getElementById('bankMode');
-      if (bMode) bMode.onchange = (e) => { activeBankFilters.mode = e.target.value; activeBankFilters.page = 1; render(); };
+      if (bMode) bMode.onchange = (e) => { activeBankFilters.exactId = null; activeBankFilters.mode = e.target.value; activeBankFilters.page = 1; render(); };
       const bClr = document.getElementById('bankClearBtn');
-      if (bClr) bClr.onclick = () => { activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', query: '', page: 1 }; render(); };
+      if (bClr) bClr.onclick = () => { activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', query: '', exactId: null, page: 1 }; render(); };
       const bPrev = document.getElementById('bankPrev');
       if (bPrev) bPrev.onclick = () => { activeBankFilters.page = Math.max(1, activeBankFilters.page - 1); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
       const bNext = document.getElementById('bankNext');
@@ -11195,7 +11247,7 @@ create policy "Users manage own progress only"
       }
       const validViews = new Set([
         'dashboard', 'lets-study', 'bedside-manual', 'nelson-7e', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
-        'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal', 'bedside-scores', 'biostats-ebm',
+        'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal', 'bedside-scores', 'biostats-ebm', 'wits-mmed',
         'ecg', 'neonatal-imaging', 'procedures', 'reference', 'tracker', 'planner',
         'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account', 'paed-protocols', 'sound-lab', 'safety-triage', 'iv-clash-guard', 'trajectory-engine', 'growth-detective', 'tb-hiv-corner', 'palf-guide', 'specialty-emergencies', 'realtime-pt', 'ventilators', 'crash-card', 'tox-blood', 'abx-stewardship', 'fluids-dka', 'neonatal-workbench', 'growth-bp', 'hiv-tb', 'dosing-calculator', 'apls', 'blood-gas', 'stg-eml', 'scanner'
       ]);
@@ -11214,7 +11266,7 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=26.1', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=30.3', { updateViaCache: 'none' })
           .then((reg) => {
             try { reg.update(); } catch (e) {}
             reg.addEventListener('updatefound', () => {
