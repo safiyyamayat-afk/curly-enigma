@@ -1,15 +1,11 @@
 /* ========================================================================
-   WITS MMED (PAEDIATRICS) HUB v2 — INTEGRATED MAYAT STUDY HUB MODULE
-   Preserves all 5 sub-tabs, 10 walkthrough modules, 7-stage simulator,
-   2021-2025 Wits MMed archive, Neonatology topic bank, HOD tools,
-   checklists, and localStorage key "mayat_wits_mmed_hub_v2".
+   Wits MMed (Paediatrics) Module — Mayat Study Hub v30.7
+   Self-mounting + compatible with HUB.navigate('wits-mmed')
    ======================================================================== */
-(function () {
-  const MMED_HTML = "<div class=\"guardrail\">\n    Wits Compliance Guardrail: NO data collection before final HREC clearance &nbsp;|&nbsp; Disclose all AI use via Appendix B &nbsp;|&nbsp; Verify all citations on PubMed / Scopus\n  </div>\n\n  <div class=\"container\">\n    <div class=\"page-header\">\n      <h1>Wits MMed (Paediatrics) Hub</h1>\n      <span class=\"audit-chip\">Grounded in Wits FHS, SOCM (GSRC 2026), FHS AI Policy (Oct 2025) &amp; WIReDSpace Paediatrics Archive</span>\n    </div>\n\n    <nav class=\"nav-card\" aria-label=\"MMed Hub Sections\">\n      <button class=\"nav-btn active\" data-tab=\"walkthrough\">1. Wits MMed Walkthrough</button>\n      <button class=\"nav-btn\" data-tab=\"simulator\">2. Mini Protocol Simulator</button>\n      <button class=\"nav-btn\" data-tab=\"topics\">3. Past Topics &amp; Neonates Bank</button>\n      <button class=\"nav-btn\" data-tab=\"hod\">4. HOD Governance &amp; Defence</button>\n      <button class=\"nav-btn\" data-tab=\"checklists\">5. Submission Checklists</button>\n    </nav>\n\n    <!-- ========================================================== -->\n    <!-- TAB 1: COMPLETE WITS MMED WALKTHROUGH                      -->\n    <!-- ========================================================== -->\n    <section id=\"tab-walkthrough\" class=\"tab-panel active\">\n      <div class=\"card\">\n        <div style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\">\n          <div>\n            <h2 style=\"margin-bottom:2px;\">Your Wits MMed Journey (10 Verified Modules)</h2>\n            <p class=\"muted\">Tick off each module as you complete it. Progress saves automatically on this device.</p>\n          </div>\n          <strong id=\"walkthrough-progress-label\" style=\"color:var(--teal); font-size:0.95rem;\">0 / 10 Completed</strong>\n        </div>\n        <div class=\"progress-wrap\"><div class=\"progress-bar\" id=\"walkthrough-progress-bar\"></div></div>\n      </div>\n\n      <!-- July 2025 Submission Process Pinboard -->\n      <div class=\"card\">\n        <h2>Departmental Contacts &amp; July 2025 Submission Pinboard</h2>\n        <p class=\"muted\">A new Wits submission process for protocols, reports, and examiner nominations took effect in July 2025 (Appendix C15). Save your current Paediatrics Research Coordinator details and Faculty Almanac deadlines here.</p>\n        <div class=\"grid-3\" style=\"margin-top:12px;\">\n          <div class=\"field\">\n            <label for=\"pin-coord\">Paediatrics Research Coordinator (Name &amp; Email)</label>\n            <input type=\"text\" id=\"pin-coord\" placeholder=\"e.g., coordinator.paeds@wits.ac.za\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"pin-deadline\">Next Protocol Assessor Submission Deadline</label>\n            <input type=\"text\" id=\"pin-deadline\" placeholder=\"Check Wits Faculty Almanac (no late submissions)\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"pin-portal\">Appendix C15 Submission Portal / Ulwazi Link</label>\n            <input type=\"text\" id=\"pin-portal\" placeholder=\"Paste current Wits PG Office / Ulwazi link\" />\n          </div>\n        </div>\n      </div>\n\n      <div id=\"walkthrough-modules\"></div>\n    </section>\n\n    <!-- ========================================================== -->\n    <!-- TAB 2: MINI MMED & PROTOCOL SIMULATOR                      -->\n    <!-- ========================================================== -->\n    <section id=\"tab-simulator\" class=\"tab-panel\">\n      <div class=\"card\">\n        <div class=\"sim-toolbar\">\n          <div>\n            <h2 style=\"margin-bottom:2px;\">Wits Paediatrics Mini Protocol Simulator</h2>\n            <p class=\"muted\">Step through all 7 Wits-compliant stages \u2014 or load any past Wits MMed or Neonatology topic from Tab 3.</p>\n          </div>\n          <div style=\"display:flex; gap:8px; flex-wrap:wrap;\">\n            <button class=\"btn btn-outline\" id=\"btn-load-demo\">Load Neonatology Demo (NEC)</button>\n            <button class=\"btn btn-danger\" id=\"btn-reset-sim\">Reset Simulator</button>\n          </div>\n        </div>\n\n        <div class=\"stage-pills\" id=\"stage-pills\">\n          <button class=\"stage-pill active\" data-stage=\"1\">1. Topic &amp; Feasibility</button>\n          <button class=\"stage-pill\" data-stage=\"2\">2. PubMed &amp; Lit Check</button>\n          <button class=\"stage-pill\" data-stage=\"3\">3. Aim &amp; 3 Objectives</button>\n          <button class=\"stage-pill\" data-stage=\"4\">4. Methods, Power &amp; REDCap</button>\n          <button class=\"stage-pill\" data-stage=\"5\">5. Stats Mapper</button>\n          <button class=\"stage-pill\" data-stage=\"6\">6. Paeds Ethics, Gantt &amp; Budget</button>\n          <button class=\"stage-pill\" data-stage=\"7\">7. Audit, Synopsis &amp; Export</button>\n        </div>\n\n        <!-- STAGE 1 -->\n        <div class=\"stage-panel active\" data-stage-panel=\"1\">\n          <h3>Stage 1: Topic &amp; Feasibility Stress-Test</h3>\n          <div class=\"field\">\n            <label for=\"sim-topic\">Rough Paediatric / Neonatal Research Topic</label>\n            <input type=\"text\" id=\"sim-topic\" placeholder=\"e.g., Clinical profile and outcomes of neonates with necrotising enterocolitis at CHBAH\" />\n          </div>\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"sim-study-type\">Wits Acceptable Study Type</label>\n              <select id=\"sim-study-type\">\n                <option value=\"Research Study\">Research Study (most common \u2014 retrospective/prospective)</option>\n                <option value=\"Clinical Audit\">Clinical Audit (review of clinical cases / existing database)</option>\n                <option value=\"Systematic / Scoping Review\">Review of Literature (Cochrane / JBI Systematic or Scoping Review)</option>\n                <option value=\"Contract Research\">Contract Research (requires formal sponsor permission)</option>\n                <option value=\"Case Study\">Case Study (exceptional circumstances only)</option>\n                <option value=\"Clinical Trial\">Clinical Trial (interventional RCT)</option>\n              </select>\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-design\">Temporal Design</label>\n              <select id=\"sim-design\">\n                <option value=\"Retrospective record review\">Retrospective record review (recommended for MMed feasibility)</option>\n                <option value=\"Prospective observational\">Prospective observational study</option>\n                <option value=\"Cross-sectional\">Cross-sectional study</option>\n                <option value=\"Database secondary analysis\">Secondary analysis of existing database</option>\n              </select>\n            </div>\n          </div>\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"sim-site\">Primary Wits Teaching Hospital Site</label>\n              <select id=\"sim-site\">\n                <option value=\"Chris Hani Baragwanath Academic Hospital (CHBAH)\">Chris Hani Baragwanath Academic Hospital (CHBAH)</option>\n                <option value=\"Charlotte Maxeke Johannesburg Academic Hospital (CMJAH)\">Charlotte Maxeke Johannesburg Academic Hospital (CMJAH)</option>\n                <option value=\"Rahima Moosa Mother and Child Hospital (RMMCH)\">Rahima Moosa Mother and Child Hospital (RMMCH)</option>\n                <option value=\"Other / Multi-centre Wits Teaching Hospitals\">Other / Multi-centre Wits Teaching Hospitals</option>\n              </select>\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-supervisors\">Proposed Supervisor(s) &amp; Qualifications (Masters-level minimum)</label>\n              <input type=\"text\" id=\"sim-supervisors\" placeholder=\"e.g., Dr A. Smith (FCPaed, MMed), Prof B. Jones (PhD)\" />\n            </div>\n          </div>\n          <div id=\"feasibility-feedback\"></div>\n        </div>\n\n        <!-- STAGE 2 -->\n        <div class=\"stage-panel\" data-stage-panel=\"2\">\n          <h3>Stage 2: Live Literature &amp; Duplication Check</h3>\n          <p class=\"muted\">Wits protocol guidelines require ~5 pages of Introduction/Background with <strong>10\u201320 real, verified references</strong>. Click below to launch pre-filled searches including WIReDSpace (to check for recent Wits MMed duplication).</p>\n          <div class=\"field\" style=\"margin-top:10px;\">\n            <label for=\"sim-keywords\">Refine Search Keywords (auto-filled from your topic)</label>\n            <input type=\"text\" id=\"sim-keywords\" placeholder=\"e.g., necrotising enterocolitis neonates South Africa outcomes\" />\n          </div>\n          <div class=\"link-grid\" id=\"lit-links\"></div>\n          <div class=\"callout warn\">\n            <strong>Duplication &amp; AI Integrity Check:</strong> Verify with the Paediatrics Research Coordinator that no current or recent registrar is conducting the same study. Never use AI-fabricated references \u2014 verify every citation via PubMed, Google Scholar, or Wits Scopus.\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-refs\">Verified Vancouver Reference Tracker (Aim for 10\u201320 key papers)</label>\n            <textarea id=\"sim-refs\" placeholder=\"1. Author AA, Author BB. Title. Journal. Year;Vol(Issue):Pages.&#10;2. ...\"></textarea>\n          </div>\n        </div>\n\n        <!-- STAGE 3 -->\n        <div class=\"stage-panel\" data-stage-panel=\"3\">\n          <h3>Stage 3: Title, Aim, Hypothesis &amp; 3 Objectives</h3>\n          <p class=\"muted\">Wits MMed Golden Rule: <strong>One research question, three clear objectives</strong>. Your Aim must correspond directly with your Title, and Objectives should start with action verbs (<em>To describe..., To determine..., To compare...</em>).</p>\n          <div class=\"field\" style=\"margin-top:10px;\">\n            <label for=\"sim-title\">Formal Protocol Title</label>\n            <input type=\"text\" id=\"sim-title\" placeholder=\"Clear, concise title matching your Study Aim\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-aim\">Study Aim (\"Therefore the aim of my study is to...\")</label>\n            <textarea id=\"sim-aim\" placeholder=\"Therefore the aim of my study is to...\"></textarea>\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-hypothesis\">Hypothesis (Recommended for comparative / analytic studies)</label>\n            <input type=\"text\" id=\"sim-hypothesis\" placeholder=\"e.g., Lower birth weight and late-onset sepsis are associated with higher mortality...\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-obj1\">Objective 1 (Start with \"To...\")</label>\n            <input type=\"text\" id=\"sim-obj1\" placeholder=\"e.g., To describe the demographic and clinical characteristics of...\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-obj2\">Objective 2 (Start with \"To...\")</label>\n            <input type=\"text\" id=\"sim-obj2\" placeholder=\"e.g., To determine the in-hospital mortality and complication rate of...\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-obj3\">Objective 3 (Start with \"To...\")</label>\n            <input type=\"text\" id=\"sim-obj3\" placeholder=\"e.g., To compare clinical factors between survivors and non-survivors...\" />\n          </div>\n        </div>\n\n        <!-- STAGE 4 -->\n        <div class=\"stage-panel\" data-stage-panel=\"4\">\n          <h3>Stage 4: Methods, Sample Size Guardrail, Operational Definitions &amp; REDCap</h3>\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"sim-population\">Study Population &amp; Period</label>\n              <input type=\"text\" id=\"sim-population\" placeholder=\"e.g., All neonates admitted to CHBAH NICU from 1 Jan 2022 to 31 Dec 2025\" />\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-sample\">Sample Size &amp; Justification</label>\n              <input type=\"text\" id=\"sim-sample\" placeholder=\"e.g., Consecutive sample of ~180 eligible neonates over 4 years\" />\n            </div>\n          </div>\n\n          <!-- Sample Size & Power Guardrail -->\n          <div class=\"callout blue\">\n            <strong>HOD Sample Size &amp; Statistical Power Guardrail:</strong> Unjustified sample sizes are the #1 cause of Assessor Group revisions. Select your justification method below and verify your numbers:\n            <div class=\"grid-3\" style=\"margin-top:10px;\">\n              <div class=\"field\" style=\"margin-bottom:0;\">\n                <label for=\"sim-power-basis\">Justification Basis</label>\n                <select id=\"sim-power-basis\">\n                  <option value=\"Events-per-Variable (EPV >= 10)\">Multivariable Regression (EPV &ge; 10 events/predictor)</option>\n                  <option value=\"Formal Power Calculation (80% power, alpha 0.05)\">Comparative Power Calc (80% power, &alpha; = 0.05)</option>\n                  <option value=\"Precision Estimate (95% CI width)\">Descriptive Precision (95% CI width &plusmn;5\u20137%)</option>\n                  <option value=\"Total Consecutive Cohort (Rare Condition)\">Total Consecutive Cohort (Rare Paediatric Condition)</option>\n                </select>\n              </div>\n              <div class=\"field\" style=\"margin-bottom:0;\">\n                <label for=\"sim-est-events\">Expected Outcome Events (e.g., deaths)</label>\n                <input type=\"number\" id=\"sim-est-events\" value=\"45\" min=\"1\" />\n              </div>\n              <div class=\"field\" style=\"margin-bottom:0;\">\n                <label for=\"sim-est-predictors\">Planned Regression Predictors</label>\n                <input type=\"number\" id=\"sim-est-predictors\" value=\"4\" min=\"1\" />\n              </div>\n            </div>\n            <div id=\"power-feedback\" style=\"margin-top:8px; font-weight:700;\"></div>\n          </div>\n\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"sim-inclusion\">Inclusion Criteria</label>\n              <textarea id=\"sim-inclusion\" placeholder=\"e.g., Confirmed Bell Stage II or III NEC; complete hospital file available\"></textarea>\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-exclusion\">Exclusion Criteria</label>\n              <textarea id=\"sim-exclusion\" placeholder=\"e.g., Major congenital gastrointestinal anomalies; missing primary outcome data\"></textarea>\n            </div>\n          </div>\n\n          <!-- Operational Definitions & Missing Data Plan -->\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"sim-opdefs\">Operational Definitions (Standardised Criteria)</label>\n              <textarea id=\"sim-opdefs\" placeholder=\"e.g., NEC defined by Modified Bell Staging (Stage II/III); Sepsis = positive blood/CSF culture >72h of life (LOS); VLBW = birth weight <1500g.\"></textarea>\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-missing\">Missing Data &amp; File Retrieval Plan</label>\n              <textarea id=\"sim-missing\" placeholder=\"e.g., Cross-check NICU registers with NHLS TrakCare/AARMS; exclude records missing primary outcome; perform complete-case analysis & report % missing per variable.\"></textarea>\n            </div>\n          </div>\n\n          <div class=\"callout info\">\n            <strong>Wits REDCap &amp; POPIA Rule:</strong> Collecting data on <strong>REDCap</strong> is compulsory. Capture continuous variables as <strong>actual numbers</strong> (do NOT categorise during collection). De-identify patient data (POPIA compliant).\n          </div>\n\n          <h3>Tick-Box Data Collection Sheet Builder (Appendix A)</h3>\n          <div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;\">\n            <input type=\"text\" id=\"new-var-name\" placeholder=\"Variable name (e.g., Birth weight in grams)\" style=\"flex:2; min-width:200px; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px;\" />\n            <select id=\"new-var-type\" style=\"flex:1; min-width:170px; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px;\">\n              <option value=\"Continuous (actual number)\">Continuous (actual number)</option>\n              <option value=\"Categorical (tick-box)\">Categorical (tick-box)</option>\n              <option value=\"Binary (Yes/No)\">Binary (Yes/No)</option>\n              <option value=\"Ordinal (ranked score)\">Ordinal (ranked score)</option>\n            </select>\n            <button class=\"btn btn-primary\" id=\"btn-add-var\">+ Add Variable</button>\n          </div>\n          <table>\n            <thead>\n              <tr><th>Variable</th><th>Data Type</th><th>REDCap / Coding Note</th><th style=\"width:65px;\">Remove</th></tr>\n            </thead>\n            <tbody id=\"var-table-body\"></tbody>\n          </table>\n        </div>\n\n        <!-- STAGE 5 -->\n        <div class=\"stage-panel\" data-stage-panel=\"5\">\n          <h3>Stage 5: Objective-Linked Data Analysis Mapper</h3>\n          <div class=\"callout warn\">\n            <strong>Wits Protocol Rule:</strong> Specify the exact statistical test for <strong>each objective</strong>. Assessors reject vague statements like <em>\"appropriate tests will be used as applicable\"</em>. Remember: you must be actively involved in your own analysis.\n          </div>\n          <table>\n            <thead>\n              <tr><th style=\"width:45%;\">Objective</th><th>Planned Statistical Test(s)</th></tr>\n            </thead>\n            <tbody>\n              <tr>\n                <td><strong>Objective 1:</strong> <span id=\"map-obj1\" class=\"muted\">Not entered yet</span></td>\n                <td>\n                  <select id=\"sim-stat1\">\n                    <option value=\"Descriptive statistics: Mean (SD) for normal continuous; Median (IQR) for skewed continuous; Frequencies & percentages for categorical\">Descriptive: Mean (SD) / Median (IQR) / Frequencies (%)</option>\n                    <option value=\"Unpaired t-test (normal) / Mann-Whitney U test (skewed)\">2 Unpaired Groups: Unpaired t-test / Mann-Whitney U</option>\n                    <option value=\"Chi-square test (or Fisher's Exact if expected cell < 5)\">Categorical Proportions: Chi-square / Fisher's Exact</option>\n                  </select>\n                </td>\n              </tr>\n              <tr>\n                <td><strong>Objective 2:</strong> <span id=\"map-obj2\" class=\"muted\">Not entered yet</span></td>\n                <td>\n                  <select id=\"sim-stat2\">\n                    <option value=\"Proportions with 95% Confidence Intervals; Incidence / Mortality rate calculation\">Proportions with 95% CI / Incidence or Mortality Rate</option>\n                    <option value=\"Kaplan-Meier survival curve with Log-rank test\">Time-to-Event: Kaplan-Meier + Log-rank test</option>\n                    <option value=\"Paired t-test (normal) / Wilcoxon signed-rank test (skewed)\">Paired Before/After: Paired t-test / Wilcoxon signed-rank</option>\n                    <option value=\"One-way ANOVA (normal) / Kruskal-Wallis test (skewed)\">&ge; 3 Groups: One-way ANOVA / Kruskal-Wallis</option>\n                  </select>\n                </td>\n              </tr>\n              <tr>\n                <td><strong>Objective 3:</strong> <span id=\"map-obj3\" class=\"muted\">Not entered yet</span></td>\n                <td>\n                  <select id=\"sim-stat3\">\n                    <option value=\"Unpaired t-test / Mann-Whitney U (continuous) & Chi-square / Fisher's Exact (categorical), followed by Multivariable Logistic Regression (Adjusted Odds Ratios with 95% CI)\">Univariable (t-test/Mann-Whitney/Chi-sq) + Multivariable Logistic Regression (aOR, 95% CI)</option>\n                    <option value=\"Cox Proportional Hazards Regression (Hazard Ratios with 95% CI)\">Cox Proportional Hazards Regression (HR, 95% CI)</option>\n                    <option value=\"Pearson r (normal linear) or Spearman rho (non-parametric) correlation\">Correlation: Pearson r / Spearman rho</option>\n                    <option value=\"McNemar's test for paired categorical proportions\">Paired Categorical: McNemar's test</option>\n                  </select>\n                </td>\n              </tr>\n            </tbody>\n          </table>\n          <div class=\"grid-2\" style=\"margin-top:12px;\">\n            <div class=\"field\">\n              <label for=\"sim-software\">Statistical Software</label>\n              <select id=\"sim-software\">\n                <option value=\"STATA (via Wits network/VPN)\">STATA (via Wits network / VPN)</option>\n                <option value=\"Statistica (Wits licence)\">Statistica (Wits licence)</option>\n                <option value=\"SPSS / R with Wits HSRO Biostatistician guidance\">SPSS / R with Wits HSRO Biostatistician guidance</option>\n              </select>\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-biostats\">Wits HSRO Biostats Support</label>\n              <input type=\"text\" id=\"sim-biostats\" value=\"Wits FHS Research Office Biostatistician consultation (consultations.HSRO@wits.ac.za)\" />\n            </div>\n          </div>\n        </div>\n\n        <!-- STAGE 6 -->\n        <div class=\"stage-panel\" data-stage-panel=\"6\">\n          <h3>Stage 6: Paediatric Ethics Decision Tree, Gatekeepers, Gantt &amp; Budget</h3>\n\n          <!-- Paediatric Ethics Decision Tree -->\n          <div class=\"field\">\n            <label for=\"sim-ethics-pathway\">Paediatric Ethics Consent / Assent Pathway (Select Your Study Type)</label>\n            <select id=\"sim-ethics-pathway\">\n              <option value=\"retrospective\">Retrospective Record Review / Audit (Existing hospital files or neonatal database)</option>\n              <option value=\"prospective-neonates\">Prospective Study \u2014 Neonates / Infants / Children &lt; 7 years</option>\n              <option value=\"prospective-older\">Prospective Study \u2014 Children &ge; 7 years / Adolescents</option>\n              <option value=\"waiver\">Non-Human / Fully Anonymised Public Dataset / Lab Cell Lines</option>\n            </select>\n          </div>\n          <div id=\"paeds-ethics-tree-box\" class=\"callout blue\"></div>\n\n          <div id=\"gatekeeper-box\" class=\"callout info\"></div>\n\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"sim-nhls\">Requires NHLS Pathology Data?</label>\n              <select id=\"sim-nhls\">\n                <option value=\"No\">No \u2014 hospital clinical records only</option>\n                <option value=\"Yes\">Yes \u2014 requires NHLS AARMS application</option>\n              </select>\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-ai-plan\">Wits FHS AI Usage Plan (Appendix A &amp; B)</label>\n              <select id=\"sim-ai-plan\">\n                <option value=\"No generative AI tools will be used; Appendix B signed accordingly.\">No generative AI tools used (Appendix B signed)</option>\n                <option value=\"Wits-approved Microsoft Copilot used for grammar/clarity only; agreed in writing with supervisor (Appendix A) and disclosed in Appendix B.\">Wits Microsoft Copilot for editing/clarity only (Appendix A &amp; B)</option>\n              </select>\n            </div>\n          </div>\n\n          <h3>Predicted Budget Table (Check against R40,000 SOCM MMed Fund Cap)</h3>\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"bud-labs\">Lab Reagents / Assays / Consumables (ZAR)</label>\n              <input type=\"number\" id=\"bud-labs\" value=\"0\" min=\"0\" />\n            </div>\n            <div class=\"field\">\n              <label for=\"bud-print\">Photocopying / Data &amp; Airtime / Transport (ZAR)</label>\n              <input type=\"number\" id=\"bud-print\" value=\"1500\" min=\"0\" />\n            </div>\n          </div>\n          <div class=\"grid-2\">\n            <div class=\"field\">\n              <label for=\"bud-software\">Specialist Software / Editing (ZAR)</label>\n              <input type=\"number\" id=\"bud-software\" value=\"0\" min=\"0\" />\n            </div>\n            <div class=\"field\">\n              <label for=\"sim-funding-source\">Funding Source</label>\n              <input type=\"text\" id=\"sim-funding-source\" value=\"Self-funded / Planned application to SOCM MMed Research Fund after HREC clearance\" />\n            </div>\n          </div>\n          <div id=\"budget-summary\" class=\"callout ok\"></div>\n\n          <h3>Timing (Year 1\u20134 Gantt Summary)</h3>\n          <div class=\"field\">\n            <label for=\"sim-gantt\">Expected Project Timeline</label>\n            <textarea id=\"sim-gantt\">Year 1 (Q1\u2013Q4): Compulsory courses (Research Methodology, Basic Statistics, TRREE Ethics), protocol drafting &amp; Assessor Group submission.\nYear 2 (Q1\u2013Q4): FGSC approval, Wits HREC (Medical) + NHRD + Hospital CEO clearance, REDCap data collection.\nYear 3 (Q1\u2013Q4): Data cleaning, biostatistical analysis (with HSRO), manuscript write-up (Submissible / Publication format).\nYear 4 (Q1\u2013Q2): Examiner nomination (6\u20138 weeks prior), internal exam, Oral Defence, final submission &ge;6 months before CMSA Part II.</textarea>\n          </div>\n          <div class=\"field\">\n            <label for=\"sim-problems\">Anticipated Problems / Limitations (Section 8 of Wits Template)</label>\n            <textarea id=\"sim-problems\" placeholder=\"e.g., Missing or incomplete retrospective hospital files; delays in obtaining hospital CEO / NHLS AARMS clearance.\"></textarea>\n          </div>\n        </div>\n\n        <!-- STAGE 7 -->\n        <div class=\"stage-panel\" data-stage-panel=\"7\">\n          <h3>Stage 7: Assessor Group Red-Flag Audit, Appendix B1 Synopsis &amp; Export</h3>\n\n          <!-- Live Red-Flag Pre-Submission Audit -->\n          <div id=\"red-flag-audit\" class=\"callout info\"></div>\n\n          <p class=\"muted\" style=\"margin-top:10px;\">The Wits Protocol Cover Sheet (Appendix B1) requires a <strong>200\u2013300 word synopsis</strong> with four exact sub-headings: <em>Introduction and justification for study, Aim/s, Proposed methodology, Expected outcome/s</em>.</p>\n          <div style=\"display:flex; justify-content:space-between; align-items:center; margin:10px 0 6px; flex-wrap:wrap; gap:8px;\">\n            <button class=\"btn btn-primary\" id=\"btn-autogenerate-synopsis\">Auto-Draft Synopsis from Stages 1\u20136</button>\n            <span id=\"word-count-badge\" class=\"badge-pill\" style=\"background:#e2e8f0; color:#1e293b; border:none;\">0 words (Target: 200\u2013300)</span>\n          </div>\n          <div class=\"field\">\n            <textarea id=\"sim-synopsis\" style=\"min-height:170px;\" placeholder=\"Click 'Auto-Draft Synopsis from Stages 1\u20136' or type your 200\u2013300 word synopsis here...\"></textarea>\n          </div>\n\n          <h3 style=\"margin-top:14px;\">Full Wits Protocol Outline Preview</h3>\n          <div class=\"export-preview\" id=\"protocol-export-preview\"></div>\n          <div style=\"display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;\" class=\"no-print\">\n            <button class=\"btn btn-primary\" id=\"btn-copy-draft\">Copy Protocol Outline</button>\n            <button class=\"btn btn-navy\" onclick=\"window.print()\">Print / Save as PDF</button>\n          </div>\n        </div>\n\n        <div class=\"stage-nav-footer no-print\">\n          <button class=\"btn btn-outline\" id=\"btn-prev-stage\">&larr; Previous Stage</button>\n          <button class=\"btn btn-primary\" id=\"btn-next-stage\">Next Stage &rarr;</button>\n        </div>\n      </div>\n    </section>\n\n    <!-- ========================================================== -->\n    <!-- TAB 3: LAST 5 YEARS WITS MMED ARCHIVE & NEONATES IDEAS     -->\n    <!-- ========================================================== -->\n    <section id=\"tab-topics\" class=\"tab-panel\">\n      <div class=\"card\">\n        <h2>Last 5 Years of Wits Paediatrics MMed Topics (2021\u20132025 Archive)</h2>\n        <p class=\"muted\">Real, verified Wits MMed (Paediatrics &amp; Child Health) dissertations from WIReDSpace. Click <strong>\"Practice in Simulator\"</strong> on any topic to reverse-engineer its protocol structure, methods, and statistics.</p>\n        <div class=\"filter-bar\" id=\"archive-filters\">\n          <button class=\"filter-btn active\" data-filter=\"all\">All (9)</button>\n          <button class=\"filter-btn\" data-filter=\"Neonatology\">Neonatology (5)</button>\n          <button class=\"filter-btn\" data-filter=\"General & Subspecialties\">Cardiology, HIV &amp; Oncology (4)</button>\n        </div>\n        <div class=\"grid-2\" id=\"archive-grid\"></div>\n      </div>\n\n      <div class=\"card\">\n        <h2>High-Yield Neonatology MMed Topic Ideas (Ready to Build)</h2>\n        <p class=\"muted\">Practical, retrospective-friendly Neonatal topics tailored to CHBAH, CMJAH, and Rahima Moosa. Click <strong>\"Load into Simulator\"</strong> to start drafting a full Wits protocol immediately (always check departmental duplication first).</p>\n        <div class=\"grid-2\" id=\"neo-ideas-grid\" style=\"margin-top:12px;\"></div>\n      </div>\n    </section>\n\n    <!-- ========================================================== -->\n    <!-- TAB 4: HOD GOVERNANCE, DEADLINES & ORAL DEFENCE            -->\n    <!-- ========================================================== -->\n    <section id=\"tab-hod\" class=\"tab-panel\">\n\n      <!-- 1. Backward-Planning Deadline Calculator -->\n      <div class=\"card\">\n        <h2>1. Backward-Planning MMed Deadline Calculator</h2>\n        <p class=\"muted\">Enter your target <strong>CMSA Part II exam date</strong> to calculate every Wits backward milestone automatically (based on the 6-month rule, 6\u20138 week examiner nomination lead time, and 6-week internal exam cutoff before Oral Defence).</p>\n        <div class=\"grid-2\" style=\"margin-top:12px; align-items:end;\">\n          <div class=\"field\" style=\"margin-bottom:0;\">\n            <label for=\"calc-part2-date\">Target CMSA Part II Exam Date</label>\n            <input type=\"date\" id=\"calc-part2-date\" />\n          </div>\n          <div class=\"callout info\" style=\"margin:0;\">\n            <strong>2026 Wits Oral Defence Dates (Submission Deadlines):</strong><br/>\n            17/18 Apr (2 Mar) &bull; 18/19 Jun (30 Apr) &bull; 13/14 Aug (30 Jun) &bull; 12/13 Nov (30 Sep)\n          </div>\n        </div>\n        <div class=\"deadline-grid\" id=\"deadline-results\"></div>\n      </div>\n\n      <!-- 2. HREC 5-Year Validity & Amendment Tracker -->\n      <div class=\"card\">\n        <h2>2. Wits HREC 5-Year Validity &amp; Amendment Tracker</h2>\n        <p class=\"muted\">Wits HREC (Medical) clearance certificates are valid for <strong>5 years</strong>. Adding any new variable after approval requires a formal HREC amendment before capturing that variable.</p>\n        <div class=\"grid-3\" style=\"margin-top:12px;\">\n          <div class=\"field\">\n            <label for=\"hrec-num\">HREC Clearance Number</label>\n            <input type=\"text\" id=\"hrec-num\" placeholder=\"e.g., M260412\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"hrec-date\">Clearance Issue Date</label>\n            <input type=\"date\" id=\"hrec-date\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"hrec-amend\">Amendments Logged (if any)</label>\n            <input type=\"text\" id=\"hrec-amend\" placeholder=\"e.g., Added NHLS culture variable (approved)\" />\n          </div>\n        </div>\n        <div id=\"hrec-expiry-box\" class=\"callout info\">Enter your HREC issue date above to calculate your 5-year expiry date.</div>\n      </div>\n\n      <!-- 3. Assessor Group Revisions Response Table -->\n      <div class=\"card\">\n        <h2>3. Assessor Group Revisions Response Table (Outcomes i\u2013iii)</h2>\n        <p class=\"muted\">If your protocol receives Outcomes (i), (ii), or (iii), Wits requires a <strong>covering letter detailing every change by exact page &amp; paragraph</strong>, signed off by both Supervisor and HOD. Note: The PG Committee can appoint a co-supervisor or over-rule an Assessor Group decision.</p>\n        <div class=\"grid-3\" style=\"margin-top:10px;\">\n          <input type=\"text\" id=\"rev-comment\" placeholder=\"Assessor Comment\" style=\"padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;\" />\n          <input type=\"text\" id=\"rev-action\" placeholder=\"Action / Revision Taken\" style=\"padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;\" />\n          <div style=\"display:flex; gap:6px;\">\n            <input type=\"text\" id=\"rev-page\" placeholder=\"Page & Para (e.g., p.4, para 2)\" style=\"flex:1; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;\" />\n            <button class=\"btn btn-primary\" id=\"btn-add-rev\">+ Add</button>\n          </div>\n        </div>\n        <table>\n          <thead><tr><th>Assessor Comment</th><th>Revision / Action Taken</th><th style=\"width:160px;\">Page &amp; Paragraph</th><th style=\"width:65px;\">Del</th></tr></thead>\n          <tbody id=\"rev-table-body\"></tbody>\n        </table>\n        <button class=\"btn btn-outline btn-sm\" id=\"btn-copy-revs\">Copy Revisions Table for Covering Letter</button>\n      </div>\n\n      <!-- 4. Supervisor Accountability & Authorship Log -->\n      <div class=\"card\">\n        <h2>4. Supervisor Accountability &amp; Authorship Agreement Log</h2>\n        <p class=\"muted\">Lock in first-author status early (student MUST be first author for Publication/Submissible models) and track draft turnaround times alongside Appendix B3 (Principles of Supervision) and Appendix A (written AI agreement).</p>\n        <div class=\"grid-2\" style=\"margin-top:10px;\">\n          <div class=\"field\">\n            <label for=\"auth-order\">Agreed Authorship Order (1st Author = Registrar)</label>\n            <input type=\"text\" id=\"auth-order\" placeholder=\"1. Dr [Your Name] (1st Author), 2. Supervisor 1, 3. Supervisor 2\" />\n          </div>\n          <div class=\"field\">\n            <label for=\"auth-ai-date\">Date of Written Supervisor AI Agreement Email (Appendix A)</label>\n            <input type=\"date\" id=\"auth-ai-date\" />\n          </div>\n        </div>\n        <div class=\"grid-3\">\n          <input type=\"text\" id=\"sup-milestone\" placeholder=\"Milestone (e.g., Protocol Draft v1 sent)\" style=\"padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;\" />\n          <input type=\"date\" id=\"sup-date\" style=\"padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;\" />\n          <div style=\"display:flex; gap:6px;\">\n            <input type=\"text\" id=\"sup-status\" placeholder=\"Turnaround / Feedback Notes\" style=\"flex:1; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;\" />\n            <button class=\"btn btn-primary\" id=\"btn-add-sup\">+ Log</button>\n          </div>\n        </div>\n        <table>\n          <thead><tr><th>Milestone</th><th style=\"width:120px;\">Date</th><th>Feedback / Turnaround Notes</th><th style=\"width:65px;\">Del</th></tr></thead>\n          <tbody id=\"sup-table-body\"></tbody>\n        </table>\n      </div>\n\n      <!-- 5. Publication Model & Target Journal Strategy -->\n      <div class=\"card\">\n        <h2>5. Publication Model &amp; Target Journal / DHET Strategy</h2>\n        <div class=\"callout warn\">\n          <strong>Critical Exemption Rule:</strong> Publication in a peer-reviewed, DHET/university-accredited (RINC) journal exempts you from internal &amp; external examination \u2014 <strong>UNLESS</strong> the Faculty examination process was already initiated before final journal acceptance.\n        </div>\n        <div class=\"callout ok\">\n          <strong>Mandatory First Affiliation (Required for APC Reimbursement &amp; RINC):</strong><br/>\n          <code>Department of Paediatrics and Child Health, School of Clinical Medicine, Faculty of Health Sciences, University of the Witwatersrand</code><br/>\n          <span class=\"muted\">Use your Wits email as corresponding author. Proofreading &amp; English language editing are available via the SOCM HOS Office.</span>\n        </div>\n        <table>\n          <thead><tr><th>Common Wits Paediatrics Target Journal</th><th>Best Fit</th><th>Accreditation Reminder</th></tr></thead>\n          <tbody>\n            <tr><td><strong>South African Journal of Child Health (SAJCH)</strong></td><td>Local clinical audits, VLBW/NICU cohorts, SA epidemiology</td><td>Verify current DHET / SciELO SA listing before submission</td></tr>\n            <tr><td><strong>South African Medical Journal (SAMJ)</strong></td><td>High-impact national policy, major tertiary outcomes</td><td>DHET / PubMed / Scopus accredited</td></tr>\n            <tr><td><strong>BMC Pediatrics</strong></td><td>Retrospective analytic cohorts, multivariable risk models</td><td>DOAJ / PubMed / Scopus (check Wits APC funding eligibility)</td></tr>\n            <tr><td><strong>Paediatrics and International Child Health</strong></td><td>LMIC neonatal/paediatric clinical cohorts &amp; reviews</td><td>PubMed / Scopus (verify DHET list annually)</td></tr>\n            <tr><td><strong>Journal of Tropical Pediatrics</strong></td><td>Infectious diseases, malnutrition, LMIC neonatal care</td><td>PubMed / Scopus (verify DHET list annually)</td></tr>\n          </tbody>\n        </table>\n      </div>\n\n      <!-- 6. 10-Minute Oral Defence Blueprint & Examiner Q&A Bank (NO TIMER) -->\n      <div class=\"card\">\n        <h2>6. Oral Defence Blueprint (10-Min Presentation + 5-Min Q&amp;A) &amp; Examiner Q&amp;A Bank</h2>\n        <p class=\"muted\">Evaluated alongside the FHS Marking Rubric and the two core examiner benchmarks: (1) adequate acquaintance with research methods, and (2) satisfactory literary style and presentation.</p>\n        <h3>Recommended 10-Slide Structure (~1 Minute per Slide)</h3>\n        <table>\n          <thead><tr><th style=\"width:85px;\">Slide</th><th>Content Focus</th><th>What the External Examiner Checks</th></tr></thead>\n          <tbody>\n            <tr><td><strong>Slide 1</strong></td><td>Title, Candidate, Supervisors &amp; Hospital Site</td><td>Clear, concise title matching study aim</td></tr>\n            <tr><td><strong>Slide 2</strong></td><td>Background &amp; Local Clinical Gap (Funnel)</td><td>Why this matters in Johannesburg / SA paediatrics</td></tr>\n            <tr><td><strong>Slide 3</strong></td><td>Research Question, Aim &amp; 3 Objectives</td><td>Tight alignment between aim and objectives</td></tr>\n            <tr><td><strong>Slide 4</strong></td><td>Methods: Design, Population, Inclusion/Exclusion &amp; Ethics</td><td>HREC number, REDCap/POPIA compliance, operational definitions</td></tr>\n            <tr><td><strong>Slide 5</strong></td><td>Data Analysis &amp; Sample Flow Diagram (STROBE)</td><td>Exact tests linked to objectives; transparent exclusions/missing files</td></tr>\n            <tr><td><strong>Slide 6</strong></td><td>Results 1: Baseline Characteristics (Table 1)</td><td>Parametric (mean/SD) vs non-parametric (median/IQR) accuracy</td></tr>\n            <tr><td><strong>Slide 7</strong></td><td>Results 2: Primary Outcomes &amp; Regression / Survival</td><td>Effect sizes (aOR/HR) with 95% CIs, not just p-values</td></tr>\n            <tr><td><strong>Slide 8</strong></td><td>Discussion: Comparison with Local &amp; Global Literature</td><td>Why your numbers differ from HIC or prior SA cohorts</td></tr>\n            <tr><td><strong>Slide 9</strong></td><td>Strengths &amp; Limitations (Bias &amp; Confounding)</td><td>Honest appraisal of retrospective bias, missing data, single-centre scope</td></tr>\n            <tr><td><strong>Slide 10</strong></td><td>Clinical Recommendations &amp; Conclusion</td><td>Actionable unit-level takeaway; no new data introduced</td></tr>\n          </tbody>\n        </table>\n\n        <h3>High-Yield External Examiner Q&amp;A Bank (5-Minute Question Time)</h3>\n        <div id=\"examiner-qa-list\"></div>\n      </div>\n\n    </section>\n\n    <!-- ========================================================== -->\n    <!-- TAB 5: SUBMISSION & COMPLIANCE CHECKLISTS                  -->\n    <!-- ========================================================== -->\n    <section id=\"tab-checklists\" class=\"tab-panel\">\n      <div class=\"card\">\n        <div style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\">\n          <div>\n            <h2 style=\"margin-bottom:2px;\">Wits MMed Submission &amp; Compliance Checklists</h2>\n            <p class=\"muted\">Every item below is directly from the Wits FHS/SOCM 2025/2026 checklists. Ticks save automatically.</p>\n          </div>\n          <button class=\"btn btn-outline\" id=\"btn-reset-checks\">Reset Checklists</button>\n        </div>\n      </div>\n      <div id=\"checklists-container\"></div>\n    </section>\n  </div>\n\n  <div class=\"toast\" id=\"mmed-toast\">Loaded into Protocol Simulator!</div>";
-  let _activeTab = "walkthrough";
+(function (global) {
+  "use strict";
 
-
-    /* ================================================================
+  /* ================================================================
        DATA: 10 VERIFIED WITS MMED WALKTHROUGH MODULES
        ================================================================ */
     const WALKTHROUGH_MODULES = [
@@ -650,11 +646,622 @@
       }
     ];
 
+  const TEMPLATE_HTML = `<div id="witsMmedHubRoot">
+  <div class="mm-guardrail">Wits Compliance Guardrail: NO data collection before final HREC clearance &nbsp;|&nbsp; Disclose all AI use via Appendix B &nbsp;|&nbsp; Verify all citations on PubMed / Scopus</div>
+<div class="page-header">
+      <h1>Wits MMed (Paediatrics) Hub</h1>
+      <span class="audit-chip">Grounded in Wits FHS, SOCM (GSRC 2026), FHS AI Policy (Oct 2025) &amp; WIReDSpace Paediatrics Archive</span>
+    </div>
+
+    <nav class="nav-card" aria-label="MMed Hub Sections">
+      <button class="nav-btn active" data-tab="walkthrough">1. Wits MMed Walkthrough</button>
+      <button class="nav-btn" data-tab="simulator">2. Mini Protocol Simulator</button>
+      <button class="nav-btn" data-tab="topics">3. Past Topics &amp; Neonates Bank</button>
+      <button class="nav-btn" data-tab="hod">4. HOD Governance &amp; Defence</button>
+      <button class="nav-btn" data-tab="checklists">5. Submission Checklists</button>
+    </nav>
+
+    <!-- ========================================================== -->
+    <!-- TAB 1: COMPLETE WITS MMED WALKTHROUGH                      -->
+    <!-- ========================================================== -->
+    <section id="tab-walkthrough" class="tab-panel active">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h2 style="margin-bottom:2px;">Your Wits MMed Journey (10 Verified Modules)</h2>
+            <p class="muted">Tick off each module as you complete it. Progress saves automatically on this device.</p>
+          </div>
+          <strong id="walkthrough-progress-label" style="color:var(--teal); font-size:0.95rem;">0 / 10 Completed</strong>
+        </div>
+        <div class="progress-wrap"><div class="progress-bar" id="walkthrough-progress-bar"></div></div>
+      </div>
+
+      <!-- July 2025 Submission Process Pinboard -->
+      <div class="card">
+        <h2>Departmental Contacts &amp; July 2025 Submission Pinboard</h2>
+        <p class="muted">A new Wits submission process for protocols, reports, and examiner nominations took effect in July 2025 (Appendix C15). Save your current Paediatrics Research Coordinator details and Faculty Almanac deadlines here.</p>
+        <div class="grid-3" style="margin-top:12px;">
+          <div class="field">
+            <label for="pin-coord">Paediatrics Research Coordinator (Name &amp; Email)</label>
+            <input type="text" id="pin-coord" placeholder="e.g., coordinator.paeds@wits.ac.za" />
+          </div>
+          <div class="field">
+            <label for="pin-deadline">Next Protocol Assessor Submission Deadline</label>
+            <input type="text" id="pin-deadline" placeholder="Check Wits Faculty Almanac (no late submissions)" />
+          </div>
+          <div class="field">
+            <label for="pin-portal">Appendix C15 Submission Portal / Ulwazi Link</label>
+            <input type="text" id="pin-portal" placeholder="Paste current Wits PG Office / Ulwazi link" />
+          </div>
+        </div>
+      </div>
+
+      <div id="walkthrough-modules"></div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- TAB 2: MINI MMED & PROTOCOL SIMULATOR                      -->
+    <!-- ========================================================== -->
+    <section id="tab-simulator" class="tab-panel">
+      <div class="card">
+        <div class="sim-toolbar">
+          <div>
+            <h2 style="margin-bottom:2px;">Wits Paediatrics Mini Protocol Simulator</h2>
+            <p class="muted">Step through all 7 Wits-compliant stages — or load any past Wits MMed or Neonatology topic from Tab 3.</p>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline" id="btn-load-demo">Load Neonatology Demo (NEC)</button>
+            <button class="btn btn-danger" id="btn-reset-sim">Reset Simulator</button>
+          </div>
+        </div>
+
+        <div class="stage-pills" id="stage-pills">
+          <button class="stage-pill active" data-stage="1">1. Topic &amp; Feasibility</button>
+          <button class="stage-pill" data-stage="2">2. PubMed &amp; Lit Check</button>
+          <button class="stage-pill" data-stage="3">3. Aim &amp; 3 Objectives</button>
+          <button class="stage-pill" data-stage="4">4. Methods, Power &amp; REDCap</button>
+          <button class="stage-pill" data-stage="5">5. Stats Mapper</button>
+          <button class="stage-pill" data-stage="6">6. Paeds Ethics, Gantt &amp; Budget</button>
+          <button class="stage-pill" data-stage="7">7. Audit, Synopsis &amp; Export</button>
+        </div>
+
+        <!-- STAGE 1 -->
+        <div class="stage-panel active" data-stage-panel="1">
+          <h3>Stage 1: Topic &amp; Feasibility Stress-Test</h3>
+          <div class="field">
+            <label for="sim-topic">Rough Paediatric / Neonatal Research Topic</label>
+            <input type="text" id="sim-topic" placeholder="e.g., Clinical profile and outcomes of neonates with necrotising enterocolitis at CHBAH" />
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="sim-study-type">Wits Acceptable Study Type</label>
+              <select id="sim-study-type">
+                <option value="Research Study">Research Study (most common — retrospective/prospective)</option>
+                <option value="Clinical Audit">Clinical Audit (review of clinical cases / existing database)</option>
+                <option value="Systematic / Scoping Review">Review of Literature (Cochrane / JBI Systematic or Scoping Review)</option>
+                <option value="Contract Research">Contract Research (requires formal sponsor permission)</option>
+                <option value="Case Study">Case Study (exceptional circumstances only)</option>
+                <option value="Clinical Trial">Clinical Trial (interventional RCT)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sim-design">Temporal Design</label>
+              <select id="sim-design">
+                <option value="Retrospective record review">Retrospective record review (recommended for MMed feasibility)</option>
+                <option value="Prospective observational">Prospective observational study</option>
+                <option value="Cross-sectional">Cross-sectional study</option>
+                <option value="Database secondary analysis">Secondary analysis of existing database</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="sim-site">Primary Wits Teaching Hospital Site</label>
+              <select id="sim-site">
+                <option value="Chris Hani Baragwanath Academic Hospital (CHBAH)">Chris Hani Baragwanath Academic Hospital (CHBAH)</option>
+                <option value="Charlotte Maxeke Johannesburg Academic Hospital (CMJAH)">Charlotte Maxeke Johannesburg Academic Hospital (CMJAH)</option>
+                <option value="Rahima Moosa Mother and Child Hospital (RMMCH)">Rahima Moosa Mother and Child Hospital (RMMCH)</option>
+                <option value="Other / Multi-centre Wits Teaching Hospitals">Other / Multi-centre Wits Teaching Hospitals</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sim-supervisors">Proposed Supervisor(s) &amp; Qualifications (Masters-level minimum)</label>
+              <input type="text" id="sim-supervisors" placeholder="e.g., Dr A. Smith (FCPaed, MMed), Prof B. Jones (PhD)" />
+            </div>
+          </div>
+          <div id="feasibility-feedback"></div>
+        </div>
+
+        <!-- STAGE 2 -->
+        <div class="stage-panel" data-stage-panel="2">
+          <h3>Stage 2: Live Literature &amp; Duplication Check</h3>
+          <p class="muted">Wits protocol guidelines require ~5 pages of Introduction/Background with <strong>10–20 real, verified references</strong>. Click below to launch pre-filled searches including WIReDSpace (to check for recent Wits MMed duplication).</p>
+          <div class="field" style="margin-top:10px;">
+            <label for="sim-keywords">Refine Search Keywords (auto-filled from your topic)</label>
+            <input type="text" id="sim-keywords" placeholder="e.g., necrotising enterocolitis neonates South Africa outcomes" />
+          </div>
+          <div class="link-grid" id="lit-links"></div>
+          <div class="callout warn">
+            <strong>Duplication &amp; AI Integrity Check:</strong> Verify with the Paediatrics Research Coordinator that no current or recent registrar is conducting the same study. Never use AI-fabricated references — verify every citation via PubMed, Google Scholar, or Wits Scopus.
+          </div>
+          <div class="field">
+            <label for="sim-refs">Verified Vancouver Reference Tracker (Aim for 10–20 key papers)</label>
+            <textarea id="sim-refs" placeholder="1. Author AA, Author BB. Title. Journal. Year;Vol(Issue):Pages.&#10;2. ..."></textarea>
+          </div>
+        </div>
+
+        <!-- STAGE 3 -->
+        <div class="stage-panel" data-stage-panel="3">
+          <h3>Stage 3: Title, Aim, Hypothesis &amp; 3 Objectives</h3>
+          <p class="muted">Wits MMed Golden Rule: <strong>One research question, three clear objectives</strong>. Your Aim must correspond directly with your Title, and Objectives should start with action verbs (<em>To describe..., To determine..., To compare...</em>).</p>
+          <div class="field" style="margin-top:10px;">
+            <label for="sim-title">Formal Protocol Title</label>
+            <input type="text" id="sim-title" placeholder="Clear, concise title matching your Study Aim" />
+          </div>
+          <div class="field">
+            <label for="sim-aim">Study Aim ("Therefore the aim of my study is to...")</label>
+            <textarea id="sim-aim" placeholder="Therefore the aim of my study is to..."></textarea>
+          </div>
+          <div class="field">
+            <label for="sim-hypothesis">Hypothesis (Recommended for comparative / analytic studies)</label>
+            <input type="text" id="sim-hypothesis" placeholder="e.g., Lower birth weight and late-onset sepsis are associated with higher mortality..." />
+          </div>
+          <div class="field">
+            <label for="sim-obj1">Objective 1 (Start with "To...")</label>
+            <input type="text" id="sim-obj1" placeholder="e.g., To describe the demographic and clinical characteristics of..." />
+          </div>
+          <div class="field">
+            <label for="sim-obj2">Objective 2 (Start with "To...")</label>
+            <input type="text" id="sim-obj2" placeholder="e.g., To determine the in-hospital mortality and complication rate of..." />
+          </div>
+          <div class="field">
+            <label for="sim-obj3">Objective 3 (Start with "To...")</label>
+            <input type="text" id="sim-obj3" placeholder="e.g., To compare clinical factors between survivors and non-survivors..." />
+          </div>
+        </div>
+
+        <!-- STAGE 4 -->
+        <div class="stage-panel" data-stage-panel="4">
+          <h3>Stage 4: Methods, Sample Size Guardrail, Operational Definitions &amp; REDCap</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="sim-population">Study Population &amp; Period</label>
+              <input type="text" id="sim-population" placeholder="e.g., All neonates admitted to CHBAH NICU from 1 Jan 2022 to 31 Dec 2025" />
+            </div>
+            <div class="field">
+              <label for="sim-sample">Sample Size &amp; Justification</label>
+              <input type="text" id="sim-sample" placeholder="e.g., Consecutive sample of ~180 eligible neonates over 4 years" />
+            </div>
+          </div>
+
+          <!-- Sample Size & Power Guardrail -->
+          <div class="callout blue">
+            <strong>HOD Sample Size &amp; Statistical Power Guardrail:</strong> Unjustified sample sizes are the #1 cause of Assessor Group revisions. Select your justification method below and verify your numbers:
+            <div class="grid-3" style="margin-top:10px;">
+              <div class="field" style="margin-bottom:0;">
+                <label for="sim-power-basis">Justification Basis</label>
+                <select id="sim-power-basis">
+                  <option value="Events-per-Variable (EPV >= 10)">Multivariable Regression (EPV &ge; 10 events/predictor)</option>
+                  <option value="Formal Power Calculation (80% power, alpha 0.05)">Comparative Power Calc (80% power, &alpha; = 0.05)</option>
+                  <option value="Precision Estimate (95% CI width)">Descriptive Precision (95% CI width &plusmn;5–7%)</option>
+                  <option value="Total Consecutive Cohort (Rare Condition)">Total Consecutive Cohort (Rare Paediatric Condition)</option>
+                </select>
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="sim-est-events">Expected Outcome Events (e.g., deaths)</label>
+                <input type="number" id="sim-est-events" value="45" min="1" />
+              </div>
+              <div class="field" style="margin-bottom:0;">
+                <label for="sim-est-predictors">Planned Regression Predictors</label>
+                <input type="number" id="sim-est-predictors" value="4" min="1" />
+              </div>
+            </div>
+            <div id="power-feedback" style="margin-top:8px; font-weight:700;"></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="sim-inclusion">Inclusion Criteria</label>
+              <textarea id="sim-inclusion" placeholder="e.g., Confirmed Bell Stage II or III NEC; complete hospital file available"></textarea>
+            </div>
+            <div class="field">
+              <label for="sim-exclusion">Exclusion Criteria</label>
+              <textarea id="sim-exclusion" placeholder="e.g., Major congenital gastrointestinal anomalies; missing primary outcome data"></textarea>
+            </div>
+          </div>
+
+          <!-- Operational Definitions & Missing Data Plan -->
+          <div class="grid-2">
+            <div class="field">
+              <label for="sim-opdefs">Operational Definitions (Standardised Criteria)</label>
+              <textarea id="sim-opdefs" placeholder="e.g., NEC defined by Modified Bell Staging (Stage II/III); Sepsis = positive blood/CSF culture >72h of life (LOS); VLBW = birth weight <1500g."></textarea>
+            </div>
+            <div class="field">
+              <label for="sim-missing">Missing Data &amp; File Retrieval Plan</label>
+              <textarea id="sim-missing" placeholder="e.g., Cross-check NICU registers with NHLS TrakCare/AARMS; exclude records missing primary outcome; perform complete-case analysis & report % missing per variable."></textarea>
+            </div>
+          </div>
+
+          <div class="callout info">
+            <strong>Wits REDCap &amp; POPIA Rule:</strong> Collecting data on <strong>REDCap</strong> is compulsory. Capture continuous variables as <strong>actual numbers</strong> (do NOT categorise during collection). De-identify patient data (POPIA compliant).
+          </div>
+
+          <h3>Tick-Box Data Collection Sheet Builder (Appendix A)</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <input type="text" id="new-var-name" placeholder="Variable name (e.g., Birth weight in grams)" style="flex:2; min-width:200px; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <select id="new-var-type" style="flex:1; min-width:170px; padding:8px 11px; border:1px solid #cbd5e1; border-radius:8px;">
+              <option value="Continuous (actual number)">Continuous (actual number)</option>
+              <option value="Categorical (tick-box)">Categorical (tick-box)</option>
+              <option value="Binary (Yes/No)">Binary (Yes/No)</option>
+              <option value="Ordinal (ranked score)">Ordinal (ranked score)</option>
+            </select>
+            <button class="btn btn-primary" id="btn-add-var">+ Add Variable</button>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Variable</th><th>Data Type</th><th>REDCap / Coding Note</th><th style="width:65px;">Remove</th></tr>
+            </thead>
+            <tbody id="var-table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- STAGE 5 -->
+        <div class="stage-panel" data-stage-panel="5">
+          <h3>Stage 5: Objective-Linked Data Analysis Mapper</h3>
+          <div class="callout warn">
+            <strong>Wits Protocol Rule:</strong> Specify the exact statistical test for <strong>each objective</strong>. Assessors reject vague statements like <em>"appropriate tests will be used as applicable"</em>. Remember: you must be actively involved in your own analysis.
+          </div>
+          <table>
+            <thead>
+              <tr><th style="width:45%;">Objective</th><th>Planned Statistical Test(s)</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Objective 1:</strong> <span id="map-obj1" class="muted">Not entered yet</span></td>
+                <td>
+                  <select id="sim-stat1">
+                    <option value="Descriptive statistics: Mean (SD) for normal continuous; Median (IQR) for skewed continuous; Frequencies & percentages for categorical">Descriptive: Mean (SD) / Median (IQR) / Frequencies (%)</option>
+                    <option value="Unpaired t-test (normal) / Mann-Whitney U test (skewed)">2 Unpaired Groups: Unpaired t-test / Mann-Whitney U</option>
+                    <option value="Chi-square test (or Fisher's Exact if expected cell < 5)">Categorical Proportions: Chi-square / Fisher's Exact</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Objective 2:</strong> <span id="map-obj2" class="muted">Not entered yet</span></td>
+                <td>
+                  <select id="sim-stat2">
+                    <option value="Proportions with 95% Confidence Intervals; Incidence / Mortality rate calculation">Proportions with 95% CI / Incidence or Mortality Rate</option>
+                    <option value="Kaplan-Meier survival curve with Log-rank test">Time-to-Event: Kaplan-Meier + Log-rank test</option>
+                    <option value="Paired t-test (normal) / Wilcoxon signed-rank test (skewed)">Paired Before/After: Paired t-test / Wilcoxon signed-rank</option>
+                    <option value="One-way ANOVA (normal) / Kruskal-Wallis test (skewed)">&ge; 3 Groups: One-way ANOVA / Kruskal-Wallis</option>
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td><strong>Objective 3:</strong> <span id="map-obj3" class="muted">Not entered yet</span></td>
+                <td>
+                  <select id="sim-stat3">
+                    <option value="Unpaired t-test / Mann-Whitney U (continuous) & Chi-square / Fisher's Exact (categorical), followed by Multivariable Logistic Regression (Adjusted Odds Ratios with 95% CI)">Univariable (t-test/Mann-Whitney/Chi-sq) + Multivariable Logistic Regression (aOR, 95% CI)</option>
+                    <option value="Cox Proportional Hazards Regression (Hazard Ratios with 95% CI)">Cox Proportional Hazards Regression (HR, 95% CI)</option>
+                    <option value="Pearson r (normal linear) or Spearman rho (non-parametric) correlation">Correlation: Pearson r / Spearman rho</option>
+                    <option value="McNemar's test for paired categorical proportions">Paired Categorical: McNemar's test</option>
+                  </select>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="grid-2" style="margin-top:12px;">
+            <div class="field">
+              <label for="sim-software">Statistical Software</label>
+              <select id="sim-software">
+                <option value="STATA (via Wits network/VPN)">STATA (via Wits network / VPN)</option>
+                <option value="Statistica (Wits licence)">Statistica (Wits licence)</option>
+                <option value="SPSS / R with Wits HSRO Biostatistician guidance">SPSS / R with Wits HSRO Biostatistician guidance</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sim-biostats">Wits HSRO Biostats Support</label>
+              <input type="text" id="sim-biostats" value="Wits FHS Research Office Biostatistician consultation (consultations.HSRO@wits.ac.za)" />
+            </div>
+          </div>
+        </div>
+
+        <!-- STAGE 6 -->
+        <div class="stage-panel" data-stage-panel="6">
+          <h3>Stage 6: Paediatric Ethics Decision Tree, Gatekeepers, Gantt &amp; Budget</h3>
+
+          <!-- Paediatric Ethics Decision Tree -->
+          <div class="field">
+            <label for="sim-ethics-pathway">Paediatric Ethics Consent / Assent Pathway (Select Your Study Type)</label>
+            <select id="sim-ethics-pathway">
+              <option value="retrospective">Retrospective Record Review / Audit (Existing hospital files or neonatal database)</option>
+              <option value="prospective-neonates">Prospective Study — Neonates / Infants / Children &lt; 7 years</option>
+              <option value="prospective-older">Prospective Study — Children &ge; 7 years / Adolescents</option>
+              <option value="waiver">Non-Human / Fully Anonymised Public Dataset / Lab Cell Lines</option>
+            </select>
+          </div>
+          <div id="paeds-ethics-tree-box" class="callout blue"></div>
+
+          <div id="gatekeeper-box" class="callout info"></div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="sim-nhls">Requires NHLS Pathology Data?</label>
+              <select id="sim-nhls">
+                <option value="No">No — hospital clinical records only</option>
+                <option value="Yes">Yes — requires NHLS AARMS application</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sim-ai-plan">Wits FHS AI Usage Plan (Appendix A &amp; B)</label>
+              <select id="sim-ai-plan">
+                <option value="No generative AI tools will be used; Appendix B signed accordingly.">No generative AI tools used (Appendix B signed)</option>
+                <option value="Wits-approved Microsoft Copilot used for grammar/clarity only; agreed in writing with supervisor (Appendix A) and disclosed in Appendix B.">Wits Microsoft Copilot for editing/clarity only (Appendix A &amp; B)</option>
+              </select>
+            </div>
+          </div>
+
+          <h3>Predicted Budget Table (Check against R40,000 SOCM MMed Fund Cap)</h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="bud-labs">Lab Reagents / Assays / Consumables (ZAR)</label>
+              <input type="number" id="bud-labs" value="0" min="0" />
+            </div>
+            <div class="field">
+              <label for="bud-print">Photocopying / Data &amp; Airtime / Transport (ZAR)</label>
+              <input type="number" id="bud-print" value="1500" min="0" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <label for="bud-software">Specialist Software / Editing (ZAR)</label>
+              <input type="number" id="bud-software" value="0" min="0" />
+            </div>
+            <div class="field">
+              <label for="sim-funding-source">Funding Source</label>
+              <input type="text" id="sim-funding-source" value="Self-funded / Planned application to SOCM MMed Research Fund after HREC clearance" />
+            </div>
+          </div>
+          <div id="budget-summary" class="callout ok"></div>
+
+          <h3>Timing (Year 1–4 Gantt Summary)</h3>
+          <div class="field">
+            <label for="sim-gantt">Expected Project Timeline</label>
+            <textarea id="sim-gantt">Year 1 (Q1–Q4): Compulsory courses (Research Methodology, Basic Statistics, TRREE Ethics), protocol drafting &amp; Assessor Group submission.
+Year 2 (Q1–Q4): FGSC approval, Wits HREC (Medical) + NHRD + Hospital CEO clearance, REDCap data collection.
+Year 3 (Q1–Q4): Data cleaning, biostatistical analysis (with HSRO), manuscript write-up (Submissible / Publication format).
+Year 4 (Q1–Q2): Examiner nomination (6–8 weeks prior), internal exam, Oral Defence, final submission &ge;6 months before CMSA Part II.</textarea>
+          </div>
+          <div class="field">
+            <label for="sim-problems">Anticipated Problems / Limitations (Section 8 of Wits Template)</label>
+            <textarea id="sim-problems" placeholder="e.g., Missing or incomplete retrospective hospital files; delays in obtaining hospital CEO / NHLS AARMS clearance."></textarea>
+          </div>
+        </div>
+
+        <!-- STAGE 7 -->
+        <div class="stage-panel" data-stage-panel="7">
+          <h3>Stage 7: Assessor Group Red-Flag Audit, Appendix B1 Synopsis &amp; Export</h3>
+
+          <!-- Live Red-Flag Pre-Submission Audit -->
+          <div id="red-flag-audit" class="callout info"></div>
+
+          <p class="muted" style="margin-top:10px;">The Wits Protocol Cover Sheet (Appendix B1) requires a <strong>200–300 word synopsis</strong> with four exact sub-headings: <em>Introduction and justification for study, Aim/s, Proposed methodology, Expected outcome/s</em>.</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 6px; flex-wrap:wrap; gap:8px;">
+            <button class="btn btn-primary" id="btn-autogenerate-synopsis">Auto-Draft Synopsis from Stages 1–6</button>
+            <span id="word-count-badge" class="badge-pill" style="background:#e2e8f0; color:#1e293b; border:none;">0 words (Target: 200–300)</span>
+          </div>
+          <div class="field">
+            <textarea id="sim-synopsis" style="min-height:170px;" placeholder="Click 'Auto-Draft Synopsis from Stages 1–6' or type your 200–300 word synopsis here..."></textarea>
+          </div>
+
+          <h3 style="margin-top:14px;">Full Wits Protocol Outline Preview</h3>
+          <div class="export-preview" id="protocol-export-preview"></div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:12px;" class="no-print">
+            <button class="btn btn-primary" id="btn-copy-draft">Copy Protocol Outline</button>
+            <button class="btn btn-navy" onclick="window.print()">Print / Save as PDF</button>
+          </div>
+        </div>
+
+        <div class="stage-nav-footer no-print">
+          <button class="btn btn-outline" id="btn-prev-stage">&larr; Previous Stage</button>
+          <button class="btn btn-primary" id="btn-next-stage">Next Stage &rarr;</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- TAB 3: LAST 5 YEARS WITS MMED ARCHIVE & NEONATES IDEAS     -->
+    <!-- ========================================================== -->
+    <section id="tab-topics" class="tab-panel">
+      <div class="card">
+        <h2>Last 5 Years of Wits Paediatrics MMed Topics (2021–2025 Archive)</h2>
+        <p class="muted">Real, verified Wits MMed (Paediatrics &amp; Child Health) dissertations from WIReDSpace. Click <strong>"Practice in Simulator"</strong> on any topic to reverse-engineer its protocol structure, methods, and statistics.</p>
+        <div class="filter-bar" id="archive-filters">
+          <button class="filter-btn active" data-filter="all">All (9)</button>
+          <button class="filter-btn" data-filter="Neonatology">Neonatology (5)</button>
+          <button class="filter-btn" data-filter="General & Subspecialties">Cardiology, HIV &amp; Oncology (4)</button>
+        </div>
+        <div class="grid-2" id="archive-grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>High-Yield Neonatology MMed Topic Ideas (Ready to Build)</h2>
+        <p class="muted">Practical, retrospective-friendly Neonatal topics tailored to CHBAH, CMJAH, and Rahima Moosa. Click <strong>"Load into Simulator"</strong> to start drafting a full Wits protocol immediately (always check departmental duplication first).</p>
+        <div class="grid-2" id="neo-ideas-grid" style="margin-top:12px;"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- TAB 4: HOD GOVERNANCE, DEADLINES & ORAL DEFENCE            -->
+    <!-- ========================================================== -->
+    <section id="tab-hod" class="tab-panel">
+
+      <!-- 1. Backward-Planning Deadline Calculator -->
+      <div class="card">
+        <h2>1. Backward-Planning MMed Deadline Calculator</h2>
+        <p class="muted">Enter your target <strong>CMSA Part II exam date</strong> to calculate every Wits backward milestone automatically (based on the 6-month rule, 6–8 week examiner nomination lead time, and 6-week internal exam cutoff before Oral Defence).</p>
+        <div class="grid-2" style="margin-top:12px; align-items:end;">
+          <div class="field" style="margin-bottom:0;">
+            <label for="calc-part2-date">Target CMSA Part II Exam Date</label>
+            <input type="date" id="calc-part2-date" />
+          </div>
+          <div class="callout info" style="margin:0;">
+            <strong>2026 Wits Oral Defence Dates (Submission Deadlines):</strong><br/>
+            17/18 Apr (2 Mar) &bull; 18/19 Jun (30 Apr) &bull; 13/14 Aug (30 Jun) &bull; 12/13 Nov (30 Sep)
+          </div>
+        </div>
+        <div class="deadline-grid" id="deadline-results"></div>
+      </div>
+
+      <!-- 2. HREC 5-Year Validity & Amendment Tracker -->
+      <div class="card">
+        <h2>2. Wits HREC 5-Year Validity &amp; Amendment Tracker</h2>
+        <p class="muted">Wits HREC (Medical) clearance certificates are valid for <strong>5 years</strong>. Adding any new variable after approval requires a formal HREC amendment before capturing that variable.</p>
+        <div class="grid-3" style="margin-top:12px;">
+          <div class="field">
+            <label for="hrec-num">HREC Clearance Number</label>
+            <input type="text" id="hrec-num" placeholder="e.g., M260412" />
+          </div>
+          <div class="field">
+            <label for="hrec-date">Clearance Issue Date</label>
+            <input type="date" id="hrec-date" />
+          </div>
+          <div class="field">
+            <label for="hrec-amend">Amendments Logged (if any)</label>
+            <input type="text" id="hrec-amend" placeholder="e.g., Added NHLS culture variable (approved)" />
+          </div>
+        </div>
+        <div id="hrec-expiry-box" class="callout info">Enter your HREC issue date above to calculate your 5-year expiry date.</div>
+      </div>
+
+      <!-- 3. Assessor Group Revisions Response Table -->
+      <div class="card">
+        <h2>3. Assessor Group Revisions Response Table (Outcomes i–iii)</h2>
+        <p class="muted">If your protocol receives Outcomes (i), (ii), or (iii), Wits requires a <strong>covering letter detailing every change by exact page &amp; paragraph</strong>, signed off by both Supervisor and HOD. Note: The PG Committee can appoint a co-supervisor or over-rule an Assessor Group decision.</p>
+        <div class="grid-3" style="margin-top:10px;">
+          <input type="text" id="rev-comment" placeholder="Assessor Comment" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          <input type="text" id="rev-action" placeholder="Action / Revision Taken" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="rev-page" placeholder="Page & Para (e.g., p.4, para 2)" style="flex:1; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <button class="btn btn-primary" id="btn-add-rev">+ Add</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Assessor Comment</th><th>Revision / Action Taken</th><th style="width:160px;">Page &amp; Paragraph</th><th style="width:65px;">Del</th></tr></thead>
+          <tbody id="rev-table-body"></tbody>
+        </table>
+        <button class="btn btn-outline btn-sm" id="btn-copy-revs">Copy Revisions Table for Covering Letter</button>
+      </div>
+
+      <!-- 4. Supervisor Accountability & Authorship Log -->
+      <div class="card">
+        <h2>4. Supervisor Accountability &amp; Authorship Agreement Log</h2>
+        <p class="muted">Lock in first-author status early (student MUST be first author for Publication/Submissible models) and track draft turnaround times alongside Appendix B3 (Principles of Supervision) and Appendix A (written AI agreement).</p>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="field">
+            <label for="auth-order">Agreed Authorship Order (1st Author = Registrar)</label>
+            <input type="text" id="auth-order" placeholder="1. Dr [Your Name] (1st Author), 2. Supervisor 1, 3. Supervisor 2" />
+          </div>
+          <div class="field">
+            <label for="auth-ai-date">Date of Written Supervisor AI Agreement Email (Appendix A)</label>
+            <input type="date" id="auth-ai-date" />
+          </div>
+        </div>
+        <div class="grid-3">
+          <input type="text" id="sup-milestone" placeholder="Milestone (e.g., Protocol Draft v1 sent)" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          <input type="date" id="sup-date" style="padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="sup-status" placeholder="Turnaround / Feedback Notes" style="flex:1; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px;" />
+            <button class="btn btn-primary" id="btn-add-sup">+ Log</button>
+          </div>
+        </div>
+        <table>
+          <thead><tr><th>Milestone</th><th style="width:120px;">Date</th><th>Feedback / Turnaround Notes</th><th style="width:65px;">Del</th></tr></thead>
+          <tbody id="sup-table-body"></tbody>
+        </table>
+      </div>
+
+      <!-- 5. Publication Model & Target Journal Strategy -->
+      <div class="card">
+        <h2>5. Publication Model &amp; Target Journal / DHET Strategy</h2>
+        <div class="callout warn">
+          <strong>Critical Exemption Rule:</strong> Publication in a peer-reviewed, DHET/university-accredited (RINC) journal exempts you from internal &amp; external examination — <strong>UNLESS</strong> the Faculty examination process was already initiated before final journal acceptance.
+        </div>
+        <div class="callout ok">
+          <strong>Mandatory First Affiliation (Required for APC Reimbursement &amp; RINC):</strong><br/>
+          <code>Department of Paediatrics and Child Health, School of Clinical Medicine, Faculty of Health Sciences, University of the Witwatersrand</code><br/>
+          <span class="muted">Use your Wits email as corresponding author. Proofreading &amp; English language editing are available via the SOCM HOS Office.</span>
+        </div>
+        <table>
+          <thead><tr><th>Common Wits Paediatrics Target Journal</th><th>Best Fit</th><th>Accreditation Reminder</th></tr></thead>
+          <tbody>
+            <tr><td><strong>South African Journal of Child Health (SAJCH)</strong></td><td>Local clinical audits, VLBW/NICU cohorts, SA epidemiology</td><td>Verify current DHET / SciELO SA listing before submission</td></tr>
+            <tr><td><strong>South African Medical Journal (SAMJ)</strong></td><td>High-impact national policy, major tertiary outcomes</td><td>DHET / PubMed / Scopus accredited</td></tr>
+            <tr><td><strong>BMC Pediatrics</strong></td><td>Retrospective analytic cohorts, multivariable risk models</td><td>DOAJ / PubMed / Scopus (check Wits APC funding eligibility)</td></tr>
+            <tr><td><strong>Paediatrics and International Child Health</strong></td><td>LMIC neonatal/paediatric clinical cohorts &amp; reviews</td><td>PubMed / Scopus (verify DHET list annually)</td></tr>
+            <tr><td><strong>Journal of Tropical Pediatrics</strong></td><td>Infectious diseases, malnutrition, LMIC neonatal care</td><td>PubMed / Scopus (verify DHET list annually)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 6. 10-Minute Oral Defence Blueprint & Examiner Q&A Bank (NO TIMER) -->
+      <div class="card">
+        <h2>6. Oral Defence Blueprint (10-Min Presentation + 5-Min Q&amp;A) &amp; Examiner Q&amp;A Bank</h2>
+        <p class="muted">Evaluated alongside the FHS Marking Rubric and the two core examiner benchmarks: (1) adequate acquaintance with research methods, and (2) satisfactory literary style and presentation.</p>
+        <h3>Recommended 10-Slide Structure (~1 Minute per Slide)</h3>
+        <table>
+          <thead><tr><th style="width:85px;">Slide</th><th>Content Focus</th><th>What the External Examiner Checks</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Slide 1</strong></td><td>Title, Candidate, Supervisors &amp; Hospital Site</td><td>Clear, concise title matching study aim</td></tr>
+            <tr><td><strong>Slide 2</strong></td><td>Background &amp; Local Clinical Gap (Funnel)</td><td>Why this matters in Johannesburg / SA paediatrics</td></tr>
+            <tr><td><strong>Slide 3</strong></td><td>Research Question, Aim &amp; 3 Objectives</td><td>Tight alignment between aim and objectives</td></tr>
+            <tr><td><strong>Slide 4</strong></td><td>Methods: Design, Population, Inclusion/Exclusion &amp; Ethics</td><td>HREC number, REDCap/POPIA compliance, operational definitions</td></tr>
+            <tr><td><strong>Slide 5</strong></td><td>Data Analysis &amp; Sample Flow Diagram (STROBE)</td><td>Exact tests linked to objectives; transparent exclusions/missing files</td></tr>
+            <tr><td><strong>Slide 6</strong></td><td>Results 1: Baseline Characteristics (Table 1)</td><td>Parametric (mean/SD) vs non-parametric (median/IQR) accuracy</td></tr>
+            <tr><td><strong>Slide 7</strong></td><td>Results 2: Primary Outcomes &amp; Regression / Survival</td><td>Effect sizes (aOR/HR) with 95% CIs, not just p-values</td></tr>
+            <tr><td><strong>Slide 8</strong></td><td>Discussion: Comparison with Local &amp; Global Literature</td><td>Why your numbers differ from HIC or prior SA cohorts</td></tr>
+            <tr><td><strong>Slide 9</strong></td><td>Strengths &amp; Limitations (Bias &amp; Confounding)</td><td>Honest appraisal of retrospective bias, missing data, single-centre scope</td></tr>
+            <tr><td><strong>Slide 10</strong></td><td>Clinical Recommendations &amp; Conclusion</td><td>Actionable unit-level takeaway; no new data introduced</td></tr>
+          </tbody>
+        </table>
+
+        <h3>High-Yield External Examiner Q&amp;A Bank (5-Minute Question Time)</h3>
+        <div id="examiner-qa-list"></div>
+      </div>
+
+    </section>
+
+    <!-- ========================================================== -->
+    <!-- TAB 5: SUBMISSION & COMPLIANCE CHECKLISTS                  -->
+    <!-- ========================================================== -->
+    <section id="tab-checklists" class="tab-panel">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h2 style="margin-bottom:2px;">Wits MMed Submission &amp; Compliance Checklists</h2>
+            <p class="muted">Every item below is directly from the Wits FHS/SOCM 2025/2026 checklists. Ticks save automatically.</p>
+          </div>
+          <button class="btn btn-outline" id="btn-reset-checks">Reset Checklists</button>
+        </div>
+      </div>
+      <div id="checklists-container"></div>
+    </section>
+  <div class="mm-toast" id="mmedToast">Loaded into Protocol Simulator!</div>
+</div>`;
+
+  function mountWitsMmed(container) {
+    const target = container || document.getElementById("viewRoot");
+    if (!target) return;
+
+    target.innerHTML = TEMPLATE_HTML;
+    const root = target.querySelector("#witsMmedHubRoot");
+    if (!root) return;
+
     /* ================================================================
        STATE & PERSISTENCE
        ================================================================ */
     const STORAGE_KEY = "mayat_wits_mmed_hub_v2";
-    let state = {}; try { state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); } catch (e) { state = {}; }
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
     if (!state.modulesDone) state.modulesDone = {};
     if (!state.checksDone) state.checksDone = {};
     if (!state.sim) state.sim = {};
@@ -668,11 +1275,11 @@
     ];
 
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     }
 
     function showToast(msg) {
-      const t = document.getElementById("mmed-toast");
+      const t = root.querySelector("#mmedToast");
       t.textContent = msg;
       t.classList.add("show");
       setTimeout(() => t.classList.remove("show"), 2200);
@@ -684,22 +1291,15 @@
       }[s]));
     }
 
-
-
-  function mount() {
-    const root = document.getElementById("mmed-hub-view");
-    if (!root) return;
-
     /* ================================================================
        MAIN TAB SWITCHING
        ================================================================ */
     function switchTab(tabName) {
-      _activeTab = tabName || "walkthrough";
-      document.querySelectorAll("#mmed-hub-view .nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
-      document.querySelectorAll("#mmed-hub-view .tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
+      root.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+      root.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + tabName));
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
-    document.querySelectorAll("#mmed-hub-view .nav-btn").forEach(btn => {
+    root.querySelectorAll(".nav-btn").forEach(btn => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
     });
 
@@ -707,7 +1307,7 @@
        TAB 1: WALKTHROUGH + PINBOARD
        ================================================================ */
     function renderWalkthrough() {
-      const container = document.getElementById("walkthrough-modules");
+      const container = root.querySelector("#walkthrough-modules");
       container.innerHTML = "";
       WALKTHROUGH_MODULES.forEach((m, idx) => {
         const checked = !!state.modulesDone[m.id];
@@ -738,7 +1338,7 @@
       updateWalkthroughProgress();
 
       ["pin-coord", "pin-deadline", "pin-portal"].forEach(id => {
-        const el = document.getElementById(id);
+        const el = root.querySelector("#" + id);
         if (state.hod[id]) el.value = state.hod[id];
         el.addEventListener("input", () => { state.hod[id] = el.value; saveState(); });
       });
@@ -747,8 +1347,8 @@
     function updateWalkthroughProgress() {
       const total = WALKTHROUGH_MODULES.length;
       const done = WALKTHROUGH_MODULES.filter(m => state.modulesDone[m.id]).length;
-      document.getElementById("walkthrough-progress-label").textContent = `${done} / ${total} Completed`;
-      document.getElementById("walkthrough-progress-bar").style.width = `${Math.round((done / total) * 100)}%`;
+      root.querySelector("#walkthrough-progress-label").textContent = `${done} / ${total} Completed`;
+      root.querySelector("#walkthrough-progress-bar").style.width = `${Math.round((done / total) * 100)}%`;
     }
 
     /* ================================================================
@@ -769,22 +1369,22 @@
 
     function setStage(stageNum) {
       currentStage = Math.max(1, Math.min(7, stageNum));
-      document.querySelectorAll("#mmed-hub-view .stage-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.stage) === currentStage));
-      document.querySelectorAll("#mmed-hub-view .stage-panel").forEach(p => p.classList.toggle("active", Number(p.dataset.stagePanel) === currentStage));
-      document.getElementById("btn-prev-stage").disabled = currentStage === 1;
-      document.getElementById("btn-next-stage").textContent = currentStage === 7 ? "Review Complete" : "Next Stage →";
+      root.querySelectorAll(".stage-pill").forEach(p => p.classList.toggle("active", Number(p.dataset.stage) === currentStage));
+      root.querySelectorAll(".stage-panel").forEach(p => p.classList.toggle("active", Number(p.dataset.stagePanel) === currentStage));
+      root.querySelector("#btn-prev-stage").disabled = currentStage === 1;
+      root.querySelector("#btn-next-stage").textContent = currentStage === 7 ? "Review Complete" : "Next Stage →";
       refreshDynamicSimulatorViews();
     }
 
-    document.getElementById("stage-pills").addEventListener("click", (e) => {
+    root.querySelector("#stage-pills").addEventListener("click", (e) => {
       if (e.target.classList.contains("stage-pill")) setStage(Number(e.target.dataset.stage));
     });
-    document.getElementById("btn-prev-stage").addEventListener("click", () => setStage(currentStage - 1));
-    document.getElementById("btn-next-stage").addEventListener("click", () => { if (currentStage < 7) setStage(currentStage + 1); });
+    root.querySelector("#btn-prev-stage").addEventListener("click", () => setStage(currentStage - 1));
+    root.querySelector("#btn-next-stage").addEventListener("click", () => { if (currentStage < 7) setStage(currentStage + 1); });
 
     function loadSimFields() {
       SIM_FIELD_IDS.forEach(id => {
-        const el = document.getElementById(id);
+        const el = root.querySelector("#" + id);
         if (el && state.sim[id] !== undefined) el.value = state.sim[id];
       });
       renderVarTable();
@@ -792,12 +1392,12 @@
     }
 
     SIM_FIELD_IDS.forEach(id => {
-      const el = document.getElementById(id);
+      const el = root.querySelector("#" + id);
       if (!el) return;
       const handler = () => {
         state.sim[id] = el.value;
-        if (id === "sim-topic" && !document.getElementById("sim-keywords").value.trim()) {
-          document.getElementById("sim-keywords").value = el.value;
+        if (id === "sim-topic" && !root.querySelector("#sim-keywords").value.trim()) {
+          root.querySelector("#sim-keywords").value = el.value;
           state.sim["sim-keywords"] = el.value;
         }
         saveState();
@@ -837,7 +1437,7 @@
     }
 
     function renderVarTable() {
-      const tbody = document.getElementById("var-table-body");
+      const tbody = root.querySelector("#var-table-body");
       tbody.innerHTML = "";
       state.vars.forEach((v, idx) => {
         const note = v.type.startsWith("Continuous")
@@ -862,9 +1462,9 @@
       });
     }
 
-    document.getElementById("btn-add-var").addEventListener("click", () => {
-      const nameEl = document.getElementById("new-var-name");
-      const typeEl = document.getElementById("new-var-type");
+    root.querySelector("#btn-add-var").addEventListener("click", () => {
+      const nameEl = root.querySelector("#new-var-name");
+      const typeEl = root.querySelector("#new-var-type");
       const name = nameEl.value.trim();
       if (!name) return;
       state.vars.push({ name, type: typeEl.value });
@@ -876,10 +1476,10 @@
 
     function refreshDynamicSimulatorViews() {
       // Stage 1: Feasibility
-      const type = document.getElementById("sim-study-type").value;
-      const design = document.getElementById("sim-design").value;
-      const topic = document.getElementById("sim-topic").value.trim();
-      const fb = document.getElementById("feasibility-feedback");
+      const type = root.querySelector("#sim-study-type").value;
+      const design = root.querySelector("#sim-design").value;
+      const topic = root.querySelector("#sim-topic").value.trim();
+      const fb = root.querySelector("#feasibility-feedback");
       if (type === "Clinical Trial") {
         fb.className = "callout danger";
         fb.innerHTML = "<strong>Wits Warning:</strong> Clinical trials involve significant insurance investment and are <strong>not recommended</strong> for a standard MMed. Reframe as a Retrospective Record Review or Clinical Audit.";
@@ -895,13 +1495,13 @@
       }
 
       // Stage 2: Live Literature Links (including WIReDSpace)
-      const kw = (document.getElementById("sim-keywords").value.trim() || topic || "neonates South Africa").trim();
+      const kw = (root.querySelector("#sim-keywords").value.trim() || topic || "neonates South Africa").trim();
       const qPubMed = encodeURIComponent(`(${kw}) AND (child OR neonate OR infant OR paediatric OR pediatric)`);
       const qPubMedSA = encodeURIComponent(`(${kw}) AND ("South Africa"[Mesh] OR "South Africa")`);
       const qScholar = encodeURIComponent(`${kw} paediatrics South Africa`);
       const qWired = encodeURIComponent(`site:wiredspace.wits.ac.za "${kw.split(" ").slice(0,3).join(" ")}" MMed Paediatrics`);
       const qCochrane = encodeURIComponent(kw);
-      document.getElementById("lit-links").innerHTML = `
+      root.querySelector("#lit-links").innerHTML = `
         <a class="search-link-card" href="https://pubmed.ncbi.nlm.nih.gov/?term=${qPubMed}" target="_blank" rel="noopener">PubMed (Paediatrics) &nearr;<span>Peer-reviewed paediatric literature</span></a>
         <a class="search-link-card" href="https://pubmed.ncbi.nlm.nih.gov/?term=${qPubMedSA}" target="_blank" rel="noopener">PubMed (South Africa) &nearr;<span>Local epidemiology &amp; SA cohorts</span></a>
         <a class="search-link-card" href="https://scholar.google.com/scholar?q=${qScholar}" target="_blank" rel="noopener">Google Scholar &nearr;<span>Broad academic literature scan</span></a>
@@ -910,11 +1510,11 @@
       `;
 
       // Stage 4: Sample Size & Power Guardrail
-      const events = Number(document.getElementById("sim-est-events").value) || 0;
-      const preds = Math.max(1, Number(document.getElementById("sim-est-predictors").value) || 1);
-      const basis = document.getElementById("sim-power-basis").value;
+      const events = Number(root.querySelector("#sim-est-events").value) || 0;
+      const preds = Math.max(1, Number(root.querySelector("#sim-est-predictors").value) || 1);
+      const basis = root.querySelector("#sim-power-basis").value;
       const epv = (events / preds).toFixed(1);
-      const pf = document.getElementById("power-feedback");
+      const pf = root.querySelector("#power-feedback");
       if (basis.includes("EPV")) {
         if (events / preds >= 10) {
           pf.style.color = "#065f46";
@@ -929,13 +1529,13 @@
       }
 
       // Stage 5: Stats Labels
-      document.getElementById("map-obj1").textContent = document.getElementById("sim-obj1").value.trim() || "Enter Objective 1 in Stage 3";
-      document.getElementById("map-obj2").textContent = document.getElementById("sim-obj2").value.trim() || "Enter Objective 2 in Stage 3";
-      document.getElementById("map-obj3").textContent = document.getElementById("sim-obj3").value.trim() || "Enter Objective 3 in Stage 3";
+      root.querySelector("#map-obj1").textContent = root.querySelector("#sim-obj1").value.trim() || "Enter Objective 1 in Stage 3";
+      root.querySelector("#map-obj2").textContent = root.querySelector("#sim-obj2").value.trim() || "Enter Objective 2 in Stage 3";
+      root.querySelector("#map-obj3").textContent = root.querySelector("#sim-obj3").value.trim() || "Enter Objective 3 in Stage 3";
 
       // Stage 6: Paediatric Ethics Decision Tree
-      const ethPath = document.getElementById("sim-ethics-pathway").value;
-      const ethBox = document.getElementById("paeds-ethics-tree-box");
+      const ethPath = root.querySelector("#sim-ethics-pathway").value;
+      const ethBox = root.querySelector("#paeds-ethics-tree-box");
       if (ethPath === "retrospective") {
         ethBox.innerHTML = `<strong>Retrospective Paediatric Record Review Pathway:</strong><br/>
         &bull; Apply to Wits HREC (Medical) with an explicit <strong>Application for Waiver of Informed Consent</strong>.<br/>
@@ -953,13 +1553,13 @@
       }
 
       // Stage 6: Gatekeepers
-      const site = document.getElementById("sim-site").value;
-      const nhls = document.getElementById("sim-nhls").value;
+      const site = root.querySelector("#sim-site").value;
+      const nhls = root.querySelector("#sim-nhls").value;
       let siteInstr = "Submit protocol to the relevant Hospital CEO after NHRD registration.";
       if (site.includes("CHBAH")) siteInstr = "<strong>CHBAH Pathway:</strong> Protocol + permission letter to HOD &rarr; Medical Advisory Committee (MAC) &rarr; CEO.";
       else if (site.includes("CMJAH")) siteInstr = "<strong>CMJAH Pathway:</strong> Streamlined CMJAH Research Committee PG CEO approval process (Appendix A4).";
       else if (site.includes("RMMCH")) siteInstr = "<strong>Rahima Moosa Pathway:</strong> Complete online RMMCH Research Approval Form (<code>form.123formbuilder.com/1265499</code>).";
-      document.getElementById("gatekeeper-box").innerHTML = `
+      root.querySelector("#gatekeeper-box").innerHTML = `
         <strong>Tailored Institutional Clearance Pathway:</strong><br/>
         1. Wits HREC (Medical) online application (<code>witsethics.co.za</code>).<br/>
         2. NHRD registration (<code>nhrd.health.gov.za</code>).<br/>
@@ -968,10 +1568,10 @@
       `;
 
       // Stage 6: Budget
-      const totalBudget = (Number(document.getElementById("bud-labs").value) || 0)
-        + (Number(document.getElementById("bud-print").value) || 0)
-        + (Number(document.getElementById("bud-software").value) || 0);
-      const budBox = document.getElementById("budget-summary");
+      const totalBudget = (Number(root.querySelector("#bud-labs").value) || 0)
+        + (Number(root.querySelector("#bud-print").value) || 0)
+        + (Number(root.querySelector("#bud-software").value) || 0);
+      const budBox = root.querySelector("#budget-summary");
       if (totalBudget <= 40000) {
         budBox.className = "callout ok";
         budBox.innerHTML = `<strong>Estimated Total Budget: R ${totalBudget.toLocaleString()}</strong> — Within the <strong>R40,000</strong> SOCM MMed Research Fund cap (apply in Mar/May/Jul/Sep after Assessor Group &amp; HREC approval).`;
@@ -982,14 +1582,14 @@
 
       // Stage 7: Assessor Group Red-Flag Pre-Submission Audit
       const flags = [];
-      if (!document.getElementById("sim-title").value.trim()) flags.push("Missing formal Protocol Title (Stage 3).");
-      if (!document.getElementById("sim-aim").value.trim()) flags.push("Missing Study Aim (Stage 3).");
-      if (!document.getElementById("sim-obj1").value.trim() || !document.getElementById("sim-obj2").value.trim()) flags.push("Fewer than 2–3 clear Objectives starting with 'To...' (Stage 3).");
-      if (!document.getElementById("sim-opdefs").value.trim()) flags.push("No Operational Definitions specified for clinical endpoints (Stage 4).");
-      if (!document.getElementById("sim-missing").value.trim()) flags.push("No Missing Data / File Retrieval plan documented (Stage 4).");
+      if (!root.querySelector("#sim-title").value.trim()) flags.push("Missing formal Protocol Title (Stage 3).");
+      if (!root.querySelector("#sim-aim").value.trim()) flags.push("Missing Study Aim (Stage 3).");
+      if (!root.querySelector("#sim-obj1").value.trim() || !root.querySelector("#sim-obj2").value.trim()) flags.push("Fewer than 2–3 clear Objectives starting with 'To...' (Stage 3).");
+      if (!root.querySelector("#sim-opdefs").value.trim()) flags.push("No Operational Definitions specified for clinical endpoints (Stage 4).");
+      if (!root.querySelector("#sim-missing").value.trim()) flags.push("No Missing Data / File Retrieval plan documented (Stage 4).");
       if (state.vars.length < 3) flags.push("Data Collection Sheet (Appendix A) has fewer than 3 variables (Stage 4).");
       if (type === "Clinical Trial") flags.push("Clinical Trial selected — Wits advises against this for MMed due to insurance costs.");
-      const auditBox = document.getElementById("red-flag-audit");
+      const auditBox = root.querySelector("#red-flag-audit");
       if (flags.length === 0) {
         auditBox.className = "callout ok";
         auditBox.innerHTML = "<strong>Assessor Group Pre-Submission Audit: READY</strong> — Core Wits methodological, operational, and REDCap elements are populated. Confirm <=10 pages, Turnitin report, and supervisor attendance before submitting.";
@@ -999,19 +1599,19 @@
       }
 
       // Stage 7: Synopsis Word Count & Export
-      const synText = document.getElementById("sim-synopsis").value.trim();
+      const synText = root.querySelector("#sim-synopsis").value.trim();
       const wc = synText ? synText.split(/\s+/).length : 0;
-      const wcBadge = document.getElementById("word-count-badge");
+      const wcBadge = root.querySelector("#word-count-badge");
       wcBadge.textContent = `${wc} words (Target: 200–300)`;
       if (wc >= 200 && wc <= 300) { wcBadge.style.background = "#d1fae5"; wcBadge.style.color = "#065f46"; }
       else if (wc > 0) { wcBadge.style.background = "#fef3c7"; wcBadge.style.color = "#92400e"; }
       else { wcBadge.style.background = "#e2e8f0"; wcBadge.style.color = "#1e293b"; }
 
-      document.getElementById("protocol-export-preview").textContent = buildExportText(totalBudget);
+      root.querySelector("#protocol-export-preview").textContent = buildExportText(totalBudget);
     }
 
     function buildExportText(totalBudget) {
-      const g = (id) => document.getElementById(id).value.trim() || "[To be completed]";
+      const g = (id) => root.querySelector("#" + id).value.trim() || "[To be completed]";
       const varsList = state.vars.map((v, i) => `   ${i + 1}. ${v.name} [${v.type}]`).join("\n") || "   [None added]";
       return `UNIVERSITY OF THE WITWATERSRAND, JOHANNESBURG
 FACULTY OF HEALTH SCIENCES — MMED (PAEDIATRICS) PROTOCOL OUTLINE
@@ -1077,16 +1677,16 @@ ${g("sim-refs")}
 `;
     }
 
-    document.getElementById("btn-autogenerate-synopsis").addEventListener("click", () => {
-      const topic = document.getElementById("sim-topic").value.trim() || "paediatric clinical outcomes";
-      const site = document.getElementById("sim-site").value;
-      const design = document.getElementById("sim-design").value.toLowerCase();
-      const aim = document.getElementById("sim-aim").value.trim() || `Therefore the aim of my study is to evaluate ${topic} at ${site}`;
-      const pop = document.getElementById("sim-population").value.trim() || "eligible paediatric patients admitted during the study period";
-      const obj1 = document.getElementById("sim-obj1").value.trim() || "describe baseline demographic and clinical characteristics";
-      const obj2 = document.getElementById("sim-obj2").value.trim() || "determine primary clinical outcomes";
-      const obj3 = document.getElementById("sim-obj3").value.trim() || "identify clinical factors associated with adverse outcomes";
-      const sw = document.getElementById("sim-software").value;
+    root.querySelector("#btn-autogenerate-synopsis").addEventListener("click", () => {
+      const topic = root.querySelector("#sim-topic").value.trim() || "paediatric clinical outcomes";
+      const site = root.querySelector("#sim-site").value;
+      const design = root.querySelector("#sim-design").value.toLowerCase();
+      const aim = root.querySelector("#sim-aim").value.trim() || `Therefore the aim of my study is to evaluate ${topic} at ${site}`;
+      const pop = root.querySelector("#sim-population").value.trim() || "eligible paediatric patients admitted during the study period";
+      const obj1 = root.querySelector("#sim-obj1").value.trim() || "describe baseline demographic and clinical characteristics";
+      const obj2 = root.querySelector("#sim-obj2").value.trim() || "determine primary clinical outcomes";
+      const obj3 = root.querySelector("#sim-obj3").value.trim() || "identify clinical factors associated with adverse outcomes";
+      const sw = root.querySelector("#sim-software").value;
 
       const draft = `Introduction and justification for study:
 Paediatric morbidity and mortality related to ${topic} remain a major clinical concern in South African tertiary hospitals. Contemporary local data from ${site} are required to benchmark clinical outcomes, identify modifiable risk factors, and inform targeted quality-improvement interventions in resource-constrained care.
@@ -1100,27 +1700,27 @@ A ${design} will be conducted at ${site} including ${pop}. De-identified clinica
 Expected outcome/s:
 This study will establish current local baseline metrics and independent predictors of outcome for ${topic} at ${site}. Findings will guide unit-level clinical protocols, inform Registrar training, and be submitted for publication in a peer-reviewed DHET-accredited journal.`;
 
-      document.getElementById("sim-synopsis").value = draft;
+      root.querySelector("#sim-synopsis").value = draft;
       state.sim["sim-synopsis"] = draft;
       saveState();
       refreshDynamicSimulatorViews();
     });
 
-    document.getElementById("btn-copy-draft").addEventListener("click", () => {
-      navigator.clipboard.writeText(document.getElementById("protocol-export-preview").textContent).then(() => showToast("Protocol outline copied!"));
+    root.querySelector("#btn-copy-draft").addEventListener("click", () => {
+      navigator.clipboard.writeText(root.querySelector("#protocol-export-preview").textContent).then(() => showToast("Protocol outline copied!"));
     });
 
-    document.getElementById("btn-load-demo").addEventListener("click", () => {
+    root.querySelector("#btn-load-demo").addEventListener("click", () => {
       const nec = NEONATOLOGY_IDEAS[2];
       loadPresetIntoSimulator(nec.preset, nec.title);
     });
 
-    document.getElementById("btn-reset-sim").addEventListener("click", () => {
+    root.querySelector("#btn-reset-sim").addEventListener("click", () => {
       state.sim = {};
       state.vars = [];
       saveState();
       SIM_FIELD_IDS.forEach(id => {
-        const el = document.getElementById(id);
+        const el = root.querySelector("#" + id);
         if (!el) return;
         if (el.tagName === "SELECT") el.selectedIndex = 0;
         else el.value = "";
@@ -1135,7 +1735,7 @@ This study will establish current local baseline metrics and independent predict
        ================================================================ */
     let archiveFilter = "all";
     function renderArchive() {
-      const grid = document.getElementById("archive-grid");
+      const grid = root.querySelector("#archive-grid");
       grid.innerHTML = "";
       const filtered = PAST_MMED_ARCHIVE.filter(item => archiveFilter === "all" || item.category === archiveFilter);
       filtered.forEach((item) => {
@@ -1166,15 +1766,15 @@ This study will establish current local baseline metrics and independent predict
       });
     }
 
-    document.getElementById("archive-filters").addEventListener("click", (e) => {
+    root.querySelector("#archive-filters").addEventListener("click", (e) => {
       if (!e.target.classList.contains("filter-btn")) return;
       archiveFilter = e.target.dataset.filter;
-      document.querySelectorAll("#archive-filters .filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === archiveFilter));
+      root.querySelectorAll("#archive-filters .filter-btn").forEach(b => b.classList.toggle("active", b.dataset.filter === archiveFilter));
       renderArchive();
     });
 
     function renderNeoIdeas() {
-      const grid = document.getElementById("neo-ideas-grid");
+      const grid = root.querySelector("#neo-ideas-grid");
       grid.innerHTML = "";
       NEONATOLOGY_IDEAS.forEach((item, idx) => {
         const card = document.createElement("div");
@@ -1215,8 +1815,8 @@ This study will establish current local baseline metrics and independent predict
     }
 
     function updateDeadlineCalculator() {
-      const val = document.getElementById("calc-part2-date").value;
-      const box = document.getElementById("deadline-results");
+      const val = root.querySelector("#calc-part2-date").value;
+      const box = root.querySelector("#deadline-results");
       if (!val) {
         box.innerHTML = `<div class="muted">Select your target CMSA Part II exam date above to calculate backward Wits milestones.</div>`;
         return;
@@ -1251,7 +1851,7 @@ This study will establish current local baseline metrics and independent predict
       `;
     }
 
-    const p2El = document.getElementById("calc-part2-date");
+    const p2El = root.querySelector("#calc-part2-date");
     if (state.hod.p2Date) p2El.value = state.hod.p2Date;
     p2El.addEventListener("change", () => {
       state.hod.p2Date = p2El.value;
@@ -1261,9 +1861,9 @@ This study will establish current local baseline metrics and independent predict
 
     // HREC 5-Year Validity Tracker
     function updateHrecTracker() {
-      const num = document.getElementById("hrec-num").value.trim();
-      const dt = document.getElementById("hrec-date").value;
-      const box = document.getElementById("hrec-expiry-box");
+      const num = root.querySelector("#hrec-num").value.trim();
+      const dt = root.querySelector("#hrec-date").value;
+      const box = root.querySelector("#hrec-expiry-box");
       if (!dt) {
         box.className = "callout info";
         box.textContent = "Enter your HREC issue date above to calculate your 5-year expiry date.";
@@ -1285,7 +1885,7 @@ This study will establish current local baseline metrics and independent predict
       }
     }
     ["hrec-num", "hrec-date", "hrec-amend"].forEach(id => {
-      const el = document.getElementById(id);
+      const el = root.querySelector("#" + id);
       if (state.hod[id]) el.value = state.hod[id];
       el.addEventListener("input", () => { state.hod[id] = el.value; saveState(); updateHrecTracker(); });
       el.addEventListener("change", () => { state.hod[id] = el.value; saveState(); updateHrecTracker(); });
@@ -1293,7 +1893,7 @@ This study will establish current local baseline metrics and independent predict
 
     // Assessor Revisions Table
     function renderRevTable() {
-      const tbody = document.getElementById("rev-table-body");
+      const tbody = root.querySelector("#rev-table-body");
       tbody.innerHTML = "";
       if (state.revs.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="muted">No assessor comments logged yet. Add comments above after your Assessor Group meeting.</td></tr>`;
@@ -1317,19 +1917,19 @@ This study will establish current local baseline metrics and independent predict
         });
       });
     }
-    document.getElementById("btn-add-rev").addEventListener("click", () => {
-      const c = document.getElementById("rev-comment").value.trim();
-      const a = document.getElementById("rev-action").value.trim();
-      const p = document.getElementById("rev-page").value.trim();
+    root.querySelector("#btn-add-rev").addEventListener("click", () => {
+      const c = root.querySelector("#rev-comment").value.trim();
+      const a = root.querySelector("#rev-action").value.trim();
+      const p = root.querySelector("#rev-page").value.trim();
       if (!c) return;
       state.revs.push({ comment: c, action: a || "Addressed", page: p || "TBD" });
-      document.getElementById("rev-comment").value = "";
-      document.getElementById("rev-action").value = "";
-      document.getElementById("rev-page").value = "";
+      root.querySelector("#rev-comment").value = "";
+      root.querySelector("#rev-action").value = "";
+      root.querySelector("#rev-page").value = "";
       saveState();
       renderRevTable();
     });
-    document.getElementById("btn-copy-revs").addEventListener("click", () => {
+    root.querySelector("#btn-copy-revs").addEventListener("click", () => {
       const lines = ["COVERING LETTER — RESPONSE TO ASSESSOR GROUP COMMENTS\n"];
       state.revs.forEach((r, i) => lines.push(`${i + 1}. Assessor Comment: ${r.comment}\n   Action Taken: ${r.action}\n   Location in Revised Protocol: ${r.page}\n`));
       navigator.clipboard.writeText(lines.join("\n")).then(() => showToast("Revisions table copied!"));
@@ -1337,14 +1937,14 @@ This study will establish current local baseline metrics and independent predict
 
     // Supervision & Authorship Log
     ["auth-order", "auth-ai-date"].forEach(id => {
-      const el = document.getElementById(id);
+      const el = root.querySelector("#" + id);
       if (state.hod[id]) el.value = state.hod[id];
       el.addEventListener("input", () => { state.hod[id] = el.value; saveState(); });
       el.addEventListener("change", () => { state.hod[id] = el.value; saveState(); });
     });
 
     function renderSupTable() {
-      const tbody = document.getElementById("sup-table-body");
+      const tbody = root.querySelector("#sup-table-body");
       tbody.innerHTML = "";
       if (state.supLogs.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="muted">No supervision milestones logged yet.</td></tr>`;
@@ -1368,21 +1968,21 @@ This study will establish current local baseline metrics and independent predict
         });
       });
     }
-    document.getElementById("btn-add-sup").addEventListener("click", () => {
-      const m = document.getElementById("sup-milestone").value.trim();
-      const d = document.getElementById("sup-date").value;
-      const st = document.getElementById("sup-status").value.trim();
+    root.querySelector("#btn-add-sup").addEventListener("click", () => {
+      const m = root.querySelector("#sup-milestone").value.trim();
+      const d = root.querySelector("#sup-date").value;
+      const st = root.querySelector("#sup-status").value.trim();
       if (!m) return;
       state.supLogs.push({ milestone: m, date: d || "—", status: st || "Pending feedback" });
-      document.getElementById("sup-milestone").value = "";
-      document.getElementById("sup-status").value = "";
+      root.querySelector("#sup-milestone").value = "";
+      root.querySelector("#sup-status").value = "";
       saveState();
       renderSupTable();
     });
 
     // Examiner Q&A Bank
     function renderExaminerQA() {
-      const box = document.getElementById("examiner-qa-list");
+      const box = root.querySelector("#examiner-qa-list");
       box.innerHTML = "";
       EXAMINER_QA.forEach(item => {
         const div = document.createElement("div");
@@ -1405,7 +2005,7 @@ This study will establish current local baseline metrics and independent predict
        TAB 5: CHECKLISTS
        ================================================================ */
     function renderChecklists() {
-      const container = document.getElementById("checklists-container");
+      const container = root.querySelector("#checklists-container");
       container.innerHTML = "";
       CHECKLIST_GROUPS.forEach((grp, gIdx) => {
         const card = document.createElement("div");
@@ -1431,7 +2031,7 @@ This study will establish current local baseline metrics and independent predict
         container.appendChild(card);
       });
     }
-    document.getElementById("btn-reset-checks").addEventListener("click", () => {
+    root.querySelector("#btn-reset-checks").addEventListener("click", () => {
       state.checksDone = {};
       saveState();
       renderChecklists();
@@ -1449,32 +2049,71 @@ This study will establish current local baseline metrics and independent predict
     renderExaminerQA();
     renderChecklists();
   
+  }
 
-    // Restore active sub-tab
-    if (_activeTab && _activeTab !== "walkthrough") {
-      switchTab(_activeTab);
+  // Expose under standard module names for app.js compatibility
+  const api = {
+    id: "wits-mmed",
+    title: "Wits MMed (Paediatrics)",
+    render: mountWitsMmed,
+    mount: mountWitsMmed,
+    init: mountWitsMmed
+  };
+
+  global.WitsMmedModule = api;
+  global.WITS_MMED_MODULE = api;
+  global.WitsMMedModule = api;
+  global.renderWitsMmed = mountWitsMmed;
+  global.renderWitsMMedView = mountWitsMmed;
+
+  // Fallback auto-mount: guarantees the view renders when the sidebar button
+  // [data-view="wits-mmed"] is clicked, even if app.js expects a different export name
+  function ensureMounted() {
+    const viewRoot = document.getElementById("viewRoot");
+    if (!viewRoot) return;
+    if (!viewRoot.querySelector("#witsMmedHubRoot")) {
+      mountWitsMmed(viewRoot);
     }
   }
 
-  window.WITS_MMED_MODULE = {
-    renderView() {
-      if (typeof document !== 'undefined' && !document.getElementById('wits-mmed-scoped-style')) {
-        const st = document.createElement('style');
-        st.id = 'wits-mmed-scoped-style';
-        st.textContent = "/* Wits MMed (Paediatrics) Hub v2 \u2014 Strictly Scoped under #mmed-hub-view */\n#mmed-hub-view {\n  --navy: #0f2933;\n      --navy-dark: #091d24;\n      --teal: #0f766e;\n      --teal-light: #14b8a6;\n      --teal-soft: #e6f4f1;\n      --bg: #f4f7f8;\n      --card: #ffffff;\n      --text: #1e293b;\n      --muted: #64748b;\n      --border: #e2e8f0;\n      --amber-bg: #fffbeb;\n      --amber-border: #f59e0b;\n      --amber-text: #92400e;\n      --red-bg: #fef2f2;\n      --red-border: #ef4444;\n      --red-text: #991b1b;\n      --green-bg: #ecfdf5;\n      --green-border: #10b981;\n      --green-text: #065f46;\n      --blue-bg: #eff6ff;\n      --blue-border: #3b82f6;\n      --blue-text: #1e40af;\n      --radius: 14px;\n      --shadow: 0 2px 10px rgba(15, 41, 51, 0.06);\n}\n#mmed-hub-view, #mmed-hub-view * {\n  box-sizing: border-box; margin: 0; padding: 0;\n}\n#mmed-hub-view {\n  font-family: -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif;\n      background: var(--bg);\n      color: var(--text);\n      line-height: 1.55;\n      padding-bottom: 56px;\n}\n#mmed-hub-view .guardrail {\n  background: var(--amber-bg);\n      border-bottom: 1px solid #fde68a;\n      color: var(--amber-text);\n      font-size: 0.81rem;\n      padding: 8px 16px;\n      text-align: center;\n      font-weight: 600;\n}\n#mmed-hub-view .container {\n  max-width: 1120px;\n      margin: 20px auto 0;\n      padding: 0 16px;\n}\n#mmed-hub-view .page-header {\n  margin-bottom: 16px;\n}\n#mmed-hub-view .page-header h1 {\n  font-size: 1.6rem;\n      color: var(--navy);\n      font-weight: 800;\n      letter-spacing: -0.02em;\n}\n#mmed-hub-view .audit-chip {\n  display: inline-block;\n      margin-top: 6px;\n      background: #e2e8f0;\n      color: #334155;\n      font-size: 0.75rem;\n      font-weight: 600;\n      padding: 4px 10px;\n      border-radius: 999px;\n}\n#mmed-hub-view .nav-card {\n  background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: var(--radius);\n      padding: 8px;\n      display: flex;\n      gap: 6px;\n      flex-wrap: wrap;\n      box-shadow: var(--shadow);\n      margin-bottom: 20px;\n}\n#mmed-hub-view .nav-btn {\n  flex: 1 1 170px;\n      border: none;\n      background: transparent;\n      color: var(--text);\n      font-size: 0.85rem;\n      font-weight: 700;\n      padding: 10px 12px;\n      border-radius: 10px;\n      cursor: pointer;\n      transition: all 0.16s ease;\n      text-align: center;\n}\n#mmed-hub-view .nav-btn:hover {\n  background: var(--teal-soft); color: var(--teal);\n}\n#mmed-hub-view .nav-btn.active {\n  background: var(--teal);\n      color: #fff;\n      box-shadow: 0 2px 8px rgba(15, 118, 110, 0.28);\n}\n#mmed-hub-view .tab-panel {\n  display: none;\n}\n#mmed-hub-view .tab-panel.active {\n  display: block;\n}\n#mmed-hub-view .card {\n  background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: var(--radius);\n      padding: 20px;\n      margin-bottom: 16px;\n      box-shadow: var(--shadow);\n}\n#mmed-hub-view .card h2 {\n  font-size: 1.12rem; color: var(--navy); margin-bottom: 8px;\n}\n#mmed-hub-view .card h3 {\n  font-size: 0.96rem; color: var(--teal); margin: 14px 0 6px;\n}\n#mmed-hub-view .muted {\n  color: var(--muted); font-size: 0.86rem;\n}\n#mmed-hub-view .progress-wrap {\n  background: #e2e8f0;\n      border-radius: 999px;\n      height: 10px;\n      overflow: hidden;\n      margin: 10px 0 4px;\n}\n#mmed-hub-view .progress-bar {\n  background: linear-gradient(90deg, var(--teal), var(--teal-light));\n      height: 100%;\n      width: 0%;\n      transition: width 0.3s ease;\n}\n#mmed-hub-view .module {\n  background: var(--card);\n      border: 1px solid var(--border);\n      border-radius: var(--radius);\n      margin-bottom: 11px;\n      overflow: hidden;\n      box-shadow: var(--shadow);\n}\n#mmed-hub-view .module-header {\n  padding: 14px 18px;\n      display: flex;\n      align-items: center;\n      justify-content: space-between;\n      gap: 12px;\n      cursor: pointer;\n      background: #fff;\n}\n#mmed-hub-view .module-header:hover {\n  background: #f8fafc;\n}\n#mmed-hub-view .module-left {\n  display: flex; align-items: center; gap: 11px;\n}\n#mmed-hub-view .module-check {\n  width: 19px; height: 19px; accent-color: var(--teal); cursor: pointer; flex-shrink: 0;\n}\n#mmed-hub-view .module-num {\n  background: var(--teal-soft);\n      color: var(--teal);\n      font-weight: 800;\n      font-size: 0.76rem;\n      padding: 3px 9px;\n      border-radius: 999px;\n      flex-shrink: 0;\n}\n#mmed-hub-view .module-title {\n  font-weight: 700; font-size: 0.96rem; color: var(--navy);\n}\n#mmed-hub-view .chevron {\n  font-size: 0.85rem; color: var(--muted); transition: transform 0.2s;\n}\n#mmed-hub-view .module.open .chevron {\n  transform: rotate(180deg);\n}\n#mmed-hub-view .module-body {\n  display: none;\n      padding: 0 20px 18px 20px;\n      border-top: 1px solid var(--border);\n      font-size: 0.9rem;\n}\n#mmed-hub-view .module.open .module-body {\n  display: block;\n}\n#mmed-hub-view .module-body ul,\n#mmed-hub-view .module-body ol {\n  padding-left: 20px; margin-top: 8px;\n}\n#mmed-hub-view .module-body li {\n  margin-bottom: 6px;\n}\n#mmed-hub-view .module-body a {\n  color: var(--teal); font-weight: 600; text-decoration: none;\n}\n#mmed-hub-view .module-body a:hover {\n  text-decoration: underline;\n}\n#mmed-hub-view .callout {\n  padding: 12px 14px;\n      border-radius: 10px;\n      margin: 12px 0;\n      font-size: 0.86rem;\n      border-left: 4px solid;\n}\n#mmed-hub-view .callout.warn {\n  background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-text);\n}\n#mmed-hub-view .callout.danger {\n  background: var(--red-bg); border-color: var(--red-border); color: var(--red-text);\n}\n#mmed-hub-view .callout.ok {\n  background: var(--green-bg); border-color: var(--green-border); color: var(--green-text);\n}\n#mmed-hub-view .callout.info {\n  background: var(--teal-soft); border-color: var(--teal); color: var(--navy);\n}\n#mmed-hub-view .callout.blue {\n  background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue-text);\n}\n#mmed-hub-view table {\n  width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 0.85rem;\n}\n#mmed-hub-view th,\n#mmed-hub-view td {\n  border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top;\n}\n#mmed-hub-view th {\n  background: #f1f5f9; color: var(--navy); font-weight: 700;\n}\n#mmed-hub-view .grid-2 {\n  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px;\n}\n#mmed-hub-view .grid-3 {\n  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;\n}\n#mmed-hub-view .field {\n  margin-bottom: 13px;\n}\n#mmed-hub-view .field label {\n  display: block; font-weight: 700; font-size: 0.84rem; color: var(--navy); margin-bottom: 5px;\n}\n#mmed-hub-view .field input[type=\"text\"],\n#mmed-hub-view .field input[type=\"number\"],\n#mmed-hub-view .field input[type=\"date\"],\n#mmed-hub-view .field input[type=\"email\"],\n#mmed-hub-view .field select,\n#mmed-hub-view .field textarea {\n  width: 100%;\n      padding: 9px 11px;\n      border: 1px solid #cbd5e1;\n      border-radius: 9px;\n      font-size: 0.89rem;\n      font-family: inherit;\n      background: #fff;\n      color: var(--text);\n}\n#mmed-hub-view .field textarea {\n  min-height: 78px; resize: vertical;\n}\n#mmed-hub-view .field input:focus,\n#mmed-hub-view .field select:focus,\n#mmed-hub-view .field textarea:focus {\n  outline: none;\n      border-color: var(--teal);\n      box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14);\n}\n#mmed-hub-view .btn {\n  display: inline-flex;\n      align-items: center;\n      gap: 6px;\n      border: none;\n      border-radius: 9px;\n      padding: 8px 14px;\n      font-size: 0.84rem;\n      font-weight: 700;\n      cursor: pointer;\n      text-decoration: none;\n      transition: all 0.15s;\n}\n#mmed-hub-view .btn-primary {\n  background: var(--teal); color: #fff;\n}\n#mmed-hub-view .btn-primary:hover {\n  background: #0d645d;\n}\n#mmed-hub-view .btn-navy {\n  background: var(--navy); color: #fff;\n}\n#mmed-hub-view .btn-navy:hover {\n  background: var(--navy-dark);\n}\n#mmed-hub-view .btn-outline {\n  background: #fff; color: var(--navy); border: 1px solid #cbd5e1;\n}\n#mmed-hub-view .btn-outline:hover {\n  background: #f8fafc;\n}\n#mmed-hub-view .btn-danger {\n  background: #fee2e2; color: #991b1b;\n}\n#mmed-hub-view .btn-danger:hover {\n  background: #fecaca;\n}\n#mmed-hub-view .btn-sm {\n  padding: 5px 10px; font-size: 0.78rem;\n}\n#mmed-hub-view .sim-toolbar {\n  display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 14px;\n}\n#mmed-hub-view .stage-pills {\n  display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px;\n}\n#mmed-hub-view .stage-pill {\n  border: 1px solid var(--border);\n      background: #fff;\n      color: var(--text);\n      padding: 6px 12px;\n      border-radius: 999px;\n      font-size: 0.79rem;\n      font-weight: 700;\n      cursor: pointer;\n}\n#mmed-hub-view .stage-pill.active {\n  background: var(--navy); color: #fff; border-color: var(--navy);\n}\n#mmed-hub-view .stage-panel {\n  display: none;\n}\n#mmed-hub-view .stage-panel.active {\n  display: block;\n}\n#mmed-hub-view .stage-nav-footer {\n  display: flex; justify-content: space-between; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);\n}\n#mmed-hub-view .link-grid {\n  display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 12px 0;\n}\n#mmed-hub-view .search-link-card {\n  display: block;\n      padding: 11px 13px;\n      border: 1px solid var(--border);\n      border-radius: 10px;\n      background: #f8fafc;\n      color: var(--navy);\n      text-decoration: none;\n      font-weight: 700;\n      font-size: 0.86rem;\n}\n#mmed-hub-view .search-link-card:hover {\n  border-color: var(--teal); background: var(--teal-soft);\n}\n#mmed-hub-view .search-link-card span {\n  display: block; font-weight: 400; font-size: 0.77rem; color: var(--muted); margin-top: 2px;\n}\n#mmed-hub-view .topic-card {\n  border: 1px solid var(--border);\n      border-radius: 12px;\n      padding: 15px;\n      background: #fff;\n      display: flex;\n      flex-direction: column;\n      justify-content: space-between;\n      gap: 10px;\n      box-shadow: 0 1px 6px rgba(15, 41, 51, 0.04);\n}\n#mmed-hub-view .topic-meta {\n  display: flex; gap: 6px; flex-wrap: wrap; align-items: center;\n}\n#mmed-hub-view .tag {\n  font-size: 0.72rem;\n      font-weight: 700;\n      padding: 3px 8px;\n      border-radius: 999px;\n      background: #f1f5f9;\n      color: #334155;\n}\n#mmed-hub-view .tag.neo {\n  background: #ccfbf1; color: #0f766e;\n}\n#mmed-hub-view .tag.year {\n  background: #e0e7ff; color: #3730a3;\n}\n#mmed-hub-view .tag.site {\n  background: #fef3c7; color: #92400e;\n}\n#mmed-hub-view .topic-title {\n  font-weight: 700; font-size: 0.93rem; color: var(--navy); line-height: 1.4;\n}\n#mmed-hub-view .topic-desc {\n  font-size: 0.83rem; color: var(--muted);\n}\n#mmed-hub-view .check-item {\n  display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.89rem;\n}\n#mmed-hub-view .check-item:last-child {\n  border-bottom: none;\n}\n#mmed-hub-view .check-item input {\n  margin-top: 3px; width: 18px; height: 18px; accent-color: var(--teal); flex-shrink: 0;\n}\n#mmed-hub-view .check-item.done label {\n  text-decoration: line-through; color: var(--muted);\n}\n#mmed-hub-view .export-preview {\n  background: #f8fafc;\n      border: 1px solid #cbd5e1;\n      border-radius: 10px;\n      padding: 15px;\n      font-family: \"Times New Roman\", Times, serif;\n      font-size: 0.93rem;\n      white-space: pre-wrap;\n      line-height: 1.5;\n      max-height: 360px;\n      overflow-y: auto;\n}\n#mmed-hub-view .deadline-grid {\n  display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 12px;\n}\n#mmed-hub-view .deadline-box {\n  border: 1px solid var(--border);\n      border-radius: 10px;\n      padding: 12px;\n      background: #f8fafc;\n}\n#mmed-hub-view .deadline-box .dl-label {\n  font-size: 0.76rem; font-weight: 700; color: var(--muted); text-transform: uppercase;\n}\n#mmed-hub-view .deadline-box .dl-date {\n  font-size: 1.05rem; font-weight: 800; color: var(--navy); margin: 4px 0;\n}\n#mmed-hub-view .deadline-box .dl-note {\n  font-size: 0.78rem; color: var(--teal);\n}\n#mmed-hub-view .filter-bar {\n  display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 14px;\n}\n#mmed-hub-view .filter-btn {\n  border: 1px solid var(--border);\n      background: #fff;\n      color: var(--text);\n      padding: 5px 12px;\n      border-radius: 999px;\n      font-size: 0.78rem;\n      font-weight: 700;\n      cursor: pointer;\n}\n#mmed-hub-view .filter-btn.active {\n  background: var(--teal); color: #fff; border-color: var(--teal);\n}\n#mmed-hub-view .toast {\n  position: fixed;\n      bottom: 20px;\n      right: 20px;\n      background: var(--navy);\n      color: #fff;\n      padding: 10px 16px;\n      border-radius: 10px;\n      font-size: 0.85rem;\n      font-weight: 600;\n      box-shadow: 0 4px 16px rgba(0,0,0,0.2);\n      opacity: 0;\n      pointer-events: none;\n      transition: opacity 0.25s;\n      z-index: 100;\n}\n#mmed-hub-view .toast.show {\n  opacity: 1;\n}\n#mmed-hub-view .badge-pill {\n  background: rgba(20, 184, 166, 0.18);\n  color: #0f766e;\n  border: 1px solid rgba(20, 184, 166, 0.35);\n  padding: 5px 12px;\n  border-radius: 999px;\n  font-size: 0.75rem;\n  font-weight: 700;\n}\n#mmed-hub-view {\n  border-radius: 16px;\n  overflow: visible;\n}\n#mmed-hub-view .guardrail {\n  border-radius: 12px;\n  border: 1px solid #fde68a;\n}\n\n@media print {\n  aside, header, #mobileMenuBtn, #patientContextBar, #mmed-hub-view .guardrail, #mmed-hub-view .nav-card, #mmed-hub-view .sim-toolbar, #mmed-hub-view .stage-pills, #mmed-hub-view .stage-nav-footer, #mmed-hub-view .no-print { display: none !important; }\n  #mmed-hub-view { background: #fff; padding: 0; }\n  #mmed-hub-view .card { box-shadow: none; border: none; padding: 0; }\n  #mmed-hub-view .export-preview { max-height: none; border: none; background: #fff; }\n}\n";
-        (document.head || document.body || document.documentElement).appendChild(st);
-      }
-      return '<div id="mmed-hub-view">' + MMED_HTML + '</div>';
-    },
-    mount,
-    setTab(tabName) {
-      _activeTab = tabName || "walkthrough";
-      const root = document.getElementById("mmed-hub-view");
-      if (root) {
-        root.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === _activeTab));
-        root.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === "tab-" + _activeTab));
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
+  document.addEventListener("click", function (e) {
+    const btn = e.target && e.target.closest ? e.target.closest('[data-view="wits-mmed"]') : null;
+    if (btn) {
+      setTimeout(ensureMounted, 40);
+      setTimeout(ensureMounted, 180);
     }
-  };
-})();
+  });
+
+  window.addEventListener("hashchange", function () {
+    if (window.location.hash === "#wits-mmed") {
+      setTimeout(ensureMounted, 40);
+    }
+  });
+
+  // Hook HUB.navigate once app.js initialises window.HUB
+  function hookHubNavigate() {
+    if (global.HUB && typeof global.HUB.navigate === "function" && !global.HUB.__witsMmedHooked) {
+      const origNavigate = global.HUB.navigate.bind(global.HUB);
+      global.HUB.navigate = function (viewName) {
+        const res = origNavigate.apply(this, arguments);
+        if (viewName === "wits-mmed") {
+          setTimeout(ensureMounted, 20);
+        }
+        return res;
+      };
+      global.HUB.__witsMmedHooked = true;
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      hookHubNavigate();
+      if (window.location.hash === "#wits-mmed") setTimeout(ensureMounted, 80);
+    });
+  } else {
+    hookHubNavigate();
+    if (window.location.hash === "#wits-mmed") setTimeout(ensureMounted, 80);
+  }
+  setTimeout(hookHubNavigate, 300);
+  setTimeout(hookHubNavigate, 1000);
+})(window);
