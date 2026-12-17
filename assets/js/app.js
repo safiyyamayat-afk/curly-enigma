@@ -7222,54 +7222,54 @@ create policy "Users manage own progress only"
         { view: 'growth-detective', title: 'Growth & OFC Curve Detective (20s WHO Pattern Drill)', kw: 'growth curve ofc head circumference hydrocephalus tbm faltering short stature microcephaly' }
       ];
 
+      let _searchDebounce = null;
       const runGlobalSearch = () => {
-        const q = inp.value.trim().toLowerCase();
-        if (q.length < 2) { box.classList.add('hidden'); return; }
+        const rawQ = inp.value.trim();
+        if (rawQ.length < 2) { box.classList.add('hidden'); return; }
         const pendingSearch = ensureDatasets(['nelson', 'stg', 'curated']);
         if (pendingSearch) {
           pendingSearch.then(() => {
-            if (inp.value.trim().toLowerCase() === q) runGlobalSearch();
+            if (window.SMART_SEARCH && typeof window.SMART_SEARCH.invalidate === 'function') {
+              window.SMART_SEARCH.invalidate();
+            }
+            if (inp.value.trim() === rawQ) runGlobalSearch();
           }).catch(() => {});
         }
-        const terms = expandSearchTerms(q);
-        const stgRes = window.STG_MODULE ? window.STG_MODULE.searchUnified(terms[0]) : { sections: [], drugs: [], pathways: [] };
-        if (window.STG_MODULE && !stgRes.sections.length && !stgRes.drugs.length && terms.length > 1) {
-          for (let i = 1; i < terms.length; i++) {
-            const alt = window.STG_MODULE.searchUnified(terms[i]);
-            if (alt.sections.length || alt.drugs.length || alt.pathways.length) {
-              stgRes.sections = alt.sections; stgRes.drugs = alt.drugs; stgRes.pathways = alt.pathways;
-              break;
-            }
-          }
+        if (window.SMART_SEARCH && typeof window.SMART_SEARCH.renderResults === 'function') {
+          window.SMART_SEARCH.renderResults(rawQ, box);
+          return;
         }
-        const matchedWb = WORKBENCH_INDEX.filter(w => fuzzyMatches(w.title + ' ' + w.kw, terms));
-        const matchedForm = (window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs ? window.HUB_DOSING_FORMULARY.drugs : [])
-          .filter(d => fuzzyMatches((d.name || '') + ' ' + (d.genericName || '') + ' ' + (Array.isArray(d.brands) ? d.brands.join(' ') : (d.brands || '')) + ' ' + (d.category || ''), terms))
-          .slice(0, 4);
-        const bgRes = window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.searchUnified(terms[0]) : [];
-        const matchedNelson = (window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections ? window.HUB_NELSON_7E.sections : []).flatMap(sec => (sec.chapters || []).filter(ch => fuzzyMatches(ch.title + ' ' + sec.title, terms)).map(ch => ({ secNum: sec.secNum, secTitle: sec.title, chNum: ch.num, chTitle: ch.title }))).slice(0, 4);
-        const matchedSpecs = DB.specialties.filter(s => fuzzyMatches(s.name, terms)).slice(0, 4);
-        const matchedMcqs = getAllQuestions().filter(m => fuzzyMatches((m.stem || '') + ' ' + (m.section || '') + ' ' + (m.explanation_correct || ''), terms)).slice(0, 4);
-        const matchedCases = (CURATED.clinical_cases || []).filter(c => fuzzyMatches(c.title + ' ' + c.source, terms)).slice(0, 3);
-        const matchedDdx = (CURATED.v9_extensions?.ddx_frameworks || []).filter(d => fuzzyMatches(d.complaint, terms)).slice(0, 3);
-        const matchedGloss = (CURATED.v9_extensions?.paed_glossary || []).filter(g => fuzzyMatches(g.term + ' ' + g.def, terms)).slice(0, 3);
-        let htmlRes = '';
-        if (matchedWb.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-sky-800 mb-1">Clinical Workbench</div>${matchedWb.map(w => `<button type="button" onclick="HUB.jumpFromGlobalSearch('${w.view}')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-sky-50 text-xs font-bold text-sky-900">${esc(w.title)}</button>`).join('')}</div>`;
-        if (matchedForm.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-emerald-800 mb-1">Dose Calculator Formulary (210 Drugs)</div>${matchedForm.map(d => `<button type="button" onclick="HUB.jumpFromGlobalSearch('dosing-calculator')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-xs font-semibold"><b>${esc(d.name)}</b> <span class="text-slate-500">(${esc(d.category || '')})</span></button>`).join('')}</div>`;
-        if (stgRes.sections.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-teal-800 mb-1">Guideline Section (SA Paediatric STG &amp; EML)</div>${stgRes.sections.map(s => `<button type="button" onclick="STG_MODULE.openDrawer('section','${esc(s.id)}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-teal-50 text-xs font-semibold"><b>Sec ${esc(s.sectionNum)}:</b> ${esc(s.title)} <span class="text-[10px] text-slate-500">(p.${esc(s.stgPageStart)})</span></button>`).join('')}</div>`;
-        if (stgRes.drugs.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-emerald-800 mb-1">Drug Entry (STG &amp; EML Directory)</div>${stgRes.drugs.map(dr => `<button type="button" onclick="STG_MODULE.openDrawer('drug','${esc(dr.id)}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-xs font-semibold"><b>${esc(dr.genericName)}</b> — <span class="text-slate-600">${esc(dr.drugClass)}</span></button>`).join('')}</div>`;
-        if (bgRes.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-cyan-800 mb-1">Blood Gas Lab (SA Highveld Guide)</div>${bgRes.map(b => `<button type="button" onclick="BLOOD_GAS_MODULE.openFromSearch('${esc(b.type)}','${esc(b.id || '')}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-cyan-50 text-xs font-semibold"><b>${esc(b.title)}</b> <span class="text-[10px] text-slate-500">(${esc(b.sub)})</span></button>`).join('')}</div>`;
-        if (stgRes.pathways.length) htmlRes += `<div><div class="text-[10px] font-extrabold uppercase text-rose-800 mb-1">Treatment Pathway (STG Algorithm)</div>${stgRes.pathways.map(pw => `<button type="button" onclick="STG_MODULE.openDrawer('pathway','${esc(pw.id)}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-xs font-semibold"><b>Sec ${esc(pw.stgSection)}:</b> ${esc(pw.title)}</button>`).join('')}</div>`;
-        if (matchedSpecs.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-teal-700 mb-1">Related Study Note</div>${matchedSpecs.map(s => `<button type="button" onclick="HUB.openTopicRevisionNote('${s.id}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-teal-50 text-xs font-semibold">${esc(s.name)} — Revision Note</button>`).join('')}</div>`;
-        if (matchedNelson.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-indigo-700 mb-1">Related Nelson Chapter</div>${matchedNelson.map(n => `<button type="button" onclick="HUB.setNelsonSec(${n.secNum});HUB.setNelsonChap(${n.chNum});HUB.jumpFromGlobalSearch('nelson-7e')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 text-xs font-semibold"><b>Ch ${n.chNum}:</b> ${esc(n.chTitle)} <span class="text-[10px] text-slate-500">(${esc(n.secTitle)})</span></button>`).join('')}</div>`;
-        if (matchedCases.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-indigo-700 mb-1">Related Clinical Case</div>${matchedCases.map(c => `<button type="button" onclick="HUB.jumpFromGlobalSearch('cases')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 text-xs font-semibold">${esc(c.title)}</button>`).join('')}</div>`;
-        if (matchedMcqs.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-slate-500 mb-1">Related MCQ (${matchedMcqs.length}+ matches)</div>${matchedMcqs.map(m => `<button type="button" onclick="HUB.practiceSpecialty('${m.specialty_id}');document.getElementById('globalSearchResults').classList.add('hidden');" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-xs truncate"><b>${esc(specName(m.specialty_id))}:</b> ${esc(m.stem.slice(0, 95))}...</button>`).join('')}</div>`;
-        if (matchedDdx.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-amber-700 mb-1">DDx Frameworks</div>${matchedDdx.map(d => `<button type="button" onclick="HUB.setDdx('${d.id}');HUB.jumpFromGlobalSearch('ddx-framework')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-50 text-xs font-semibold">${esc(d.complaint)}</button>`).join('')}</div>`;
-        if (matchedGloss.length) htmlRes += `<div><div class="text-[10px] font-bold uppercase text-violet-700 mb-1">Glossary</div>${matchedGloss.map(g => `<button type="button" onclick="HUB.setToolkitTab('glossary');HUB.jumpFromGlobalSearch('toolkit')" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-violet-50 text-xs"><b>${esc(g.term)}:</b> ${esc(g.def.slice(0, 80))}...</button>`).join('')}</div>`;
-        box.innerHTML = htmlRes || '<div class="text-xs text-slate-500 py-2 text-center">No matching topics, MCQs, cases, or guidelines found.</div>';
+        box.innerHTML = '<div class="text-xs text-slate-500 py-2 text-center">Search engine loading…</div>';
         box.classList.remove('hidden');
       };
-      inp.addEventListener('input', runGlobalSearch);
+      inp.addEventListener('input', () => {
+        clearTimeout(_searchDebounce);
+        _searchDebounce = setTimeout(runGlobalSearch, 60);
+      });
+      inp.addEventListener('focus', () => {
+        if (inp.value.trim().length >= 2) runGlobalSearch();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (window.SMART_SEARCH && typeof window.SMART_SEARCH.handleKeydown === 'function') {
+          window.SMART_SEARCH.handleKeydown(e);
+        }
+      });
+      box.addEventListener('keydown', (e) => {
+        if (window.SMART_SEARCH && typeof window.SMART_SEARCH.handleKeydown === 'function') {
+          window.SMART_SEARCH.handleKeydown(e);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+          const editable = document.activeElement && document.activeElement.isContentEditable;
+          if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && !editable) {
+            e.preventDefault();
+            inp.focus();
+            inp.select();
+          }
+        }
+      });
       document.addEventListener('click', e => { if (!box.contains(e.target) && e.target !== inp) box.classList.add('hidden'); });
     })();
 
