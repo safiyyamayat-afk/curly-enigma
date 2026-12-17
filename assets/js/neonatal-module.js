@@ -648,7 +648,7 @@
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           ${items.map(o => `
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+            <div id="neo-oc-${esc(o.id)}" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5 transition-all">
               <div class="flex items-center justify-between gap-2">
                 <h3 class="text-sm font-black text-slate-900">${esc(o.title)}</h3>
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${o.urgency === 'CRITICAL' ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-amber-100 text-amber-800 border border-amber-300'}">${esc(o.urgency)}</span>
@@ -674,7 +674,7 @@
     return `
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         ${items.map(p => `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+          <div id="neo-peri-${esc(p.id)}" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5 transition-all">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-black text-slate-900">${esc(p.title)}</h3>
               <div class="flex gap-1">${(p.tags || []).map(tagBadge).join('')}</div>
@@ -690,7 +690,7 @@
     return `
       <div class="space-y-4">
         ${items.map(pr => `
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+          <div id="neo-proc-${esc(pr.id)}" class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5 transition-all">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
               <h3 class="text-sm font-black text-slate-900">${esc(pr.title)}</h3>
               <div class="flex gap-1">${(pr.tags || []).map(tagBadge).join('')}</div>
@@ -1184,7 +1184,7 @@
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-xl font-black text-slate-900">Neonatology Hub <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 align-middle">SA STG Ch. 19 First</span></h2>
-              ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 19 (Mar 2026) • Gomella\'s 8e Depth', 'v30.0') : ''}
+              ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 19 (Mar 2026) • Gomella\'s 8e Depth', 'v30.4') : ''}
             </div>
             <p class="text-xs text-slate-500 mt-0.5">Unified SA STG-First Neonatology Reference • SI Units First (mmol/L, µmol/L, kPa) • Conditions, On-Call, DR/Preterm, Procedures, Formulary &amp; 7 Calculator Suites</p>
           </div>
@@ -1219,6 +1219,18 @@
       rerender();
     },
     openCondition(condId) { ui.section = 'conditions'; if (condId) ui.selectedCondition = condId; rerender(); },
+    openOnCall(ocId) {
+      ui.section = 'oncall'; rerender();
+      if (ocId) setTimeout(() => { const el = document.getElementById('neo-oc-' + ocId); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('ring-4', 'ring-teal-400'); setTimeout(() => el.classList.remove('ring-4', 'ring-teal-400'), 2200); } }, 80);
+    },
+    openPerinatal(periId) {
+      ui.section = 'perinatal'; rerender();
+      if (periId) setTimeout(() => { const el = document.getElementById('neo-peri-' + periId); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('ring-4', 'ring-teal-400'); setTimeout(() => el.classList.remove('ring-4', 'ring-teal-400'), 2200); } }, 80);
+    },
+    openProcedure(procId) {
+      ui.section = 'procedures'; rerender();
+      if (procId) setTimeout(() => { const el = document.getElementById('neo-proc-' + procId); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('ring-4', 'ring-teal-400'); setTimeout(() => el.classList.remove('ring-4', 'ring-teal-400'), 2200); } }, 80);
+    },
     openDrug(drugQuery) { ui.section = 'formulary'; ui.drugFilter = drugQuery || ''; rerender(); },
     setTab(t) {
       if (LEGACY_CALC_TABS.has(t)) this.openCalc(t);

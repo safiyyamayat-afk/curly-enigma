@@ -406,7 +406,7 @@
         kw: (n.specialty_id || '') + ' ' + (n.tags || []).join(' '),
         body: fullTxt,
         rawText: fullTxt,
-        action: `HUB.openTopicRevisionNote('${esc(n.specialty_id || 'neonatology')}');SMART_SEARCH.close();`
+        action: `HUB.openTopicRevisionNote('${esc(n.specialty_id || 'neonatology')}','${esc(n.title || '').replace(/'/g, '')}');SMART_SEARCH.close();`
       });
     });
 
@@ -463,7 +463,7 @@
         kw: (a.title || '') + ' ' + (a.category || '') + ' apls',
         body: txt,
         rawText: txt,
-        action: `HUB.jumpFromGlobalSearch('apls')`
+        action: `HUB.jumpFromGlobalSearch('apls','','${esc(a.title || a.name || '').replace(/'/g, '')}')`
       });
     });
 
@@ -497,7 +497,7 @@
           kw: String(title) + ' ' + String(k),
           body,
           rawText: body,
-          action: `HUB.jumpFromGlobalSearch('${esc(src.view)}')`
+          action: `HUB.jumpFromGlobalSearch('${esc(src.view)}','','${esc(String(title).slice(0, 65)).replace(/'/g, '')}')`
         });
       });
     });
@@ -528,7 +528,7 @@
         kw: c.title + ' ' + (c.source || ''),
         body: txt,
         rawText: txt,
-        action: `HUB.jumpFromGlobalSearch('cases')`
+        action: `HUB.jumpFromGlobalSearch('cases','','${esc(c.title || '').replace(/'/g, '')}')`
       });
     });
     ((cur.v9_extensions && cur.v9_extensions.algorithm_library) || []).forEach(a => {
@@ -542,7 +542,7 @@
         kw: a.title + ' ' + (a.specialty || ''),
         body: txt,
         rawText: txt,
-        action: `HUB.setToolkitTab('algorithms');HUB.jumpFromGlobalSearch('toolkit')`
+        action: `HUB.setToolkitTab('algorithms');HUB.jumpFromGlobalSearch('toolkit','','${esc(a.title || '').replace(/'/g, '')}')`
       });
     });
     ((cur.v9_extensions && cur.v9_extensions.mnemonics_library) || []).forEach((m, i) => {
@@ -555,7 +555,7 @@
         kw: m.title + ' ' + (m.specialty || ''),
         body: m.body || '',
         rawText: m.body || '',
-        action: `HUB.setToolkitTab('mnemonics');HUB.jumpFromGlobalSearch('toolkit')`
+        action: `HUB.setToolkitTab('mnemonics');HUB.jumpFromGlobalSearch('toolkit','','${esc(m.title || '').replace(/'/g, '')}')`
       });
     });
     ((cur.v9_extensions && cur.v9_extensions.paed_glossary) || []).forEach((g, i) => {
@@ -568,7 +568,7 @@
         kw: g.term + ' ' + (g.cat || ''),
         body: g.def || '',
         rawText: g.def || '',
-        action: `HUB.setToolkitTab('glossary');HUB.jumpFromGlobalSearch('toolkit')`
+        action: `HUB.setToolkitTab('glossary');HUB.jumpFromGlobalSearch('toolkit','','${esc(g.term || '').replace(/'/g, '')}')`
       });
     });
     ((cur.v10_fellowship && cur.v10_fellowship.specialist_modules) || []).forEach(sm => {
@@ -582,7 +582,7 @@
         kw: sm.title + ' ' + (sm.specialty_id || ''),
         body: txt,
         rawText: txt,
-        action: `HUB.jumpFromGlobalSearch('specialists')`
+        action: `HUB.jumpFromGlobalSearch('specialists','','${esc(sm.title || '').replace(/'/g, '')}')`
       });
     });
     ((cur.v10_fellowship && cur.v10_fellowship.data_stations) || []).forEach(ds => {
@@ -596,7 +596,7 @@
         kw: ds.title + ' ' + (ds.category || ''),
         body: txt,
         rawText: txt,
-        action: `HUB.jumpFromGlobalSearch('exam-lab')`
+        action: `HUB.jumpFromGlobalSearch('exam-lab','','${esc(ds.title || '').replace(/'/g, '')}')`
       });
     });
     ((cur.neonatal_teaching && cur.neonatal_teaching.modules) || []).forEach(m => {
@@ -610,7 +610,7 @@
         kw: m.title + ' ' + (m.short_title || ''),
         body: txt,
         rawText: txt,
-        action: `HUB.jumpFromGlobalSearch('neonatal')`
+        action: `HUB.jumpFromGlobalSearch('neonatal','','${esc(m.title || '').replace(/'/g, '')}')`
       });
     });
     ((cur.neonatal_imaging_rad && cur.neonatal_imaging_rad.theory_modules) || []).forEach(m => {
@@ -624,7 +624,7 @@
         kw: m.title + ' ' + (m.specialty_id || ''),
         body: txt,
         rawText: txt,
-        action: `HUB.jumpFromGlobalSearch('procedures')`
+        action: `HUB.jumpFromGlobalSearch('procedures','','${esc(m.title || '').replace(/'/g, '')}')`
       });
     });
 
@@ -660,17 +660,17 @@
       (neoV30.onCallProblems || []).forEach(o => {
         addNeo('neo-oc-' + o.id, 'guidelines', 'Neonatal On-Call', 'On-Call: ' + o.title, `${o.urgency} • SA STG Ch. 19 + Gomella's`,
           (o.immediateActions || []).join(' ') + ' ' + (o.differentials || []).join(' ') + ' ' + (o.escalation || ''),
-          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.setSection('oncall');SMART_SEARCH.close();`);
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.openOnCall('${esc(o.id)}');SMART_SEARCH.close();`);
       });
       (neoV30.perinatalCare || []).forEach(p => {
         addNeo('neo-peri-' + p.id, 'guidelines', 'Perinatal / Preterm', p.title, 'SA STG Ch. 19 Delivery Room & Preterm Care',
           (p.summary || '') + ' ' + (p.points || []).join(' '),
-          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.setSection('perinatal');SMART_SEARCH.close();`);
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.openPerinatal('${esc(p.id)}');SMART_SEARCH.close();`);
       });
       (neoV30.procedures || []).forEach(pr => {
         addNeo('neo-proc-' + pr.id, 'tools', 'Neonatal Procedure', pr.title, 'Step-by-Step SA Hospital Procedure',
           [pr.indications, pr.landmarks, (pr.steps || []).join(' ')].filter(Boolean).join(' '),
-          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.setSection('procedures');SMART_SEARCH.close();`);
+          `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.openProcedure('${esc(pr.id)}');SMART_SEARCH.close();`);
       });
       (neoV30.formulary || []).forEach(d => {
         addNeo('neo-drug-' + d.id, 'drugs', 'Neonatal Drug [SA STG]', d.name + ' (Neonatal)', `${d.level} • ${d.route}`,
@@ -1014,20 +1014,6 @@
             </div>
             <p class="text-[11px] text-slate-700 line-clamp-2 leading-snug">${esc((matchedSg.standard && matchedSg.standard.overview) || '')}</p>
           </div>`;
-      } else if (pq.corePhrase && pq.corePhrase.length >= 3) {
-        const bookMatch = window.STUDY_GUIDE_ENGINE.matchBookPathophys(pq.corePhrase);
-        const labelTitle = (bookMatch && bookMatch.topic) ? bookMatch.topic.title : raw.trim();
-        html += `
-          <div class="rounded-xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-teal-50 p-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div class="min-w-0">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">${bookMatch && bookMatch.topic ? `Found in Easy Paediatrics (Ch.${bookMatch.topic.chapter} p.${bookMatch.topic.page}) • Not yet expanded in Study Guide` : 'Not yet a full 8-Section Study Guide entry'}</div>
-              <div class="text-xs font-bold text-slate-900 truncate">Generate &amp; Save Study Guide: "${esc(labelTitle)}"</div>
-            </div>
-            <div class="flex gap-1.5 shrink-0">
-              <button type="button" onclick="STUDY_GUIDE_ENGINE.generateAndOpen('${esc(labelTitle)}', {mode:'standard'})" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold">Standard</button>
-              <button type="button" onclick="STUDY_GUIDE_ENGINE.generateAndOpen('${esc(labelTitle)}', {mode:'deep'})" class="px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold">Deep Dive</button>
-            </div>
-          </div>`;
       }
     }
 
@@ -1070,13 +1056,16 @@
             ${list.map(({ doc }) => {
               const snip = makeSnippet(doc.rawText || doc.body, pq);
               return `
-                <button type="button" data-search-item="1" onclick="${(catKey === 'tools' || catKey === 'drugs' || doc.cardRef) ? doc.action : `SMART_SEARCH.openUniversalCard('${esc(doc.id).replace(/'/g, '')}')`}" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 focus:bg-teal-50 focus:outline-none transition block">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-bold text-slate-900 truncate">${esc(doc.title)}</span>
-                    <span class="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(doc.badge)}</span>
-                  </div>
-                  ${snip ? `<div class="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">${snip}</div>` : ''}
-                </button>`;
+                <div class="flex items-start gap-1">
+                  <button type="button" data-search-item="1" onclick="${doc.action || `SMART_SEARCH.openUniversalCard('${esc(doc.id).replace(/'/g, '')}')`}" class="flex-1 min-w-0 text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 focus:bg-teal-50 focus:outline-none transition block">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-bold text-slate-900 truncate">${esc(doc.title)}</span>
+                      <span class="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(doc.badge)}</span>
+                    </div>
+                    ${snip ? `<div class="text-[11px] text-slate-600 line-clamp-2 mt-0.5 leading-snug">${snip}</div>` : ''}
+                  </button>
+                  ${(catKey !== 'tools' && catKey !== 'drugs' && !doc.cardRef) ? `<button type="button" title="Quick Card Preview" onclick="event.stopPropagation();SMART_SEARCH.openUniversalCard('${esc(doc.id).replace(/'/g, '')}')" class="shrink-0 mt-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-teal-50 hover:border-teal-300 text-[10px] font-bold text-teal-800">Card</button>` : ''}
+                </div>`;
             }).join('')}
           </div>
         </div>`;
@@ -1112,6 +1101,161 @@
     box.classList.remove('hidden');
   }
 
+  function findExactDestinations(topicTitle, preferredSpec, excludeDocId) {
+    const q = String(topicTitle || '').trim();
+    if (!q) return [];
+    const results = [];
+    const seen = new Set();
+    const pushDest = (key, badge, title, sub, excerpt, action, score) => {
+      if (!action || seen.has(key)) return;
+      seen.add(key);
+      results.push({ key, badge, title, sub, excerpt: String(excerpt || '').slice(0, 260), action, score });
+    };
+
+    const pq = parseQuery(q);
+    const ql = q.toLowerCase();
+
+    // 1. Neonatology Hub v30 exact matches (Conditions, On-Call, Perinatal, Procedures, Formulary)
+    const neoDB = window.HUB_NEONATOLOGY_V30;
+    if (neoDB) {
+      (neoDB.conditions || []).forEach(c => {
+        const tl = (c.title || '').toLowerCase();
+        const kw = (c.keywords || []).join(' ').toLowerCase();
+        if (tl.includes(ql) || ql.includes(tl.split('(')[0].trim()) || (pq.corePhrase.length >= 3 && (tl.includes(pq.corePhrase) || kw.includes(pq.corePhrase)))) {
+          pushDest('neo-c-' + c.id, 'Neonatology [SA STG]', c.title, `${c.stgRef || 'Ch. 19'} • Deep Dive`,
+            (c.overview && (c.overview.deep || c.overview.standard)) || '',
+            `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE){NEONATAL_MODULE.set('depth','deep');NEONATAL_MODULE.openCondition('${esc(c.id)}');}`, 140);
+        }
+      });
+      (neoDB.onCallProblems || []).forEach(o => {
+        const tl = (o.title || '').toLowerCase();
+        if (tl.includes(ql) || (pq.corePhrase.length >= 3 && tl.includes(pq.corePhrase))) {
+          pushDest('neo-oc-' + o.id, 'Neonatal On-Call', o.title, `${o.urgency} • SA STG Ch. 19`,
+            (o.immediateActions || []).slice(0, 2).join(' • '),
+            `HUB.navigate('neonatal-workbench');if(window.NEONATAL_MODULE)NEONATAL_MODULE.openOnCall('${esc(o.id)}');`, 135);
+        }
+      });
+    }
+
+    // 2. SA STG & EML Sections, Pathways, Drugs
+    if (window.STG_MODULE && typeof window.STG_MODULE.searchUnified === 'function') {
+      const stgQueries = [q, pq.corePhrase, ...pq.coreTokens.filter(t => t.length >= 4)].filter(Boolean);
+      for (const sq of stgQueries.slice(0, 3)) {
+        const res = window.STG_MODULE.searchUnified(sq);
+        if (!res) continue;
+        (res.sections || []).slice(0, 3).forEach((s, idx) => {
+          pushDest('stg-s-' + s.id, 'SA STG Section', `Sec ${s.sectionNum}: ${s.title}`, `SA Paediatric STG (p.${s.stgPageStart || '?'})`,
+            s.summary || s.keyPoints || '',
+            `STG_MODULE.openDrawer('section','${esc(s.id)}');`, 130 - idx * 8);
+        });
+        (res.pathways || []).slice(0, 2).forEach((pw, idx) => {
+          pushDest('stg-p-' + pw.id, 'SA STG Pathway', `Sec ${pw.stgSection}: ${pw.title}`, 'Stepwise STG Management Pathway',
+            pw.summary || '',
+            `STG_MODULE.openDrawer('pathway','${esc(pw.id)}');`, 128 - idx * 8);
+        });
+        (res.drugs || []).slice(0, 2).forEach((dr, idx) => {
+          pushDest('stg-d-' + dr.id, 'SA EML Drug', dr.genericName, dr.drugClass || 'SA EML Formulary',
+            dr.indications || dr.dosing || '',
+            `STG_MODULE.openDrawer('drug','${esc(dr.id)}');`, 122 - idx * 8);
+        });
+      }
+    }
+
+    // 3. Blood Gas Lab
+    if (window.BLOOD_GAS_MODULE && typeof window.BLOOD_GAS_MODULE.searchUnified === 'function') {
+      (window.BLOOD_GAS_MODULE.searchUnified(pq.corePhrase || q) || []).slice(0, 2).forEach((b, idx) => {
+        pushDest('bg-' + b.type + '-' + b.id, 'Blood Gas Lab', b.title, b.sub || 'Interactive Blood Gas Case',
+          b.sub || '',
+          `BLOOD_GAS_MODULE.openFromSearch('${esc(b.type)}','${esc(b.id || '')}');`, 120 - idx * 6);
+      });
+    }
+
+    // 4. Ranked exact hub index items (excluding generic STUDY_GUIDE_ENGINE modals & lab cards)
+    const idx = buildIndex();
+    const scored = [];
+    for (const doc of idx) {
+      if (doc.id === excludeDocId) continue;
+      if (doc.cardRef) continue;
+      if (!doc.action || doc.action.includes('STUDY_GUIDE_ENGINE')) continue;
+      const sc = scoreDoc(doc, pq);
+      if (sc >= 35) scored.push({ doc, sc });
+    }
+    scored.sort((a, b) => b.sc - a.sc);
+    scored.slice(0, 6).forEach(({ doc, sc }) => {
+      pushDest('idx-' + doc.id, doc.badge || 'Hub Section', doc.title, doc.sub || '',
+        makeSnippet(doc.rawText || doc.body, pq).replace(/<[^>]+>/g, ''),
+        doc.action, Math.min(118, sc));
+    });
+
+    // 5. Fallback to specialty revision note scrolled to topic ONLY if no exact section matched
+    if (!results.length && preferredSpec) {
+      pushDest('spec-' + preferredSpec, 'Specialty Note', `${preferredSpec} — ${q}`, 'Focused Specialty Revision',
+        '', `HUB.openTopicRevisionNote('${esc(preferredSpec)}','${esc(q).replace(/'/g, '')}');`, 50);
+    }
+
+    results.sort((a, b) => b.score - a.score);
+    return results.slice(0, 6);
+  }
+
+  function renderInDepthPanelHtml(topicTitle, preferredSpec, excludeDocId) {
+    const dests = findExactDestinations(topicTitle, preferredSpec, excludeDocId);
+    if (!dests.length) {
+      return `<div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">No separate hub section matched directly. Use the search bar to explore related SA STG sections, Nelson chapters, or ERN notes.</div>`;
+    }
+    return `
+      <div class="rounded-xl border-2 border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">⚡ Direct Exact Places on the Hub (${dests.length} matched)</div>
+          <span class="text-[10px] font-semibold text-indigo-700">Tap any item to jump straight there</span>
+        </div>
+        <div class="space-y-1.5">
+          ${dests.map(d => `
+            <button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();document.getElementById('smartSearchUniversalModal')?.remove();SMART_SEARCH.close();${d.action}" class="w-full text-left bg-white hover:bg-teal-50 border border-indigo-100 hover:border-teal-300 rounded-xl p-2.5 transition flex items-start justify-between gap-2 shadow-xs">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded bg-teal-700 text-white text-[9px] font-extrabold uppercase">${esc(d.badge)}</span>
+                  <span class="text-xs font-extrabold text-slate-900">${esc(d.title)}</span>
+                </div>
+                ${d.sub ? `<div class="text-[10px] text-slate-500 mt-0.5">${esc(d.sub)}</div>` : ''}
+                ${d.excerpt ? `<div class="text-[11px] text-slate-700 mt-1 line-clamp-2 leading-snug">${esc(d.excerpt)}</div>` : ''}
+              </div>
+              <span class="shrink-0 text-[11px] font-extrabold text-teal-700 mt-0.5">Go →</span>
+            </button>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function toggleCardInDepth(panelId, topicTitle, preferredSpec, excludeDocId) {
+    const el = document.getElementById(panelId);
+    if (!el) {
+      openExactPlace(topicTitle, preferredSpec, excludeDocId);
+      return;
+    }
+    if (!el.classList.contains('hidden')) {
+      el.classList.add('hidden');
+      return;
+    }
+    el.innerHTML = renderInDepthPanelHtml(topicTitle, preferredSpec, excludeDocId);
+    el.classList.remove('hidden');
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function openExactPlace(topicTitle, preferredSpec, excludeDocId) {
+    document.getElementById('smartSearchLabModal')?.remove();
+    document.getElementById('smartSearchUniversalModal')?.remove();
+    close();
+    const dests = findExactDestinations(topicTitle, preferredSpec, excludeDocId);
+    if (dests.length && dests[0].action) {
+      try {
+        (new Function(dests[0].action))();
+        return;
+      } catch (e) {}
+    }
+    if (preferredSpec && window.HUB && typeof window.HUB.openTopicRevisionNote === 'function') {
+      window.HUB.openTopicRevisionNote(preferredSpec, topicTitle);
+    }
+  }
+
   function openLabModal(cardId) {
     const card = (window.HUB_LAB_DDX || []).find(c => c.id === cardId);
     if (!card) return;
@@ -1125,6 +1269,9 @@
       document.body.appendChild(modal);
     }
     const fmt = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    const safeTitle = esc(card.title).replace(/'/g, '');
+    const safeSpec = esc(card.relatedSpec || '').replace(/'/g, '');
+    const topDest = findExactDestinations(card.title, card.relatedSpec || '', 'lab-' + card.id)[0] || null;
     modal.innerHTML = `
       <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88vh] overflow-y-auto border border-slate-200">
         <div class="sticky top-0 bg-teal-800 text-white px-5 py-3.5 rounded-t-2xl flex items-start justify-between gap-3">
@@ -1133,7 +1280,7 @@
             <h3 class="text-base sm:text-lg font-extrabold leading-snug mt-0.5">${esc(card.title)}</h3>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${esc(card.title).replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm">⚡ More In-Depth</button>
+            <button type="button" onclick="SMART_SEARCH.toggleCardInDepth('labCardInDepthPanel','${safeTitle}','${safeSpec}','lab-${esc(card.id)}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm">⚡ More In-Depth</button>
             <button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove()" class="px-2.5 py-1 rounded-lg bg-teal-900/80 hover:bg-teal-950 text-xs font-bold">✕</button>
           </div>
         </div>
@@ -1156,52 +1303,21 @@
             <div class="text-[11px] font-extrabold uppercase text-rose-900 mb-1">Cannot-Miss Red Flags &amp; Immediate Action</div>
             <p class="text-xs leading-relaxed text-rose-950">${fmt(card.redFlags)}</p>
           </div>
+          <div id="labCardInDepthPanel" class="hidden"></div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <span class="text-[10px] text-slate-500">Ref: ${esc(card.ref || 'SA NDoH Paediatric STGs (Mar 2026)')}</span>
             <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${esc(card.title).replace(/'/g, '')}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ Go More In-Depth (Deep Dive)</button>
-              ${card.relatedSpec ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.openTopicRevisionNote('${esc(card.relatedSpec)}');" class="px-3 py-1.5 rounded-lg border border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-bold">Open Study Note</button>` : ''}
-              ${card.relatedView && card.relatedView !== 'library' ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.jumpFromGlobalSearch('${esc(card.relatedView)}','${esc(card.relatedSpec || '')}');" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open Workbench →</button>` : ''}
+              <button type="button" onclick="SMART_SEARCH.toggleCardInDepth('labCardInDepthPanel','${safeTitle}','${safeSpec}','lab-${esc(card.id)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ More In-Depth</button>
+              ${topDest ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();SMART_SEARCH.close();${topDest.action}" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Go to ${esc(topDest.badge)} →</button>` : ''}
+              ${card.relatedView && card.relatedView !== 'library' ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.jumpFromGlobalSearch('${esc(card.relatedView)}','${safeSpec}','${safeTitle}');" class="px-3 py-1.5 rounded-lg border border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-bold">Open Workbench →</button>` : ''}
             </div>
           </div>
         </div>
       </div>`;
   }
 
-
-  function openMoreInDepth(topicTitle) {
-    const q = String(topicTitle || '').trim();
-    if (!q) return;
-    document.getElementById('smartSearchLabModal')?.remove();
-    document.getElementById('smartSearchUniversalModal')?.remove();
-    close();
-    // 1. Check if Neonatology condition matches — open directly in Deep Dive mode!
-    const neoDB = window.HUB_NEONATOLOGY_V30;
-    if (neoDB && Array.isArray(neoDB.conditions) && window.NEONATAL_MODULE) {
-      const ql = q.toLowerCase();
-      const neoMatch = neoDB.conditions.find(c =>
-        c.title.toLowerCase().includes(ql) || ql.includes(c.title.toLowerCase().split('(')[0].trim())
-      );
-      if (neoMatch && (ql.includes('neonat') || ql.includes('newborn') || ql.includes('preterm') || ql.includes('hie') || ql.includes('nec') || ql.includes('rds') || ql.includes('pda') || ql.includes('apnoea'))) {
-        if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('neonatal-workbench');
-        window.NEONATAL_MODULE.set('depth', 'deep');
-        window.NEONATAL_MODULE.openCondition(neoMatch.id);
-        return;
-      }
-    }
-    // 2. Otherwise launch Study Guide Engine in Full Deep Dive Mode for ANY conceivable subject/term/concept!
-    if (window.STUDY_GUIDE_ENGINE) {
-      const existing = typeof window.STUDY_GUIDE_ENGINE.findBestEntry === 'function'
-        ? window.STUDY_GUIDE_ENGINE.findBestEntry(q) : null;
-      if (existing && typeof window.STUDY_GUIDE_ENGINE.openEntryModal === 'function') {
-        window.STUDY_GUIDE_ENGINE.openEntryModal(existing.id, { mode: 'deep' });
-        return;
-      }
-      if (typeof window.STUDY_GUIDE_ENGINE.generateAndOpen === 'function') {
-        window.STUDY_GUIDE_ENGINE.generateAndOpen(q, { mode: 'deep' });
-        return;
-      }
-    }
+  function openMoreInDepth(topicTitle, docId) {
+    openExactPlace(topicTitle, '', docId || '');
   }
 
   function openUniversalCard(docId) {
@@ -1220,6 +1336,7 @@
     const rawBody = String(doc.rawText || doc.body || '').trim();
     const paragraphs = rawBody.split(/\n+/).filter(Boolean).slice(0, 14);
     const safeTitle = esc(doc.title || 'Clinical Reference').replace(/'/g, '');
+    const safeId = esc(doc.id || '').replace(/'/g, '');
     modal.innerHTML = `
       <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col border border-slate-200 overflow-hidden">
         <div class="sticky top-0 bg-gradient-to-r from-teal-900 to-slate-900 text-white px-5 py-3.5 flex items-start justify-between gap-3">
@@ -1228,18 +1345,19 @@
             <h3 class="text-base sm:text-lg font-black leading-snug mt-0.5">${esc(doc.title)}</h3>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${safeTitle}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm">⚡ More In-Depth</button>
+            <button type="button" onclick="SMART_SEARCH.toggleCardInDepth('universalCardInDepthPanel','${safeTitle}','','${safeId}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm">⚡ More In-Depth</button>
             <button type="button" onclick="document.getElementById('smartSearchUniversalModal')?.remove()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold">✕</button>
           </div>
         </div>
         <div class="p-5 overflow-y-auto space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
-          ${paragraphs.length ? paragraphs.map(p => `<p class="bg-slate-50/80 rounded-xl p-3 border border-slate-200/80">${esc(p)}</p>`).join('') : '<p class="text-slate-500">Click "Go More In-Depth" below for a complete SA STG-first 8-section clinical breakdown of this topic.</p>'}
+          ${paragraphs.length ? paragraphs.map(p => `<p class="bg-slate-50/80 rounded-xl p-3 border border-slate-200/80">${esc(p)}</p>`).join('') : '<p class="text-slate-500">Tap "Go to Exact Place" below to open this section directly.</p>'}
+          <div id="universalCardInDepthPanel" class="hidden"></div>
         </div>
         <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[10px] font-semibold text-slate-500">SA Paediatric STG &amp; EML (Mar 2026) First • Universal Card View</span>
+          <span class="text-[10px] font-semibold text-slate-500">SA Paediatric STG &amp; EML (Mar 2026) First • Direct Card View</span>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${safeTitle}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ Go More In-Depth (Deep Dive)</button>
-            ${doc.action ? `<button type="button" onclick="document.getElementById('smartSearchUniversalModal')?.remove();${doc.action}" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open Full Section →</button>` : ''}
+            <button type="button" onclick="SMART_SEARCH.toggleCardInDepth('universalCardInDepthPanel','${safeTitle}','','${safeId}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ More In-Depth</button>
+            ${doc.action ? `<button type="button" onclick="document.getElementById('smartSearchUniversalModal')?.remove();SMART_SEARCH.close();${doc.action}" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Go to Exact Place →</button>` : ''}
           </div>
         </div>
       </div>`;
@@ -1296,6 +1414,8 @@
     openLabModal,
     openUniversalCard,
     openMoreInDepth,
+    openExactPlace,
+    toggleCardInDepth,
     openDrug,
     close,
     setCat,

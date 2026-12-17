@@ -1913,7 +1913,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v30.2 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v30.4 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -6721,7 +6721,41 @@ create policy "Users manage own progress only"
         state.completedSpecs[specId] = (status === 'completed');
         saveState(); render();
       },
-      openTopicRevisionNote(specId) {
+      scrollToExactAnchor(anchorText) {
+        const needle = String(anchorText || '').trim().toLowerCase();
+        if (!needle || needle.length < 2) return;
+        const tokens = needle.split(/[^a-z0-9]+/).filter(t => t.length >= 3);
+        setTimeout(() => {
+          const root = document.getElementById('mainContent') || document.querySelector('main') || document.body;
+          const candidates = Array.from(root.querySelectorAll('h1, h2, h3, h4, summary, [data-anchor], .rounded-2xl, .rounded-xl'));
+          let bestEl = null, bestScore = 0;
+          for (const el of candidates) {
+            if (!el.offsetParent && el.tagName !== 'SUMMARY') continue;
+            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            if (!txt || txt.length > 500) continue;
+            let sc = 0;
+            if (txt === needle) sc += 120;
+            else if (txt.includes(needle)) sc += 80;
+            else if (tokens.length) {
+              let hits = 0;
+              for (const t of tokens) if (txt.includes(t)) hits++;
+              if (hits === tokens.length) sc += 55;
+              else if (hits >= Math.ceil(tokens.length * 0.6)) sc += 30 * (hits / tokens.length);
+            }
+            if (sc > 0 && /^H[1-4]$|^SUMMARY$/.test(el.tagName)) sc += 25;
+            if (sc > bestScore) { bestScore = sc; bestEl = el; }
+          }
+          if (bestEl) {
+            const det = bestEl.closest('details');
+            if (det) det.open = true;
+            const target = bestEl.closest('.rounded-2xl, .rounded-xl, details') || bestEl;
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('ring-4', 'ring-teal-400', 'transition-all');
+            setTimeout(() => target.classList.remove('ring-4', 'ring-teal-400'), 2200);
+          }
+        }, 90);
+      },
+      openTopicRevisionNote(specId, anchorText) {
         activeSpecId = specId;
         v9Ui.genNoteSpec = specId;
         v9Ui.genNoteFilter = '';
@@ -6729,7 +6763,11 @@ create policy "Users manage own progress only"
           window.MINDMAP_MODULE.setViewMode('classic', true);
         }
         navigate('library');
-        setTimeout(() => { const el = document.getElementById('generatedTopicDoc'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
+        if (anchorText) {
+          this.scrollToExactAnchor(anchorText);
+        } else {
+          setTimeout(() => { const el = document.getElementById('generatedTopicDoc'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }, 60);
+        }
       },
       generateTopicRevisionDoc(specId) {
         const inp = document.getElementById('genNoteFilterInput');
@@ -7103,7 +7141,7 @@ create policy "Users manage own progress only"
           navigate('apls');
         }
       },
-      jumpFromGlobalSearch(view, specId) {
+      jumpFromGlobalSearch(view, specId, anchorText) {
         const box = document.getElementById('globalSearchResults');
         if (box) box.classList.add('hidden');
         const inp = document.getElementById('globalSearchInput');
@@ -7113,6 +7151,7 @@ create policy "Users manage own progress only"
           window.MINDMAP_MODULE.setViewMode('classic', true);
         }
         navigate(view);
+        if (anchorText) this.scrollToExactAnchor(anchorText);
       }
     });
 
@@ -11220,7 +11259,7 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=30.2', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=30.3', { updateViaCache: 'none' })
           .then((reg) => {
             try { reg.update(); } catch (e) {}
             reg.addEventListener('updatefound', () => {
