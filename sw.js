@@ -1,5 +1,5 @@
-/* Mayat Study Hub v28.3 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v28.3';
+/* Mayat Study Hub v29.0 — Local-First PWA Service Worker */
+const CACHE_VERSION = 'mayat-hub-v30.0';
 
 const CORE_PRECACHE = [
   './',
@@ -15,13 +15,16 @@ const CORE_PRECACHE = [
   './assets/img/naushad-family-hero.webp?v=25.0',
   './assets/img/mode-home.webp',
   './assets/img/mode-work.webp',
-  './assets/js/ward-beds-module.js?v=28.3',
-  './assets/data/hub-neonatal-resus-addon.js?v=28.3',
-  './assets/js/patient-context.js?v=28.3',
-  './assets/js/bedside-scores-module.js?v=28.3',
-  './assets/js/biostats-ebm-module.js?v=28.3',
-  './assets/data/hub-lab-ddx.js?v=28.3',
-  './assets/js/smart-search-engine.js?v=28.3'
+  './assets/js/ward-beds-module.js?v=30.0',
+  './assets/data/hub-neonatal-resus-addon.js?v=30.0',
+  './assets/js/patient-context.js?v=30.0',
+  './assets/js/bedside-scores-module.js?v=30.0',
+  './assets/js/biostats-ebm-module.js?v=30.0',
+  './assets/data/hub-lab-ddx.js?v=30.0',
+  './assets/data/hub-easy-paeds-pathophys.js?v=30.0',
+  './assets/data/hub-study-guide-v29.js?v=30.0',
+  './assets/js/study-guide-engine.js?v=30.0',
+  './assets/js/smart-search-engine.js?v=30.0'
 ];
 
 self.addEventListener('install', (event) => {
