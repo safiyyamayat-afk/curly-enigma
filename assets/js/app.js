@@ -1913,7 +1913,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v26.0 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v30.2 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -11220,7 +11220,7 @@ create policy "Users manage own progress only"
     // Service Worker registration (relative ./sw.js works under /curly-enigma/ and /)
     if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js?v=26.1', { updateViaCache: 'none' })
+        navigator.serviceWorker.register('./sw.js?v=30.2', { updateViaCache: 'none' })
           .then((reg) => {
             try { reg.update(); } catch (e) {}
             reg.addEventListener('updatefound', () => {

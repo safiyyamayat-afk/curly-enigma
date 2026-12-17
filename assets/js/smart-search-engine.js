@@ -1004,7 +1004,7 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <span class="inline-block px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[9px] font-extrabold uppercase tracking-wider">8-Section Study Guide • ${esc(matchedSg.specialty_id)}</span>
-                ${matchedSg.conflicts && matchedSg.conflicts.length ? `<span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-extrabold uppercase">⚠ 2011 Conflict Flagged</span>` : ''}
+                ${matchedSg.conflicts && matchedSg.conflicts.length ? `<span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-amber-200 text-amber-900 text-[9px] font-extrabold uppercase">✓ SA STG Approved</span>` : ''}
                 <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 mt-1">${esc(matchedSg.title)}</h4>
               </div>
               <div class="flex flex-wrap gap-1.5 shrink-0">
@@ -1070,7 +1070,7 @@
             ${list.map(({ doc }) => {
               const snip = makeSnippet(doc.rawText || doc.body, pq);
               return `
-                <button type="button" data-search-item="1" onclick="${doc.action}" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 focus:bg-teal-50 focus:outline-none transition block">
+                <button type="button" data-search-item="1" onclick="${(catKey === 'tools' || catKey === 'drugs' || doc.cardRef) ? doc.action : `SMART_SEARCH.openUniversalCard('${esc(doc.id).replace(/'/g, '')}')`}" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 focus:bg-teal-50 focus:outline-none transition block">
                   <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-slate-900 truncate">${esc(doc.title)}</span>
                     <span class="shrink-0 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${esc(doc.badge)}</span>
@@ -1132,7 +1132,10 @@
             <div class="text-[10px] font-bold uppercase tracking-wider text-teal-200">${esc(card.category)} • SA Paediatric Quick Reference</div>
             <h3 class="text-base sm:text-lg font-extrabold leading-snug mt-0.5">${esc(card.title)}</h3>
           </div>
-          <button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove()" class="px-2.5 py-1 rounded-lg bg-teal-900/80 hover:bg-teal-950 text-xs font-bold">✕</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${esc(card.title).replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm">⚡ More In-Depth</button>
+            <button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove()" class="px-2.5 py-1 rounded-lg bg-teal-900/80 hover:bg-teal-950 text-xs font-bold">✕</button>
+          </div>
         </div>
         <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
           <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200 text-slate-800 leading-relaxed">${fmt(card.summary)}</div>
@@ -1155,10 +1158,88 @@
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
             <span class="text-[10px] text-slate-500">Ref: ${esc(card.ref || 'SA NDoH Paediatric STGs (Mar 2026)')}</span>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${esc(card.title).replace(/'/g, '')}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ Go More In-Depth (Deep Dive)</button>
               ${card.relatedSpec ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.openTopicRevisionNote('${esc(card.relatedSpec)}');" class="px-3 py-1.5 rounded-lg border border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-bold">Open Study Note</button>` : ''}
               ${card.relatedView && card.relatedView !== 'library' ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();HUB.jumpFromGlobalSearch('${esc(card.relatedView)}','${esc(card.relatedSpec || '')}');" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open Workbench →</button>` : ''}
             </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+
+  function openMoreInDepth(topicTitle) {
+    const q = String(topicTitle || '').trim();
+    if (!q) return;
+    document.getElementById('smartSearchLabModal')?.remove();
+    document.getElementById('smartSearchUniversalModal')?.remove();
+    close();
+    // 1. Check if Neonatology condition matches — open directly in Deep Dive mode!
+    const neoDB = window.HUB_NEONATOLOGY_V30;
+    if (neoDB && Array.isArray(neoDB.conditions) && window.NEONATAL_MODULE) {
+      const ql = q.toLowerCase();
+      const neoMatch = neoDB.conditions.find(c =>
+        c.title.toLowerCase().includes(ql) || ql.includes(c.title.toLowerCase().split('(')[0].trim())
+      );
+      if (neoMatch && (ql.includes('neonat') || ql.includes('newborn') || ql.includes('preterm') || ql.includes('hie') || ql.includes('nec') || ql.includes('rds') || ql.includes('pda') || ql.includes('apnoea'))) {
+        if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('neonatal-workbench');
+        window.NEONATAL_MODULE.set('depth', 'deep');
+        window.NEONATAL_MODULE.openCondition(neoMatch.id);
+        return;
+      }
+    }
+    // 2. Otherwise launch Study Guide Engine in Full Deep Dive Mode for ANY conceivable subject/term/concept!
+    if (window.STUDY_GUIDE_ENGINE) {
+      const existing = typeof window.STUDY_GUIDE_ENGINE.findBestEntry === 'function'
+        ? window.STUDY_GUIDE_ENGINE.findBestEntry(q) : null;
+      if (existing && typeof window.STUDY_GUIDE_ENGINE.openEntryModal === 'function') {
+        window.STUDY_GUIDE_ENGINE.openEntryModal(existing.id, { mode: 'deep' });
+        return;
+      }
+      if (typeof window.STUDY_GUIDE_ENGINE.generateAndOpen === 'function') {
+        window.STUDY_GUIDE_ENGINE.generateAndOpen(q, { mode: 'deep' });
+        return;
+      }
+    }
+  }
+
+  function openUniversalCard(docId) {
+    const idx = buildIndex();
+    const doc = idx.find(d => d.id === docId);
+    if (!doc) return;
+    close();
+    let modal = document.getElementById('smartSearchUniversalModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'smartSearchUniversalModal';
+      modal.className = 'fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5';
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.remove(); });
+      document.body.appendChild(modal);
+    }
+    const rawBody = String(doc.rawText || doc.body || '').trim();
+    const paragraphs = rawBody.split(/\n+/).filter(Boolean).slice(0, 14);
+    const safeTitle = esc(doc.title || 'Clinical Reference').replace(/'/g, '');
+    modal.innerHTML = `
+      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[88vh] flex flex-col border border-slate-200 overflow-hidden">
+        <div class="sticky top-0 bg-gradient-to-r from-teal-900 to-slate-900 text-white px-5 py-3.5 flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-200">${esc(doc.badge || 'Clinical Card')} • ${esc(doc.sub || 'SA Paediatric Study Hub')}</div>
+            <h3 class="text-base sm:text-lg font-black leading-snug mt-0.5">${esc(doc.title)}</h3>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${safeTitle}')" class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-black shadow-sm">⚡ More In-Depth</button>
+            <button type="button" onclick="document.getElementById('smartSearchUniversalModal')?.remove()" class="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold">✕</button>
+          </div>
+        </div>
+        <div class="p-5 overflow-y-auto space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed">
+          ${paragraphs.length ? paragraphs.map(p => `<p class="bg-slate-50/80 rounded-xl p-3 border border-slate-200/80">${esc(p)}</p>`).join('') : '<p class="text-slate-500">Click "Go More In-Depth" below for a complete SA STG-first 8-section clinical breakdown of this topic.</p>'}
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[10px] font-semibold text-slate-500">SA Paediatric STG &amp; EML (Mar 2026) First • Universal Card View</span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="SMART_SEARCH.openMoreInDepth('${safeTitle}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ Go More In-Depth (Deep Dive)</button>
+            ${doc.action ? `<button type="button" onclick="document.getElementById('smartSearchUniversalModal')?.remove();${doc.action}" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Open Full Section →</button>` : ''}
           </div>
         </div>
       </div>`;
@@ -1213,6 +1294,8 @@
     renderResults,
     buildIndex,
     openLabModal,
+    openUniversalCard,
+    openMoreInDepth,
     openDrug,
     close,
     setCat,

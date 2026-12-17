@@ -48,7 +48,7 @@ const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
 assert(indexHtml.includes("version: '28.3'"), 'HUB_CONFIG version 26.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v28.3'"), 'sw.js CACHE_VERSION matches mayat-hub-v28.3');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v30.2'"), 'sw.js CACHE_VERSION matches mayat-hub-v30.2');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -144,6 +144,7 @@ sandbox.globalThis = sandbox.window;
   'assets/data/hub-dosing-formulary.js',
   'assets/js/stock-converter.js',
   'assets/js/dosing-calculator-module.js',
+  'assets/data/hub-neonatology-v30.js',
   'assets/js/neonatal-module.js',
   'assets/js/fluids-dka-module.js',
   'assets/js/growth-bp-module.js',
@@ -181,6 +182,9 @@ sandbox.globalThis = sandbox.window;
   'assets/data/hub-clinical-guides.js',
   'assets/data/hub-lab-ddx.js',
   'assets/js/stg-module.js',
+  'assets/data/hub-easy-paeds-pathophys.js',
+  'assets/data/hub-study-guide-v29.js',
+  'assets/js/study-guide-engine.js',
   'assets/js/smart-search-engine.js'
 ].forEach(rel => {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
@@ -381,7 +385,7 @@ const gir15 = NEO.calcGir(1.5, 120, 15, 12.5, 200, 10);
 assert(gir15.valid && gir15.centralLineRequired === true && gir15.gir === 12.5, 'Neonatology GIR 1.5kg/120/15% -> 12.5 mg/kg/min + Central Line Flag');
 const res15 = NEO.calcResus(1.5, 32);
 const res35 = NEO.calcResus(3.5, 39);
-assert(res15.valid && res15.ettDepthCm === 7.5 && res15.dex10BolusMl === 3, 'Neonatology Resus 1.5kg -> ETT 7.5 cm, 10% Dex 3 mL');
+assert(res15.valid && res15.ettDepthCm === 7.5 && res15.dex10BolusMl === 3.8, 'Neonatology Resus 1.5kg -> ETT 7.5 cm, SA STG 10% Dex 2.5 mL/kg = 3.8 mL');
 assert(res35.valid && res35.ettDepthCm === 9.5 && res35.uvcDepthCm === 10.8, 'Neonatology Resus 3.5kg -> ETT 9.5 cm, UVC 10.8 cm');
 
 // 3e. Fluids, SAM & DKA Engine Benchmarks across all 5 weights
@@ -727,8 +731,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=28.3') && idxHtml2.includes('ventilator-module.js?v=28.3'), 'index.html wires Ventilators into Ward + Study nav and loads v28.3 scripts');
-assert(swJs2.includes('mayat-hub-v28.3') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v28.3 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=30.2') && idxHtml2.includes('ventilator-module.js?v=30.2'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
+assert(swJs2.includes('mayat-hub-v30.2') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v30.2 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -841,7 +845,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v28.3') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v28.3 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v30.2') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -871,7 +875,7 @@ const rtHtml = RT_M.renderView();
 assert(rtHtml.includes('POPIA-SAFE PAEDIATRIC BEDSIDE NOTE') && !rawLatexRe.test(rtHtml.replace(/<[^>]+>/g, ' ')), 'Real Time PT renders offline plan & SBAR note with zero raw LaTeX');
 
 
-// === v28.3: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
+// === v29.0: Offline PWA, 4 SA Protocols, Sound Lab, Fatal Order & 5-Bed Triage, IV Clash, Trajectory, Growth Detective, Dial the Vent, Merged Queue ===
 ['tailwind.min.js', 'chart.umd.min.js', 'lucide.min.js', 'supabase.min.js'].forEach(vf => {
   const vp = path.join(ROOT, 'assets/vendor', vf);
   assert(fs.existsSync(vp) && fs.statSync(vp).size > 50000, `Vendored library assets/vendor/${vf} exists locally`);
@@ -929,7 +933,7 @@ assert(appJs2.includes('openEcgScanner'), 'ECG Mastery header links directly to 
 assert(typeof TBHIV_M.openMissedQueue === 'function' && typeof TBHIV_M.openDueFlashcards === 'function' && appJs2.includes('TB_HIV_CORNER_MODULE.openMissedQueue()'), '50 TB & HIV MCQs & flashcards merged into main Dashboard missed-question / SRS queue');
 
 
-// === v28.3: @Home | @Work Split, Persistent Ward Beds, Claude Vision, T1->T2 Scan Handoff, Copy Ward Order, SW Banner ===
+// === v29.0: @Home | @Work Split, Persistent Ward Beds, Claude Vision, T1->T2 Scan Handoff, Copy Ward Order, SW Banner ===
 assert(!idxHtml2.includes('welcomeNoteModal') && !idxHtml2.includes('to-my-n.webp') && !idxHtml2.includes('Note for N.'), 'Removed To my N. popup and footer trigger completely');
 assert(idxHtml2.includes('modeGateModal') && idxHtml2.includes('mode-home.webp') && idxHtml2.includes('mode-work.webp'), '@Home | @Work Entry Gate with cropped icons present in index.html');
 assert(fs.existsSync(path.join(ROOT, 'assets/img/mode-home.webp')) && fs.existsSync(path.join(ROOT, 'assets/img/mode-work.webp')), 'mode-home.webp and mode-work.webp exist on disk');
@@ -960,7 +964,7 @@ assert(abgRecipes.length >= 6 && abgRecipes.some(r => r.key === 'hypoglycaemia' 
 const rtDkaRefs = RT_M.retrieveLocalReferences('presented with hyperglycaemia and decreased level of consciousness, polyuria and polydipsia for 3 weeks and loss of weight', ['endo'], { glucose: 28.3 });
 assert(rtDkaRefs.length >= 1 && rtDkaRefs[0].title.includes('Diabetic Ketoacidosis') && !rtDkaRefs.some(r => /Tumour Lysis/i.test(r.title)), 'Real Time PT grounds DKA story in SA STG 7.5.2.2 DKA (and never invents Tumour Lysis)');
 
-// === v28.3: Intelligent Clinical Search Engine & Comprehensive Unified Database Index ===
+// === v29.0: Intelligent Clinical Search Engine & Comprehensive Unified Database Index ===
 const LAB_DDX = sandbox.window.HUB_LAB_DDX;
 const SS = sandbox.window.SMART_SEARCH;
 assert(Array.isArray(LAB_DDX) && LAB_DDX.length >= 85, `HUB_LAB_DDX loaded with ${Array.isArray(LAB_DDX) ? LAB_DDX.length : 0} clinical/lab differential cards`);
@@ -998,7 +1002,75 @@ assert(qBilious.items.length >= 3 && qBilious.items.some(x => x.doc.cardRef && x
 const qFloppy = SS.query('floppy baby');
 assert(qFloppy.items.length >= 3 && qFloppy.items.some(x => x.doc.cardRef && x.doc.cardRef.id === 'clin-floppy-infant'), 'Colloquial query "floppy baby" matches Floppy Infant DDx card');
 
-console.log(`\n=== MAYAT STUDY HUB v28.3 PRE-DEPLOY VALIDATION ===`);
+// === v29.0: Integrated Easy Paediatrics Pathophysiology, 8-Section Study Guide, Standard/Deep Dive, Conflict Flags & On-Demand Generator ===
+const EP_BANK = sandbox.window.HUB_EASY_PAEDS_PATHOPHYS;
+const SG_DATA = sandbox.window.HUB_STUDY_GUIDE_V29;
+const SG_ENG = sandbox.window.STUDY_GUIDE_ENGINE;
+
+assert(EP_BANK && Array.isArray(EP_BANK.topics) && EP_BANK.topics.length >= 400, `HUB_EASY_PAEDS_PATHOPHYS loaded with ${EP_BANK && EP_BANK.topics ? EP_BANK.topics.length : 0} extracted pathophysiology topics across 25 chapters`);
+assert(EP_BANK && Array.isArray(EP_BANK.conflicts) && EP_BANK.conflicts.length >= 7, 'Easy Paediatrics (2011) superseded-concept conflict bank loaded');
+assert(SG_DATA && Array.isArray(SG_DATA.entries) && SG_DATA.entries.length >= 10, `HUB_STUDY_GUIDE_V29 loaded with ${SG_DATA && SG_DATA.entries ? SG_DATA.entries.length : 0} flagship 8-section Study Guide entries`);
+assert(SG_ENG && typeof SG_ENG.renderSpecialtyGuides === 'function' && typeof SG_ENG.generateOnDemandEntry === 'function', 'STUDY_GUIDE_ENGINE loaded cleanly');
+
+// Rule 1: Zero separate tab for Easy Paediatrics in index.html
+assert(!/data-view="easy-paediatrics"/i.test(idxHtml2) && !/Easy Paediatrics Tab/i.test(idxHtml2), 'Rule 1 verified: No separate tab created for uploaded book — merged directly into Study Library');
+
+// Rule 3: Every flagship Study Guide entry satisfies complete 8-section template
+const allFlagshipComplete = SG_DATA.entries.every(e => SG_ENG.isCompleteEntry(e) && Array.isArray(e.flashcards) && e.flashcards.length >= 3);
+assert(allFlagshipComplete, 'Rule 3 verified: All flagship Study Guide entries include all 8 Fixed Clinical Template sections + Rapid Recall Flashcards');
+
+// Rule 2 & 4: Standard vs Deep Dive rendering + Conflict Flags (including PSGN C3 erratum!)
+const nephHtml = SG_ENG.renderSpecialtyGuides('nephrology');
+assert(nephHtml.includes('Childhood Nephrotic Syndrome') && nephHtml.includes('Post-Streptococcal Glomerulonephritis') && nephHtml.includes('Deep Dive (Go Deeper)') && nephHtml.includes('SA STG Approved Clinical Standard') && nephHtml.includes('CRITICAL ERRATUM CORRECTED'), 'Rules 2 & 4 verified: Standard/Deep Dive toggle, 8-section template & PSGN C3 erratum conflict flag render inside Nephrology Study Library');
+
+// Rule 5: On-Demand Study Guide Generation pulls Easy Paediatrics pathophys + saves seamlessly into Study Library & Smart Search!
+const genAlport = SG_ENG.generateOnDemandEntry('Alport Syndrome');
+assert(genAlport && genAlport.generatedOnDemand === true && SG_ENG.isCompleteEntry(genAlport) && /Easy Paediatrics/i.test(genAlport.bookSource) && genAlport.specialty_id === 'nephrology', 'Rule 5 verified: On-Demand Generator builds complete 8-section entry for "Alport Syndrome" pulling Easy Paediatrics Ch.13 pathophys & saves into Nephrology');
+
+const genFoundAfter = SG_ENG.findBestEntry('Alport Syndrome');
+assert(genFoundAfter && genFoundAfter.id === genAlport.id, 'Saved On-Demand Study Guide entry is immediately retrievable via STUDY_GUIDE_ENGINE.findBestEntry');
+
+const ssAfterGen = SS.query('Alport Syndrome');
+assert(ssAfterGen.items.some(x => x.doc.id === genAlport.id), 'Saved On-Demand Study Guide entry is immediately indexed in SMART_SEARCH');
+
+assert(SG_ENG.queryRequestsDeepDive('deep dive nephrotic syndrome') === true && SG_ENG.queryRequestsDeepDive('nephrotic syndrome') === false, 'Depth intent detection auto-triggers Deep Dive on explicit depth queries');
+
+// Clean up generated test entry from sandbox localStorage
+sandbox.localStorage.removeItem('mayat_study_guide_generated_v29');
+
+
+// === v30.0 SA STG-FIRST NEONATOLOGY HUB & INSTANT SMART SEARCH VALIDATION ===
+const NEO_DB = sandbox.window.HUB_NEONATOLOGY_V30;
+assert(NEO_DB && Array.isArray(NEO_DB.conditions) && NEO_DB.conditions.length >= 13, 'v30.0 HUB_NEONATOLOGY_V30 loaded with >=13 SA STG Ch.19 conditions');
+assert(Array.isArray(NEO_DB.onCallProblems) && NEO_DB.onCallProblems.length >= 10, 'v30.0 Neonatology Hub has >=10 On-Call bedside problems');
+assert(Array.isArray(NEO_DB.perinatalCare) && NEO_DB.perinatalCare.length >= 6, 'v30.0 Neonatology Hub has >=6 Perinatal/DR/Preterm care guides');
+assert(Array.isArray(NEO_DB.procedures) && NEO_DB.procedures.length >= 8, 'v30.0 Neonatology Hub has >=8 SA-adapted neonatal procedures');
+assert(Array.isArray(NEO_DB.formulary) && NEO_DB.formulary.length >= 22, 'v30.0 Neonatal Drug Formulary has >=22 SA STG drugs');
+assert(Array.isArray(NEO_DB.emergencyDrDrugs) && NEO_DB.emergencyDrDrugs.length >= 5, 'v30.0 Emergency DR Quick-Dose table has >=5 SA STG drugs');
+assert(Array.isArray(NEO_DB.notInStgBlock) && NEO_DB.notInStgBlock.length >= 3, 'v30.0 [Not in SA STG] reference block cleanly separated');
+
+const NEO30 = sandbox.window.NEONATAL_MODULE;
+assert(typeof NEO30.calcGrowth === 'function' && NEO30.calcGrowth().pmaWks >= 38, 'v30.0 Growth/PMA calculator operational');
+assert(typeof NEO30.calcRespScores === 'function' && NEO30.calcRespScores().oi > 0, 'v30.0 Respiratory OI/A-a/Silverman/Downes calculator operational');
+assert(typeof NEO30.calcClinicalScores === 'function' && NEO30.calcClinicalScores().ballardGa > 20, 'v30.0 Clinical Scores (Thompson/Apgar/Ballard/NAS/N-PASS) operational');
+assert(typeof NEO30.calcDrugInfusion === 'function' && NEO30.calcDrugInfusion().volToDrawMl > 0, 'v30.0 Drug Volume & Infusion Converter operational');
+NEO30.set('convWt', '2400'); // g vs kg unit guard test
+assert(NEO30.calcDrugInfusion().warnings.some(w => w.includes('UNIT GUARD')), 'v30.0 Unit Guard catches grams entered instead of kg');
+NEO30.set('convWt', '2.4');
+assert(NEO30.renderView().includes('Neonatology Hub'), 'v30.0 Neonatology Hub renders cleanly');
+
+const SS30 = sandbox.window.SMART_SEARCH;
+assert(typeof SS30.resolveInstantAnswers === 'function', 'v30.0 SMART_SEARCH.resolveInstantAnswers exported');
+assert(SS30.resolveInstantAnswers('dosing calculator').tools.length >= 1, 'v30.0 Instant Search immediately resolves "dosing calculator"');
+assert(SS30.resolveInstantAnswers('thompson score').tools.length >= 1, 'v30.0 Instant Search immediately resolves "thompson score"');
+assert(SS30.resolveInstantAnswers('ampicillin').neoDrugs.length >= 1, 'v30.0 Instant Search immediately resolves neonatal SA STG drug "ampicillin"');
+assert(SS30.resolveInstantAnswers('caffeine').neoDrugs.length >= 1, 'v30.0 Instant Search immediately resolves neonatal SA STG drug "caffeine"');
+
+
+assert(typeof SS30.openUniversalCard === 'function' && typeof SS30.openMoreInDepth === 'function', 'v30.2 Universal Card & More In-Depth (Deep Dive) openers exported on SMART_SEARCH');
+assert(appJs2.includes("setViewMode('classic', true)") && appJs2.includes("currentView === 'library'") && appJs2.includes("v30.2"), 'v30.2 app.js bypasses Mind Map interception, fixes refreshStudyLibraryIfActive, and bumps SW/badge to v30.2');
+
+console.log(`\n=== MAYAT STUDY HUB v30.0 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
