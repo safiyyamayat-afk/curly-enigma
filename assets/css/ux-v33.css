@@ -1,0 +1,131 @@
+/* Mayat Study Hub v33.0 — Night-Shift Dark Mode, Ward Focus Mode & Mobile Touch Accessibility */
+
+/* 1. Mobile Touch Accessibility (>=44px targets & anti-iOS-zoom 16px inputs) */
+@media (max-width: 768px) {
+  #mainNav .nav-item,
+  #chbahModuleRoot button,
+  #refLibraryRoot button,
+  #viewRoot button.touch-target,
+  #viewRoot input[type="number"],
+  #viewRoot input[type="search"],
+  #viewRoot input[type="text"],
+  #viewRoot select {
+    min-height: 44px;
+  }
+  #viewRoot input[type="number"],
+  #viewRoot input[type="search"],
+  #viewRoot input[type="text"],
+  #viewRoot select {
+    font-size: 16px !important;
+  }
+}
+
+/* 2. Ward Focus Mode — collapses 55 sidebar views to Top 9 Bedside Essentials */
+body.ward-focus-mode #mainNav button[data-view]:not([data-ward-core="true"]) {
+  display: none !important;
+}
+body.ward-focus-mode #mainNav .nav-group-header:not([data-ward-core-group="true"]) {
+  display: none !important;
+}
+
+/* 3. Night-Shift Dark Mode (02:00 AM Ward Call Ergonomics) */
+html.night-shift body {
+  background-color: #0b1120 !important;
+  color: #e2e8f0 !important;
+}
+html.night-shift main,
+html.night-shift .hub-footer {
+  background-color: #0b1120 !important;
+  color: #cbd5e1 !important;
+  border-color: #1e293b !important;
+}
+html.night-shift header,
+html.night-shift .bg-white,
+html.night-shift .bg-slate-50,
+html.night-shift .bg-slate-50\/70 {
+  background-color: #111827 !important;
+  color: #e2e8f0 !important;
+  border-color: #1f2937 !important;
+}
+html.night-shift .bg-slate-100,
+html.night-shift .odd\:bg-white:nth-child(odd) {
+  background-color: #162032 !important;
+  color: #e2e8f0 !important;
+}
+html.night-shift .even\:bg-slate-50:nth-child(even),
+html.night-shift .even\:bg-slate-50\/70:nth-child(even) {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+}
+html.night-shift .text-slate-900,
+html.night-shift .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+html.night-shift .text-slate-700,
+html.night-shift .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+html.night-shift .text-slate-500 {
+  color: #94a3b8 !important;
+}
+html.night-shift .border-slate-200,
+html.night-shift .border-slate-300,
+html.night-shift .border-slate-100 {
+  border-color: #263449 !important;
+}
+html.night-shift input,
+html.night-shift select,
+html.night-shift textarea {
+  background-color: #0f172a !important;
+  color: #f8fafc !important;
+  border-color: #334155 !important;
+}
+html.night-shift .bg-teal-50 {
+  background-color: #0d2b2e !important;
+  color: #99f6e4 !important;
+  border-color: #115e59 !important;
+}
+html.night-shift .text-teal-950,
+html.night-shift .text-teal-900,
+html.night-shift .text-teal-800 {
+  color: #5eead4 !important;
+}
+html.night-shift .bg-amber-50 {
+  background-color: #2a1f0b !important;
+  color: #fde68a !important;
+  border-color: #78350f !important;
+}
+html.night-shift .text-amber-950,
+html.night-shift .text-amber-900 {
+  color: #fcd34d !important;
+}
+html.night-shift .bg-rose-50,
+html.night-shift .bg-red-50 {
+  background-color: #2c1018 !important;
+  color: #fecdd3 !important;
+  border-color: #881337 !important;
+}
+html.night-shift .text-rose-900,
+html.night-shift .text-red-950,
+html.night-shift .text-red-900,
+html.night-shift .text-red-800 {
+  color: #fda4af !important;
+}
+html.night-shift .bg-indigo-50 {
+  background-color: #171936 !important;
+  color: #c7d2fe !important;
+  border-color: #312e81 !important;
+}
+html.night-shift .text-indigo-950,
+html.night-shift .text-indigo-900 {
+  color: #a5b4fc !important;
+}
+html.night-shift .bg-emerald-50 {
+  background-color: #09261e !important;
+  color: #a7f3d0 !important;
+  border-color: #065f46 !important;
+}
+html.night-shift .text-emerald-950,
+html.night-shift .text-emerald-900 {
+  color: #6ee7b7 !important;
+}

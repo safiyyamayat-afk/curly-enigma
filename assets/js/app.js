@@ -1918,7 +1918,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v31.0 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v33.0 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -10795,6 +10795,8 @@ create policy "Users manage own progress only"
       else if (currentView === 'bedside-manual') root.innerHTML = renderBedsideManual();
       else if (currentView === 'nelson-7e') root.innerHTML = renderNelson7e();
       else if (currentView === 'stg-eml') root.innerHTML = (window.STG_MODULE ? window.STG_MODULE.renderView() : '');
+      else if (currentView === 'chbah-2024') root.innerHTML = (window.CHBAH_MODULE ? window.CHBAH_MODULE.renderView() : '');
+      else if (currentView === 'ref-library') root.innerHTML = (window.REF_LIBRARY_MODULE ? window.REF_LIBRARY_MODULE.renderView() : '');
       else if (currentView === 'dosing-calculator') root.innerHTML = (window.DOSING_CALC ? window.DOSING_CALC.renderView() : '');
       else if (currentView === 'apls') root.innerHTML = (window.APLS_MODULE ? window.APLS_MODULE.renderView() : '');
       else if (currentView === 'blood-gas') root.innerHTML = (window.BLOOD_GAS_MODULE ? window.BLOOD_GAS_MODULE.renderView() : '');
@@ -11263,7 +11265,7 @@ create policy "Users manage own progress only"
         'dashboard', 'lets-study', 'bedside-manual', 'nelson-7e', 'library', 'mcq-bank', 'quizzes', 'mock-exam',
         'flashcards', 'high-yield', 'cases', 'osce', 'clinical-skills', 'neonatal', 'bedside-scores', 'biostats-ebm', 'wits-mmed',
         'ecg', 'neonatal-imaging', 'procedures', 'reference', 'tracker', 'planner',
-        'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account', 'paed-protocols', 'sound-lab', 'safety-triage', 'iv-clash-guard', 'trajectory-engine', 'growth-detective', 'tb-hiv-corner', 'palf-guide', 'specialty-emergencies', 'realtime-pt', 'ventilators', 'crash-card', 'tox-blood', 'abx-stewardship', 'fluids-dka', 'neonatal-workbench', 'growth-bp', 'hiv-tb', 'dosing-calculator', 'apls', 'blood-gas', 'stg-eml', 'scanner'
+        'exam-lab', 'ai-tutor', 'specialists', 'ddx-framework', 'toolkit', 'bookmarks', 'account', 'paed-protocols', 'sound-lab', 'safety-triage', 'iv-clash-guard', 'trajectory-engine', 'growth-detective', 'tb-hiv-corner', 'palf-guide', 'specialty-emergencies', 'realtime-pt', 'ventilators', 'crash-card', 'tox-blood', 'abx-stewardship', 'fluids-dka', 'neonatal-workbench', 'growth-bp', 'hiv-tb', 'dosing-calculator', 'apls', 'blood-gas', 'stg-eml', 'chbah-2024', 'scanner'
       ]);
       const target = raw === 'ecg-mastery' ? 'ecg' : raw;
       if (validViews.has(target)) {
