@@ -1003,7 +1003,15 @@
   }
 
   function renderView() {
-    return `<div id="dosingCalcRoot">${renderInner()}</div>`;
+    return `<div id="dosingCalcRoot">
+      <div id="chbah-safety-banner-dosing" class="mb-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <strong>🛡️ Renal/TDM &amp; 10-Fold Safety Guardrail (CHBAH 2024):</strong>
+          Schwartz eGFR (SI: <code>36.5 × H / SCr µmol/L</code>) is <strong>invalid in AKI &amp; SAM</strong> — check daily SCr &amp; Vancomycin/Amikacin pre-3rd dose TDM troughs.
+        </div>
+        <button type="button" onclick="setView('chbah-2024');if(window.CHBAH_MODULE)CHBAH_MODULE.setSubtab('calculators')"
+          class="px-2.5 py-1 rounded-lg bg-amber-700 text-white font-extrabold shrink-0">CHBAH Safety Calculators →</button>
+      </div>${renderInner()}</div>`;
   }
 
   window.DOSING_CALC = {

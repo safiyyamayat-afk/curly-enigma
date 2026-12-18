@@ -263,6 +263,7 @@
       window.HUB_CURATED ? Object.keys(window.HUB_CURATED).length : 0,
       window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections ? window.HUB_NELSON_7E.sections.length : 0,
       window.HUB_STG_EML ? 1 : 0,
+      window.HUB_CHBAH_2024 ? window.HUB_CHBAH_2024.protocols.length : 0,
       window.HUB_APLS && window.HUB_APLS.algorithms ? window.HUB_APLS.algorithms.length : 0,
       window.SA_REGISTRAR_MANUAL ? Object.keys(window.SA_REGISTRAR_MANUAL).length : 0
     ].join(':');
@@ -510,6 +511,21 @@
       // Ventilator Guide (ventilators)
       { id: 'tab-vent-guide', cat: 'guidelines', badge: 'Ventilator Guide', title: 'Paediatric & Neonatal Mechanical Ventilation, CPAP & HFNC Guide', sub: 'Ventilator Workbench', kw: 'ventilator ventilation cpap hfnc intubation peep pip simv hfov', data: window.HUB_VENTILATORS, action: `HUB.jumpFromGlobalSearch('ventilators');SMART_SEARCH.close();` }
     ];
+    // CHBAH 2024 + NDoH Sono 2024 + Nuttall + WHO ETAT Protocols (v32.0)
+    if (window.HUB_CHBAH_2024 && Array.isArray(window.HUB_CHBAH_2024.protocols)) {
+      window.HUB_CHBAH_2024.protocols.forEach(function(p) {
+        items.push({
+          id: 'chbah-' + p.id,
+          cat: 'guidelines',
+          badge: 'CHBAH 2024',
+          title: p.title,
+          sub: p.primary_label + ' • ' + p.source_tag,
+          kw: [p.title, p.primary_label, p.secondary_label, p.source_tag, (p.key_rules || []).join(' '), (p.red_flags || []).join(' '), p.wits_tertiary_note || ''].join(' ').toLowerCase(),
+          action: "HUB.jumpFromGlobalSearch('chbah-2024');if(window.CHBAH_MODULE)CHBAH_MODULE.openProtocolById('" + p.id + "');SMART_SEARCH.close();"
+        });
+      });
+    }
+
     exactTabEntries.forEach(item => {
       const body = item.data ? flattenText(item.data, 0).slice(0, 6000) : item.kw;
       add({
