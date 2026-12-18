@@ -9,8 +9,8 @@
 
   const state = {
     activeTab: 'arrest', // arrest | status | anaphylaxis | infusions
-    weightKg: '12',
-    ageYears: '2',
+    weightKg: '',
+    ageYears: '',
     timerRunning: false,
     elapsedSec: 0,
     lastAdrenalineSec: null,
@@ -27,9 +27,27 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function num(v, fallback) {
-    const n = parseFloat(v);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
+  function requireWeightSafe(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(v, 0.4, 130);
+    }
+    if (v === '' || v === null || v === undefined) {
+      return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    }
+    const n = Number(String(v).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) {
+      return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    }
+    return { valid: true, weightKg: n };
+  }
+
+  function parseAgeSafe(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      return window.HUB_CALC.safeNum(v, 0, 18);
+    }
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Number(String(v).replace(',', '.').trim());
+    return Number.isFinite(n) && n >= 0 && n <= 18 ? n : null;
   }
 
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -51,14 +69,18 @@
      DETERMINISTIC CRASH & INFUSION MATH
      ------------------------------------------------------------------------ */
   function calcCrashValues(weightKg, ageYears) {
-    const wt = num(weightKg, 12);
-    const age = parseFloat(ageYears);
-    const hasAge = Number.isFinite(age) && age >= 0;
+    const wCheck = requireWeightSafe(weightKg);
+    if (!wCheck.valid) {
+      return { valid: false, error: wCheck.error };
+    }
+    const wt = wCheck.weightKg;
+    const age = parseAgeSafe(ageYears);
+    const hasAge = age !== null;
 
     // SA APLS 7e / WETFLAG
-    const defibJ = Math.min(200, Math.round(wt * 4));
-    const cardiovert1J = Math.max(5, Math.round(wt * 1));
-    const cardiovert2J = Math.max(10, Math.round(wt * 2));
+    const defibJ = Math.min(200, Math.max(1, Math.round(wt * 4)));
+    const cardiovert1J = Math.min(200, Math.max(1, Math.round(wt * 1)));
+    const cardiovert2J = Math.min(200, Math.max(2, Math.round(wt * 2)));
     const adrMcg = Math.min(1000, Math.round(wt * 10));
     const adrMl10k = Math.min(10, r2(wt * 0.1)); // 1:10,000 = 100 mcg/mL
     const adrImMg = Math.min(0.5, r2(wt * 0.01)); // 1:1,000 = 1 mg/mL
@@ -93,17 +115,22 @@
     const phenytoinMg = Math.min(1000, Math.round(wt * 20));
     const levetiracetamMg = Math.min(3000, Math.round(wt * 40));
 
-    // Airway (Mogane Ch. 13 / APLS 7e)
+    // Airway (Mogane Ch. 13 / APLS 7e) — guard neonatal weight against stale ageYears
     let ettCuffed = '3.0 mm (microcuff)';
     let ettUncuffed = '3.5 mm';
     let oralDepth = `${r1(wt + 6)} cm (lip)`;
     let blade = 'Miller 0–1';
+    let airwayAgeWarning = '';
+    const staleAgeForNeonate = wt <= 4.5 && hasAge && age >= 1;
+    if (staleAgeForNeonate) {
+      airwayAgeWarning = `Age (${age} y) conflicts with neonatal/infant weight (${r1(wt)} kg) — neonatal ETT sizing applied; clear or verify Age.`;
+    }
     if (wt < 2.5) {
       ettCuffed = 'Usually uncuffed';
       ettUncuffed = wt < 1.2 ? '2.5 mm' : '3.0 mm';
       oralDepth = `${r1(wt + 6)} cm (lip)`;
       blade = 'Miller 0';
-    } else if (hasAge && age >= 1) {
+    } else if (hasAge && age >= 1 && !staleAgeForNeonate) {
       const c = Math.min(7.5, Math.round((age / 4 + 3.5) * 2) / 2);
       const u = Math.min(7.5, Math.round((age / 4 + 4.0) * 2) / 2);
       ettCuffed = `${c} mm`;
@@ -120,6 +147,8 @@
     }
 
     return {
+      valid: true,
+      airwayAgeWarning,
       weightKg: r1(wt),
       defibJ,
       cardiovert1J,
@@ -155,12 +184,17 @@
    * - mcg/kg/h:   mg in 50 mL = 0.05 × weightKg × ratePerMlHr
    */
   function calcInfusionRecipe(infusion, weightKg) {
-    const wt = num(weightKg, 12);
+    const wCheck = requireWeightSafe(weightKg);
+    if (!wCheck.valid) {
+      return { valid: false, error: wCheck.error, id: infusion.id, name: infusion.name };
+    }
+    const wt = wCheck.weightKg;
     const totalMg = infusion.formulaType === 'mcg_kg_min'
       ? r2(3 * wt * infusion.ratePerMlHr)
       : r2(0.05 * wt * infusion.ratePerMlHr);
     const totalMcg = Math.round(totalMg * 1000);
     return {
+      valid: true,
       id: infusion.id,
       name: infusion.name,
       category: infusion.category,
@@ -218,7 +252,7 @@
   function logShock() {
     state.shocks += 1;
     const c = calcCrashValues(state.weightKg, state.ageYears);
-    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: `Shock #${state.shocks} delivered (${c.defibJ} J)` });
+    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: c.valid ? `Shock #${state.shocks} delivered (${c.defibJ} J)` : `Shock #${state.shocks} delivered (weight not set)` });
     rerender();
   }
 
@@ -226,7 +260,7 @@
     state.adrenalineDoses += 1;
     state.lastAdrenalineSec = state.elapsedSec;
     const c = calcCrashValues(state.weightKg, state.ageYears);
-    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: `Adrenaline #${state.adrenalineDoses} given (${c.adrMcg} mcg = ${c.adrMl10k} mL of 1:10,000 IV/IO)` });
+    state.eventLog.unshift({ t: fmtTime(state.elapsedSec), text: c.valid ? `Adrenaline #${state.adrenalineDoses} given (${c.adrMcg} mcg = ${c.adrMl10k} mL of 1:10,000 IV/IO)` : `Adrenaline #${state.adrenalineDoses} given (weight not set)` });
     rerender();
   }
 
@@ -249,7 +283,15 @@
     ];
 
     let tabBody = '';
-    if (state.activeTab === 'arrest') {
+    if (!c.valid) {
+      tabBody = `
+        <div class="p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 space-y-2 shadow-sm">
+          <div class="text-sm font-extrabold">⚠ Enter Patient Weight to Unlock Resuscitation &amp; Infusion Calculations</div>
+          <div class="text-xs font-semibold">${esc(c.error)}</div>
+          <div class="text-[11px] text-amber-900">No silent default weight is assumed on the Crash Card. Enter weight (0.4–130 kg) above to display defibrillation joules, adrenaline volumes, airway sizing, and 50 mL syringe-driver recipes.</div>
+        </div>
+      `;
+    } else if (state.activeTab === 'arrest') {
       tabBody = `
         <div class="space-y-4">
           <!-- Live CPR & 4-Min Adrenaline Timer -->
@@ -268,8 +310,8 @@
               ${!state.timerRunning
                 ? `<button type="button" onclick="CRASH_CARD_MODULE.startTimer()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Start CPR Timer</button>`
                 : `<button type="button" onclick="CRASH_CARD_MODULE.pauseTimer()" class="px-3.5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold">Pause</button>`}
-              <button type="button" onclick="CRASH_CARD_MODULE.logShock()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold">+ Log Shock (${c.defibJ} J)</button>
-              <button type="button" onclick="CRASH_CARD_MODULE.logAdrenaline()" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold">+ Log Adrenaline (${c.adrMl10k} mL)</button>
+              <button type="button" onclick="CRASH_CARD_MODULE.logShock()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold">+ Log Shock (${c.valid ? c.defibJ + ' J' : '—'})</button>
+              <button type="button" onclick="CRASH_CARD_MODULE.logAdrenaline()" class="px-3 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold">+ Log Adrenaline (${c.valid ? c.adrMl10k + ' mL' : '—'})</button>
               <button type="button" onclick="CRASH_CARD_MODULE.resetTimer()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Reset</button>
             </div>
           </div>
@@ -442,7 +484,7 @@
           <div class="flex items-center gap-2.5">
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
-              <input type="number" inputmode="decimal" step="0.1" min="0.3" max="120" value="${esc(state.weightKg)}" onchange="CRASH_CARD_MODULE.setWeight(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+              <input type="number" inputmode="decimal" step="0.1" min="0.4" max="130" placeholder="kg" value="${esc(state.weightKg)}" onchange="CRASH_CARD_MODULE.setWeight(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
             </label>
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Age (y, opt)</span>
@@ -469,6 +511,12 @@
           `;
         })()}
 
+        ${c.valid && c.airwayAgeWarning ? `
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950">
+            ⚠ ${esc(c.airwayAgeWarning)}
+          </div>
+        ` : ''}
+
         <!-- Tabs -->
         <div class="flex flex-wrap gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
           ${tabs.map(t => `
@@ -493,6 +541,6 @@
     setTab(t) { state.activeTab = t; rerender(); },
     setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
     setAge(a, opts) { state.ageYears = String(a || ''); if (!opts || !opts.silent) rerender(); },
-    resetFromPatient() { state.weightKg = '12'; state.ageYears = '2'; }
+    resetFromPatient() { state.weightKg = ''; state.ageYears = ''; }
   };
 })();

@@ -82,7 +82,8 @@ const CORE_PRECACHE = [
   './assets/js/app.js?v=35.0',
   './assets/js/ux-v33-upgrade.js?v=35.0',
   './assets/data/hub-curated.js',
-  './assets/data/hub-nelson-7e.js'
+  './assets/data/hub-nelson-7e.js',
+  './assets/data/hub-mcq-note-map.js'
 ];
 
 self.addEventListener('install', (event) => {

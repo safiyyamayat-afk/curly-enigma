@@ -1383,6 +1383,84 @@
     el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
+  const ALLOWED_ACTION_TARGETS = {
+    HUB: () => window.HUB,
+    STG_MODULE: () => window.STG_MODULE,
+    NEONATAL_MODULE: () => window.NEONATAL_MODULE,
+    BLOOD_GAS_MODULE: () => window.BLOOD_GAS_MODULE,
+    CHBAH_MODULE: () => window.CHBAH_MODULE,
+    APLS_MODULE: () => window.APLS_MODULE,
+    STUDY_GUIDE_ENGINE: () => window.STUDY_GUIDE_ENGINE,
+    SMART_SEARCH: () => window.SMART_SEARCH,
+    UNIFIED_TOPIC_VIEW: () => window.UNIFIED_TOPIC_VIEW,
+    FLUIDS_DKA_MODULE: () => window.FLUIDS_DKA_MODULE,
+    CRASH_CARD_MODULE: () => window.CRASH_CARD_MODULE,
+    PAED_PROTOCOLS_MODULE: () => window.PAED_PROTOCOLS_MODULE,
+    PALF_MODULE: () => window.PALF_MODULE,
+    TB_HIV_CORNER_MODULE: () => window.TB_HIV_CORNER_MODULE,
+    TOX_BLOOD_MODULE: () => window.TOX_BLOOD_MODULE,
+    SPECIALTY_EMERGENCIES_MODULE: () => window.SPECIALTY_EMERGENCIES_MODULE,
+    BEDSIDE_SCORES_MODULE: () => window.BEDSIDE_SCORES_MODULE,
+    WITS_MMED_MODULE: () => window.WITS_MMED_MODULE,
+    VENTILATOR_MODULE: () => window.VENTILATOR_MODULE
+  };
+
+  function parseCallArgs(rawArgs) {
+    const args = [];
+    let i = 0;
+    const s = String(rawArgs || '').trim();
+    while (i < s.length) {
+      while (i < s.length && (s[i] === ' ' || s[i] === ',')) i++;
+      if (i >= s.length) break;
+      const ch = s[i];
+      if (ch === "'" || ch === '"') {
+        const q = ch;
+        i++;
+        let val = '';
+        while (i < s.length && s[i] !== q) {
+          if (s[i] === '\\' && i + 1 < s.length) {
+            i++;
+            val += s[i];
+          } else {
+            val += s[i];
+          }
+          i++;
+        }
+        i++;
+        args.push(val);
+      } else {
+        let end = i;
+        while (end < s.length && s[end] !== ',') end++;
+        const tok = s.slice(i, end).trim();
+        if (tok === 'true') args.push(true);
+        else if (tok === 'false') args.push(false);
+        else if (tok === 'null') args.push(null);
+        else if (tok !== '' && !Number.isNaN(Number(tok))) args.push(Number(tok));
+        else args.push(tok);
+        i = end + 1;
+      }
+    }
+    return args;
+  }
+
+  function executeSafeAction(actionStr) {
+    if (!actionStr || typeof actionStr !== 'string') return false;
+    // Dispatch allowlisted MODULE.method(args) calls via static lookup
+    const callRe = /\b([A-Z][A-Z0-9_]*)\.([a-zA-Z_][a-zA-Z0-9_]*)\(([^)]*)\)/g;
+    let m;
+    let invoked = false;
+    while ((m = callRe.exec(actionStr)) !== null) {
+      const targetGetter = ALLOWED_ACTION_TARGETS[m[1]];
+      if (!targetGetter) continue;
+      const target = targetGetter();
+      if (!target || typeof target[m[2]] !== 'function') continue;
+      const args = parseCallArgs(m[3]);
+      target[m[2]](...args);
+      invoked = true;
+    }
+    return invoked;
+  }
+
   function openExactPlace(topicTitle, preferredSpec, excludeDocId) {
     document.getElementById('smartSearchLabModal')?.remove();
     document.getElementById('smartSearchUniversalModal')?.remove();
@@ -1390,8 +1468,7 @@
     const dests = findExactDestinations(topicTitle, preferredSpec, excludeDocId);
     if (dests.length && dests[0].action) {
       try {
-        (new Function(dests[0].action))();
-        return;
+        if (executeSafeAction(dests[0].action)) return;
       } catch (e) {}
     }
     if (preferredSpec && window.HUB && typeof window.HUB.openTopicRevisionNote === 'function') {

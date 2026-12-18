@@ -12,8 +12,8 @@
 
   const ui = {
     subTab: 'drugs',        // 'drugs' | 'inotropes' | 'resus' | 'levels'
-    weightKg: '15',
-    ageVal: '3',
+    weightKg: '',
+    ageVal: '',
     ageUnit: 'years',       // 'days' | 'months' | 'years'
     heightCm: '',
     egfr: '',
@@ -97,6 +97,20 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function requireWeightSafe(val) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(val, 0.4, 130);
+    }
+    if (val === '' || val === null || val === undefined) {
+      return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    }
+    const n = Number(String(val).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) {
+      return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    }
+    return { valid: true, weightKg: n };
   }
 
   function getFormulary() {
@@ -207,17 +221,19 @@
   }
 
   function computeDrugDose(drug, ind) {
-    const rawWt = parseFloat(ui.weightKg);
+    const rawWCheck = requireWeightSafe(ui.weightKg);
+    const rawWt = rawWCheck.valid ? rawWCheck.weightKg : NaN;
     const activeIbw = (ui.useIbw && window.PATIENT_CTX && typeof window.PATIENT_CTX.calcIbw === 'function')
       ? window.PATIENT_CTX.calcIbw(ui.heightCm)
       : null;
-    const wt = activeIbw || rawWt;
-    const ibwApplied = !!(activeIbw && isFinite(rawWt) && rawWt > 0);
+    const wtCheck = activeIbw ? requireWeightSafe(activeIbw) : rawWCheck;
+    const wt = wtCheck.valid ? wtCheck.weightKg : NaN;
+    const ibwApplied = !!(activeIbw && rawWCheck.valid);
     const ibwPrefix = ibwApplied ? `Calculated on IBW (${activeIbw} kg) • ` : '';
     const bsa = getBSA();
     if (!ind) return { status: 'awaiting', reason: 'Select an indication.' };
 
-    if (ind.stgDrugId && ind.stgIndId && window.STG_MODULE && typeof window.STG_MODULE.calculateDose === 'function') {
+    if (ind.stgDrugId && ind.stgIndId && window.STG_MODULE && typeof window.STG_MODULE.calculateDose === 'function' && (wtCheck.valid || ind.basis === 'fixed' || ind.basis === 'per_m2')) {
       const strata = getStgStrata(ind);
       const chosenStratum = autoPickStratum(strata, getAgeMonths());
       const stgRes = window.STG_MODULE.calculateDose(ind.stgDrugId, ind.stgIndId, {
@@ -288,8 +304,8 @@
       };
     }
 
-    if (!isFinite(wt) || wt <= 0) {
-      return { status: 'awaiting', reason: 'Enter Patient Weight (kg) above to calculate.' };
+    if (!wtCheck.valid) {
+      return { status: 'awaiting', valid: false, reason: wtCheck.error };
     }
 
     if (basis === 'per_kg_min') {
@@ -791,10 +807,11 @@
   }
 
   function renderInotropesTab() {
-    const wt = parseFloat(ui.weightKg);
+    const wCheck = requireWeightSafe(ui.weightKg);
+    const wt = wCheck.valid ? wCheck.weightKg : NaN;
     const ino = BARA_INOTROPES.find(x => x.id === ui.inoDrug) || BARA_INOTROPES[0];
-    const dose = parseFloat(ui.inoDose);
-    const valid = isFinite(wt) && wt > 0 && isFinite(dose) && dose > 0;
+    const dose = parseFloat(String(ui.inoDose || '').replace(',', '.'));
+    const valid = wCheck.valid && isFinite(dose) && dose > 0;
     const mlHr = valid ? (dose * wt * 60) / ino.divisor : null;
 
     return `
@@ -836,15 +853,16 @@
   }
 
   function renderResusTab() {
-    const wt = parseFloat(ui.weightKg);
-    const ok = isFinite(wt) && wt > 0;
+    const wCheck = requireWeightSafe(ui.weightKg);
+    const wt = wCheck.valid ? wCheck.weightKg : NaN;
+    const ok = wCheck.valid;
     const actHb = parseFloat(ui.actualHb), desHb = parseFloat(ui.desiredHb);
     const hbOk = ok && isFinite(actHb) && isFinite(desHb) && desHb > actHb;
     const packedCells = hbOk ? Math.round((desHb - actHb) * wt * 4) : null;
     const wholeBlood = hbOk ? Math.round((desHb - actHb) * wt * 6) : null;
 
     const resusRows = [
-      ['Adrenaline (1:10,000)', '10 mcg/kg IV/IO (0.1 mL/kg)', ok ? `${fmtNum(wt * 10)} mcg (${fmtNum(wt * 0.1)} mL)` : '—'],
+      ['Adrenaline (1:10,000)', '10 mcg/kg IV/IO (0.1 mL/kg, max 1 mg)', ok ? `${fmtNum(Math.min(1000, wt * 10))} mcg (${fmtNum(Math.min(10, wt * 0.1))} mL)` : '—'],
       ['Amiodarone (VF/VT)', '5 mg/kg IV over 3 min', ok ? `${fmtNum(Math.min(300, wt * 5))} mg` : '—'],
       ['Adenosine (SVT 1st / 2nd)', '0.1 → 0.2 mg/kg rapid IV push', ok ? `${fmtNum(Math.min(6, wt * 0.1))} → ${fmtNum(Math.min(12, wt * 0.2))} mg` : '—'],
       ['Atropine', '0.02 mg/kg IV (min 0.1, max 0.5 mg)', ok ? `${fmtNum(Math.min(0.5, Math.max(0.1, wt * 0.02)))} mg` : '—'],
@@ -852,7 +870,7 @@
       ['Sodium Bicarbonate 8.5%', '1–2 mEq/kg IV diluted 1:1', ok ? `${fmtNum(wt)}–${fmtNum(wt * 2)} mEq` : '—'],
       ['Calcium Chloride 10%', '0.2 mL/kg IV slowly (max 10 mL)', ok ? `${fmtNum(Math.min(10, wt * 0.2))} mL` : '—'],
       ['10% Dextrose (SA STG)', '2 mL/kg IV bolus', ok ? `${fmtNum(wt * 2)} mL` : '—'],
-      ['Defib / Cardioversion', '4 J/kg • Sync 1 → 2 J/kg', ok ? `${Math.round(wt * 4)} J | Sync ${Math.round(wt)}→${Math.round(wt * 2)} J` : '—']
+      ['Defib / Cardioversion', '4 J/kg • Sync 1 → 2 J/kg (max 200 J)', ok ? `${Math.min(200, Math.max(1, Math.round(wt * 4)))} J | Sync ${Math.min(200, Math.max(1, Math.round(wt)))}→${Math.min(200, Math.max(2, Math.round(wt * 2)))} J` : '—']
     ];
 
     const hyperKRows = [
@@ -1031,8 +1049,8 @@
       if (typeof p.useIbw === 'boolean') ui.useIbw = p.useIbw;
     },
     resetFromPatient() {
-      ui.weightKg = '15';
-      ui.ageVal = '3';
+      ui.weightKg = '';
+      ui.ageVal = '';
       ui.ageUnit = 'years';
       ui.heightCm = '';
       ui.egfr = '';

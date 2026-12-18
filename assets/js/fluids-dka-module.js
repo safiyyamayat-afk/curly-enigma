@@ -8,7 +8,7 @@
 
   const ui = {
     tab: 'fluids',
-    wt: '10',
+    wt: '',
     heightCm: '',
     deficitPct: '5',
     rehydHrs: '24',
@@ -18,8 +18,8 @@
     hyperNaMode: false,
     hyperNaVal: '160',
     // DKA state
-    dkaWt: '25',
-    dkaK: '4.2',
+    dkaWt: '',
+    dkaK: '',
     dkaSeverity: 'moderate', // 'moderate' (5%) | 'severe' (10%)
     dkaHrs: '48',
     dkaHgt: '18',
@@ -41,9 +41,24 @@
   }
 
   function validNum(val, min, max) {
-    const n = Number(val);
-    if (val === '' || val == null || !Number.isFinite(n) || n < min || n > max) return null;
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      return window.HUB_CALC.safeNum(val, min, max);
+    }
+    if (val === '' || val == null) return null;
+    const n = Number(String(val).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < min || n > max) return null;
     return n;
+  }
+
+  function requireWeightSafe(val) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(val, 0.4, 130);
+    }
+    const n = validNum(val, 0.4, 130);
+    if (n === null) {
+      return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    }
+    return { valid: true, weightKg: n };
   }
 
   function hollidaySegarRawDay(wt) {
@@ -58,12 +73,16 @@
 
   // Deterministic Maintenance + Deficit + SAM Safety Calculator
   function calcFluids(wtKg, deficitPct, rehydHrs, ongoingMlHr, samMode, samOedema) {
-    const wt = validNum(wtKg, 0.5, 120);
+    const wCheck = requireWeightSafe(wtKg);
+    if (!wCheck.valid) {
+      return { valid: false, error: wCheck.error };
+    }
+    const wt = wCheck.weightKg;
     const defPct = validNum(deficitPct, 0, 15);
     const hrs = validNum(rehydHrs, 4, 72);
-    const ongoing = validNum(ongoingMlHr || 0, 0, 500);
-    if (wt === null || defPct === null || hrs === null || ongoing === null) {
-      return { valid: false, error: 'Enter valid Weight (0.5–120 kg), Deficit (0–15%), Hours (4–72h), and Ongoing Losses (0–500 mL/hr).' };
+    const ongoing = validNum(ongoingMlHr === '' || ongoingMlHr == null ? 0 : ongoingMlHr, 0, 500);
+    if (defPct === null || hrs === null || ongoing === null) {
+      return { valid: false, error: 'Enter valid Deficit (0–15%), Hours (4–72h), and Ongoing Losses (0–500 mL/hr).' };
     }
     const rawMaintDay = Math.round(hollidaySegarRawDay(wt));
     const maintCapped = rawMaintDay > 2400;
@@ -87,14 +106,15 @@
     const f100MinDay = Math.round(wt * 150);
     const f100MaxDay = Math.round(wt * 200);
 
-    const naNum = validNum(ui.hyperNaVal, 150, 200) || 160;
-    const freeWaterDefMl = Math.round(4 * wt * Math.max(0, naNum - 145));
-    const hyperHrs = naNum >= 165 ? 72 : 48;
-    const hyperTotalHr = +((maintDay * (hyperHrs / 24) + freeWaterDefMl) / hyperHrs).toFixed(1);
+    const naNum = validNum(ui.hyperNaVal, 150, 200);
+    const hyperNaValid = naNum !== null;
+    const freeWaterDefMl = hyperNaValid ? Math.round(4 * wt * Math.max(0, naNum - 145)) : null;
+    const hyperHrs = hyperNaValid ? (naNum >= 165 ? 72 : 48) : null;
+    const hyperTotalHr = hyperNaValid ? +((maintDay * (hyperHrs / 24) + freeWaterDefMl) / hyperHrs).toFixed(1) : null;
 
     return {
       valid: true, wt, defPct, hrs, ongoing, samMode: !!samMode, samOedema: !!samOedema,
-      hyperNaMode: !!ui.hyperNaMode, hyperNaVal: naNum, freeWaterDefMl, hyperHrs, hyperTotalHr,
+      hyperNaMode: !!ui.hyperNaMode, hyperNaValid, hyperNaVal: naNum, freeWaterDefMl, hyperHrs, hyperTotalHr,
       maintDay, maintCapped, maintHr, deficitMl, deficitHr, totalHr, stdBolus10, stdBolus20,
       sam: {
         bolusLockedOut: !!samMode,
@@ -112,14 +132,18 @@
 
   // Deterministic DKA Two-Bag System Calculator (SA STG Sec 7.5.2.2)
   function calcDka(wtKg, severity, rehydHrs, hgtMmol, naMmol, clMmol, insRate) {
-    const wt = validNum(wtKg, 2, 120);
+    const wCheck = requireWeightSafe(wtKg);
+    if (!wCheck.valid) {
+      return { valid: false, error: wCheck.error };
+    }
+    const wt = wCheck.weightKg;
     const hrs = validNum(rehydHrs || 48, 24, 48);
     const hgt = validNum(hgtMmol, 1, 80);
     const na = validNum(naMmol, 100, 180);
     const cl = validNum(clMmol || 100, 70, 140);
     const ins = validNum(insRate || 0.05, 0.03, 0.15);
-    if (wt === null || hrs === null || hgt === null || na === null || cl === null || ins === null) {
-      return { valid: false, error: 'Enter valid Weight (2–120 kg), HGT (1–80), Na+ (100–180), Cl- (70–140), and Insulin rate (0.03–0.15 U/kg/hr).' };
+    if (hrs === null || hgt === null || na === null || cl === null || ins === null) {
+      return { valid: false, error: 'Enter valid HGT (1–80), Na+ (100–180), Cl- (70–140), and Insulin rate (0.03–0.15 U/kg/hr).' };
     }
 
     const maintDay = hollidaySegarDay(wt);
@@ -211,16 +235,16 @@
                 <label class="font-bold text-amber-950">Measured Na⁺: <input type="number" inputmode="decimal" step="1" min="150" max="200" value="${esc(ui.hyperNaVal)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('hyperNaVal', this.value)" class="w-20 px-2 py-1 rounded-lg border border-amber-400 bg-white font-extrabold" /></label>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Free-Water Deficit (4 mL/kg × ΔNa)</div><div class="text-base font-extrabold text-amber-950">${r.valid ? r.freeWaterDefMl + ' mL' : '—'}</div></div>
-                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Safe Correction Window</div><div class="text-base font-extrabold text-amber-950">${r.valid ? r.hyperHrs + ' hours' : '48–72h'}</div></div>
-                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Target Rate (Maint + FWD / ${r.valid ? r.hyperHrs : 48}h)</div><div class="text-base font-extrabold text-amber-950">${r.valid ? r.hyperTotalHr + ' mL/hr' : '—'}</div></div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Free-Water Deficit (4 mL/kg × ΔNa)</div><div class="text-base font-extrabold text-amber-950">${r.valid && r.hyperNaValid ? r.freeWaterDefMl + ' mL' : 'Enter Na⁺ 150–200'}</div></div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Safe Correction Window</div><div class="text-base font-extrabold text-amber-950">${r.valid && r.hyperNaValid ? r.hyperHrs + ' hours' : '48–72h'}</div></div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Target Rate (Maint + FWD / ${r.valid && r.hyperNaValid ? r.hyperHrs : 48}h)</div><div class="text-base font-extrabold text-amber-950">${r.valid && r.hyperNaValid ? r.hyperTotalHr + ' mL/hr' : '—'}</div></div>
               </div>
               <div class="font-bold text-amber-950">Hard Cap: Fall ≤ 0.5 mmol/L/hr (≤ 10–12 mmol/L per 24h) using isotonic/0.45%–0.9% NaCl per SA STG. Avoid rapid hypotonic drops (cerebral oedema/seizures).</div>
             </div>
           ` : ''}
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.5" max="120" step="0.1" value="${esc(ui.wt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.4" max="130" placeholder="kg" step="0.1" value="${esc(ui.wt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Dehydration Deficit</span>
               <select onchange="FLUIDS_DKA_MODULE.set('deficitPct', this.value)" ${ui.samMode ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold disabled:opacity-50">
                 <option value="0" ${ui.deficitPct === '0' ? 'selected' : ''}>0% (Maintenance only)</option>
@@ -312,7 +336,7 @@
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="2" max="120" step="0.1" value="${esc(ui.dkaWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.4" max="130" placeholder="kg" step="0.1" value="${esc(ui.dkaWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Severity</span>
               <select onchange="FLUIDS_DKA_MODULE.set('dkaSeverity', this.value)" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                 <option value="moderate" ${ui.dkaSeverity === 'moderate' ? 'selected' : ''}>Mild/Mod (5%)</option>
@@ -356,7 +380,7 @@
 
               <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 space-y-1.5">
                 <div class="font-extrabold text-rose-900 uppercase text-[11px]">3. Insulin, Osmolality &amp; Cerebral Oedema</div>
-                ${ui.dkaK !== '' && Number.isFinite(Number(ui.dkaK)) && Number(ui.dkaK) < 3.0 ? `<div class="p-2 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">⛔ HOLD INSULIN (K⁺ ${esc(ui.dkaK)} &lt; 3.0 mmol/L) — Replace K⁺ first before starting Actrapid!</div>` : `<div class="text-lg font-extrabold text-rose-950">Actrapid: ${r.insulinUnitsHr} U/hr <span class="text-xs font-semibold">(${r.ins} U/kg/hr)</span></div>`}
+                ${ui.dkaK === '' ? `<div class="p-2 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 text-[11px] font-extrabold">⚠ Enter Serum K⁺ before starting Actrapid (${r.insulinUnitsHr} U/hr at ${r.ins} U/kg/hr) — hold insulin if K⁺ &lt; 3.0 mmol/L.</div>` : (Number.isFinite(Number(String(ui.dkaK).replace(',', '.'))) && Number(String(ui.dkaK).replace(',', '.')) < 3.0 ? `<div class="p-2 rounded-lg bg-rose-600 text-white text-[11px] font-extrabold">⛔ HOLD INSULIN (K⁺ ${esc(ui.dkaK)} &lt; 3.0 mmol/L) — Replace K⁺ first before starting Actrapid!</div>` : `<div class="text-lg font-extrabold text-rose-950">Actrapid: ${r.insulinUnitsHr} U/hr <span class="text-xs font-semibold">(${r.ins} U/kg/hr)</span></div>`)}
                 <div class="text-slate-700"><strong>NO IV Bolus.</strong> Start 1–2h after fluids. Target HGT drop 3–5 mmol/L/hr.</div>
                 <div class="flex justify-between pt-1 border-t border-rose-200/70"><span>Corrected Na⁺: <strong>${r.corrNa} mmol/L</strong></span><span>Eff. Osmo: <strong>${r.effOsmo} mOsm/kg</strong></span></div>
                 <div class="text-[11px] font-bold text-rose-800">Cerebral Oedema Rescue: 3% NaCl ${r.hts3Ml} mL (5 mL/kg, max 250 mL) OR 20% Mannitol ${r.mannitol20Ml}–${Math.min(500, r.mannitol20Ml * 2)} mL IV (max 500 mL).</div>
@@ -453,8 +477,9 @@
       if (p.isDka) ui.tab = 'dka';
     },
     resetFromPatient() {
-      ui.wt = '10';
-      ui.dkaWt = '25';
+      ui.wt = '';
+      ui.dkaWt = '';
+      ui.dkaK = '';
       ui.heightCm = '';
     },
     toggleSam() { ui.samMode = !ui.samMode; rerender(); },
