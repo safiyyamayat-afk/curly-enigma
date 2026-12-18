@@ -1799,14 +1799,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         render();
       },
       exportBackup() {
-        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), state }, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'mayat_study_hub_backup.json';
-        a.click();
-        URL.revokeObjectURL(url);
-        showToast('Progress backup exported as JSON');
+        return HUB.exportBackupJson();
       },
       resetProgress() {
         askConfirm('Reset All Study Progress?', 'This clears all recorded MCQ attempts, mock exam history, flashcard intervals, bookmarks, and personal notes. Original study content remains intact.', () => {
@@ -1918,7 +1911,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v33.0 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v35.0 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -7025,14 +7018,24 @@ create policy "Users manage own progress only"
         showToast('SQL schema copied to clipboard!');
       },
       exportBackupJson() {
-        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '23.0';
+        const ver = (window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0';
+        const moduleStorage = {};
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && k.startsWith('mayat_') && k !== 'mayat_rtpt_keys_v1' && k !== 'mayat_fcpaed_supa_cfg_v9') {
+              moduleStorage[k] = localStorage.getItem(k);
+            }
+          }
+        } catch (_) {}
         const payload = {
           app: 'MayatStudyHub',
-          schemaVersion: 2,
+          schemaVersion: 3,
           version: ver,
           exportedAt: new Date().toISOString(),
           user: getActiveUser(),
           state,
+          moduleStorage,
           wardBeds: (window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.exportBedsForBackup === 'function') ? window.WARD_BEDS_MODULE.exportBedsForBackup() : null
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -7056,10 +7059,17 @@ create policy "Users manage own progress only"
             if (incoming.attempts && typeof incoming.attempts !== 'object') throw new Error('Invalid attempts structure');
             if (incoming.flashcardProgress && typeof incoming.flashcardProgress !== 'object') throw new Error('Invalid flashcardProgress structure');
             state = Object.assign(JSON.parse(JSON.stringify(DEFAULT_STATE)), incoming);
+            if (parsed.moduleStorage && typeof parsed.moduleStorage === 'object') {
+              Object.entries(parsed.moduleStorage).forEach(([k, v]) => {
+                if (k.startsWith('mayat_') && k !== 'mayat_rtpt_keys_v1' && k !== 'mayat_fcpaed_supa_cfg_v9' && typeof v === 'string') {
+                  try { localStorage.setItem(k, v); } catch (_) {}
+                }
+              });
+            }
             if (parsed.wardBeds && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.importBedsFromBackup === 'function') {
               window.WARD_BEDS_MODULE.importBedsFromBackup(parsed.wardBeds);
             }
-            saveState(true); render(); showToast('Progress backup validated & restored!');
+            saveState(true); render(); showToast('Full progress backup (all modules) validated & restored!');
           } catch (e) { showToast('Import rejected: ' + (e.message || 'Invalid backup JSON')); }
         };
         reader.readAsText(file);
@@ -7744,7 +7754,7 @@ create policy "Users manage own progress only"
         if (v10Ui.tutorApiKey) {
           try {
             showToast('Consulting Gemini Clinical Tutor...');
-            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(v10Ui.tutorApiKey)}`, {
+            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(v10Ui.tutorApiKey)}`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ contents: [{ parts: [{ text: `You are a South African Paediatric Consultant Tutor. Depth: ${depth === 'simple' ? 'Clear, simplified clinical overview' : 'Postgraduate registrar-to-fellowship deep dive citing current SA NDoH STGs (Mar 2026), SA 2023 VTP/ART, EPI-SA 2024, ISPAD 2024, GINA 2026'}. Question: ${qText}` }] }] })
             });
@@ -8081,6 +8091,10 @@ create policy "Users manage own progress only"
               const chosen = nelsonQuizAnswers[activeSec.secNum + '_' + qi];
               const isAnswered = chosen !== undefined;
               return `
+      <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+        <div><strong>🇿🇦 SA Guideline Precedence Notice — US Reference (Nelson 7e):</strong> Verify US drug names (<em>epinephrine→adrenaline, acetaminophen→paracetamol, albuterol→salbutamol, meperidine→pethidine</em>) and US units (<em>mg/dL, mEq/L, °F</em>) against <strong>SA Paediatric STG/EML (2026)</strong> &amp; <strong>CHBAH 2024</strong>.</div>
+        <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px]">Open SA STG</button>
+      </div>
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                   <div class="text-sm font-bold text-slate-900 leading-snug">
                     <span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-indigo-700 text-white text-xs font-extrabold">Q${qi + 1}</span>
@@ -11123,11 +11137,12 @@ create policy "Users manage own progress only"
           const card = activeFc.queue[activeFc.idx];
           if (!card) return;
           const prev = state.srs[card.id] || { interval: 0, ease: 2.5, reps: 0 };
-          let interval = 1, ease = prev.ease, reps = prev.reps, status = 'known';
-          if (rating === 1) { interval = 0; reps = 0; status = 'revise'; }
-          else if (rating === 2) { interval = 1; reps = prev.reps + 1; ease = Math.max(1.3, ease - 0.15); status = 'revise'; }
-          else if (rating === 3) { interval = reps === 0 ? 3 : Math.round(prev.interval * ease); reps++; status = 'known'; }
-          else { interval = reps === 0 ? 10 : Math.round(prev.interval * ease * 1.3); reps++; ease += 0.15; status = 'known'; }
+          let interval = 1, ease = prev.ease || 2.5, reps = prev.reps || 0, status = 'known';
+          const baseInt = Math.max(1, prev.interval || 1);
+          if (rating === 1) { interval = 0; reps = 0; ease = Math.max(1.3, +(ease - 0.2).toFixed(2)); status = 'revise'; }
+          else if (rating === 2) { interval = reps === 0 ? 1 : Math.max(1, Math.round(baseInt * 1.2)); reps++; ease = Math.max(1.3, +(ease - 0.15).toFixed(2)); status = 'revise'; }
+          else if (rating === 3) { interval = reps === 0 ? 1 : (reps === 1 ? 6 : Math.round(baseInt * ease)); reps++; status = 'known'; }
+          else { interval = reps === 0 ? 4 : Math.round(baseInt * ease * 1.3); reps++; ease = +(ease + 0.15).toFixed(2); status = 'known'; }
           state.srs[card.id] = { interval, ease, reps, status, dueAt: Date.now() + interval * 86400000 };
           saveState();
           activeFc.flipped = false;

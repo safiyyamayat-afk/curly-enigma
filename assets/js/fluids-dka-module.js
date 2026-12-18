@@ -242,6 +242,14 @@
             const ob = window.PATIENT_CTX ? window.PATIENT_CTX.assessObesity(ui.wt, ui.heightCm) : null;
             if (!ob || !ob.flagged || ui.samMode) return '';
             return `<div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs font-bold text-amber-950 flex flex-wrap items-center justify-between gap-2">
+      <div id="chbah-safety-banner-fluids" class="mb-3 p-3 rounded-xl bg-rose-950 text-white border border-rose-500/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <strong class="text-rose-300">🛡️ Hard-Wired Clinical Safety Guardrail (CHBAH 2024):</strong>
+          SAM (½ DD 15 mL/kg/1h — NO 20 mL/kg bolus), Cardiac/Meningitis (60–80% maint), Oliguric AKI (20–30 mL/kg/d insensible), &amp; DKA ISPAD Table 2 caps.
+        </div>
+        <button type="button" onclick="setView('chbah-2024');if(window.CHBAH_MODULE)CHBAH_MODULE.setSubtab('calculators')"
+          class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-extrabold shrink-0">Open Safety-Gated Locks →</button>
+      </div>
               <span>⚠ <strong>Obesity / Adult Fluid Cap Guardrail:</strong> ${esc(ob.note)}</span>
               ${ob.ibw ? `<button type="button" onclick="FLUIDS_DKA_MODULE.set('wt', '${ob.ibw}')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] font-extrabold shrink-0">Use IBW (${ob.ibw} kg)</button>` : ''}
             </div>`;
@@ -382,7 +390,7 @@
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
-              <div class="font-extrabold text-rose-950">Symptomatic Hyponatraemia (Seizures / Na⁺ &lt; 125): 3% NaCl ${Math.round((Number(ui.wt)||10)*3)}–${Math.round((Number(ui.wt)||10)*5)} mL (3–5 mL/kg) IV over 15–30 min</div>
+              <div class="font-extrabold text-rose-950">Symptomatic Hyponatraemia (Seizures / Na⁺ &lt; 125): ${Number(ui.wt) > 0 ? `3% NaCl ${Math.round(Number(ui.wt)*3)}–${Math.round(Number(ui.wt)*5)} mL (3–5 mL/kg × ${esc(ui.wt)} kg) IV over 15–30 min` : 'Enter patient weight (kg) above to calculate 3–5 mL/kg 3% NaCl bolus (no default weight assumed)'}</div>
               <div class="text-rose-900"><strong>SA Ward 3% NaCl Recipe (500 mL):</strong> Mix <strong>445 mL 0.9% NaCl</strong> + <strong>55 mL 20% NaCl</strong> (or 250 mL 5% NaCl + 250 mL 0.9% NaCl).</div>
             </div>
             <div>

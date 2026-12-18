@@ -9,8 +9,8 @@
 
   const ui = {
     tab: 'art',
-    wtKg: '10',
-    ageYr: '2',
+    wtKg: '',
+    ageYr: '',
     onRifampicin: false,
     pmtctRisk: 'high', // 'low' | 'high'
     tbMode: 'ds-tb', // 'ds-tb' | 'tbm' | 'tpt' | 'rr-tb'

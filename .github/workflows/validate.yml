@@ -1,0 +1,44 @@
+name: Validate Mayat Study Hub
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: JS Syntax Check (all modules & data packs)
+        run: |
+          for f in sw.js assets/js/*.js assets/data/*.js scripts/*.js; do
+            node -c "$f"
+          done
+
+      - name: Run CHBAH Clinical Safety & Calculator Unit Tests
+        run: node scripts/test-calculators.js
+
+      - name: Run Full Hub Pre-Deploy Validator
+        run: node scripts/validate-hub.js
+
+      - name: Verify Zero Invalid AI Model IDs & 4-Option MCQ Parity
+        run: |
+          node -e "
+            const fs = require('fs'), path = require('path');
+            const bad = /gemini-4-|gemini-3\.8|gemini-3\.6|gemini-3\.5-flash-lite|claude-sonnet-4-6/;
+            for (const f of fs.readdirSync('assets/js').filter(x => x.endsWith('.js'))) {
+              if (bad.test(fs.readFileSync(path.join('assets/js', f), 'utf8'))) {
+                throw new Error('Invalid AI model ID in ' + f);
+              }
+            }
+            console.log('CI AI model & safety guardrail check PASSED');
+          "

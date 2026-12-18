@@ -26,23 +26,23 @@
   ];
 
   const AI_MODELS = [
-    { id: 'gemini-4-carbon', provider: 'gemini', label: 'Google Gemini 4 Carbon (Strongest — Auto-falls back to Hydrogen on Free Key)' },
-    { id: 'gemini-4-hydrogen', provider: 'gemini', label: 'Google Gemini 4 Hydrogen (Flagship Gemini 4 — Free & Paid)' },
-    { id: 'claude-sonnet-4-6', provider: 'anthropic', label: 'Anthropic Claude Sonnet 4.6 (Deep Clinical Reasoning)' },
-    { id: 'gemini-3.8-flash', provider: 'gemini', label: 'Google Gemini 3.8 Flash (Fast Fallback)' },
+    { id: 'gemini-2.5-flash', provider: 'gemini', label: 'Google Gemini 2.5 Flash (Fast & Verified — Free & Paid)' },
+    { id: 'gemini-2.5-pro', provider: 'gemini', label: 'Google Gemini 2.5 Pro (Deep Clinical Reasoning)' },
+    { id: 'claude-sonnet-4-20250514', provider: 'anthropic', label: 'Anthropic Claude Sonnet 4 (Deep Clinical Reasoning)' },
+    { id: 'gemini-2.0-flash', provider: 'gemini', label: 'Google Gemini 2.0 Flash (Fast Fallback)' },
     { id: 'gpt-4o', provider: 'openai', label: 'OpenAI GPT-4o (Paid OpenAI API Key)' }
   ];
 
   let apiKeyMemory = '';
-  let defaultModelId = 'gemini-4-carbon';
+  let defaultModelId = 'gemini-2.5-flash';
   try {
     const savedKeys = JSON.parse(localStorage.getItem('mayat_rtpt_keys_v1') || '{}');
     if (savedKeys && savedKeys.gemini && String(savedKeys.gemini).trim().length > 10) {
       apiKeyMemory = String(savedKeys.gemini).trim();
-      defaultModelId = 'gemini-4-carbon';
+      defaultModelId = 'gemini-2.5-flash';
     } else if (savedKeys && savedKeys.claude && String(savedKeys.claude).trim().length > 10) {
       apiKeyMemory = String(savedKeys.claude).trim();
-      defaultModelId = 'claude-sonnet-4-6';
+      defaultModelId = 'claude-sonnet-4-20250514';
     }
   } catch (e) {}
 
@@ -399,7 +399,7 @@
     try {
       let rawText = '';
       if (modelCfg.provider === 'gemini') {
-        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']));
+        const tryIds = Array.from(new Set([modelCfg.id, 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash']));
         let lastGemErr = null;
         for (const mId of tryIds) {
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${mId}:generateContent?key=${encodeURIComponent(apiKeyMemory.trim())}`;

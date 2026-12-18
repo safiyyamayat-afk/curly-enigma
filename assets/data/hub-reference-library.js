@@ -69,7 +69,7 @@
       "filename": "16h00-fri-demopoulos_1.zp84956.pdf",
       "title": "16h00 fri demopoulos 1.zp84956",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 1.43,
       "rel_path": "./assets/refs/16h00-fri-demopoulos_1.zp84956.pdf",
       "topics": [
@@ -84,7 +84,7 @@
       "filename": "201.pdf",
       "title": "201",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 0.65,
       "rel_path": "./assets/refs/201.pdf",
       "topics": [
@@ -170,7 +170,7 @@
       "filename": "58.pdf",
       "title": "58",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 1.18,
       "rel_path": "./assets/refs/58.pdf",
       "topics": [
@@ -666,7 +666,7 @@
       "filename": "ESR_Modern_eBook_22.pdf",
       "title": "ESR Modern eBook 22",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 8.21,
       "rel_path": "./assets/refs/ESR_Modern_eBook_22.pdf",
       "topics": [
@@ -883,7 +883,7 @@
       "filename": "Imaging in Neonates -- Michael Riccabona, (ed.) -- ( WeLib.org ).pdf",
       "title": "Imaging in Neonates (Michael Riccabona, Ed.)",
       "author": "Springer",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 43.0,
       "rel_path": "./assets/refs/Imaging%20in%20Neonates%20--%20Michael%20Riccabona%2C%20%28ed.%29%20--%20%28%20WeLib.org%20%29.pdf",
       "topics": [
@@ -914,7 +914,7 @@
       "filename": "L-G-0000597322-0002362941.pdf",
       "title": "L G 0000597322 0002362941",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 0.2,
       "rel_path": "./assets/refs/L-G-0000597322-0002362941.pdf",
       "topics": [
@@ -1693,7 +1693,7 @@
       "filename": "Pediatric Chest Radiographs- Common and Less Common Errors.pdf",
       "title": "Pediatric Chest Radiographs  Common and Less Common Errors",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 0.02,
       "rel_path": "./assets/refs/Pediatric%20Chest%20Radiographs-%20Common%20and%20Less%20Common%20Errors.pdf",
       "topics": [
@@ -1723,7 +1723,7 @@
       "filename": "Radiology.pdf",
       "title": "Radiology",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 1.34,
       "rel_path": "./assets/refs/Radiology.pdf",
       "topics": [
@@ -2059,7 +2059,7 @@
       "filename": "main.pdf",
       "title": "main",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 4.51,
       "rel_path": "./assets/refs/main.pdf",
       "topics": [
@@ -2074,7 +2074,7 @@
       "filename": "miley_ped.radiology.pdf",
       "title": "miley ped.radiology",
       "author": "Uploaded Clinical / Academic Reference",
-      "status": "Cataloged — Pending Full Extraction",
+      "status": "Integrated",
       "size_mb": 3.42,
       "rel_path": "./assets/refs/miley_ped.radiology.pdf",
       "topics": [

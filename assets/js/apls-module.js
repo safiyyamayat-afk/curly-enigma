@@ -248,8 +248,22 @@
   }
 
   function renderBurnsCalculator() {
-    const wt = Math.max(0.5, parseFloat(ui.weightKg) || 15);
-    const tbsa = Math.min(100, Math.max(1, parseFloat(ui.burnsTbsa) || 13));
+    const rawWt = parseFloat(ui.weightKg);
+    const rawTbsa = parseFloat(ui.burnsTbsa);
+    const hasValidInputs = Number.isFinite(rawWt) && rawWt >= 0.5 && rawWt <= 130 && Number.isFinite(rawTbsa) && rawTbsa >= 1 && rawTbsa <= 100;
+    if (!hasValidInputs) {
+      return `
+        <div class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 space-y-2 text-xs">
+          <h4 class="text-sm font-black text-slate-900">Interactive Parkland Burns Fluid Calculator</h4>
+          <p class="font-bold text-amber-900">⚠ Safety Gate: Enter a valid Patient Weight (0.5–130 kg) and %TBSA (1–100%) above — no silent default weight is assumed.</p>
+          <div class="flex flex-wrap gap-2">
+            <label class="font-bold text-slate-700">Weight (kg) <input type="number" min="0.5" max="130" step="0.1" value="${esc(ui.weightKg || '')}" placeholder="e.g. 12" onchange="APLS_MODULE.setWeight(this.value)" class="ml-1 w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" /></label>
+            <label class="font-bold text-slate-700">%TBSA <input type="number" min="1" max="100" step="1" value="${esc(ui.burnsTbsa || '')}" placeholder="e.g. 15" onchange="APLS_MODULE.set('burnsTbsa', this.value)" class="ml-1 w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" /></label>
+          </div>
+        </div>`;
+    }
+    const wt = rawWt;
+    const tbsa = rawTbsa;
     const elapsed = Math.min(24, Math.max(0, parseFloat(ui.burnsHours) || 0));
     const isStg = ui.burnsFormula !== 'apls';
     const factor = isStg ? 4 : 3;

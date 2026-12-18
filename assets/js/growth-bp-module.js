@@ -237,10 +237,13 @@
       akiStage = 1;
     }
 
-    const ckdStage = egfr >= 90 ? 'G1 (Normal ≥90)' : (egfr >= 60 ? 'G2 (60–89)' : (egfr >= 30 ? 'G3 (30–59)' : (egfr >= 15 ? 'G4 (15–29)' : 'G5 (Kidney Failure <15)')));
+    const schwartzInvalid = akiStage >= 1 || (crRatio && crRatio >= 1.5) || !!ui.renalAkiSam;
+    const ckdStage = schwartzInvalid
+      ? 'INVALID IN EVOLVING AKI / SAM (CHBAH 2024 p. 23)'
+      : (egfr >= 90 ? 'G1 (Normal ≥90)' : (egfr >= 60 ? 'G2 (60–89)' : (egfr >= 30 ? 'G3 (30–59)' : (egfr >= 15 ? 'G4 (15–29)' : 'G5 (Kidney Failure <15)'))));
 
     return {
-      valid: true, ht, cr, baseCr, crRatio, egfr, ckdStage, uopMlKgHr, akiStage,
+      valid: true, ht, cr, baseCr, crRatio, egfr, ckdStage, schwartzInvalid, uopMlKgHr, akiStage,
       oliguria: uopMlKgHr < 0.5,
       ref: 'SA Paediatric STG 5th Ed (Sec 6.3 Acute Kidney Injury) & KDIGO Paediatric AKI Criteria'
     };
@@ -354,7 +357,7 @@
           </div>
           ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : `
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-800 font-semibold">Schwartz eGFR</div><div class="text-2xl font-extrabold text-emerald-950">${r.egfr} <span class="text-xs font-normal">mL/min/1.73m²</span></div><div class="text-[11px] text-emerald-800 font-semibold">CKD Category: ${esc(r.ckdStage)}</div></div>
+              <div class="p-4 rounded-xl ${r.schwartzInvalid ? 'bg-rose-50 border-rose-300' : 'bg-emerald-50 border-emerald-200'} border"><div class="${r.schwartzInvalid ? 'text-rose-800' : 'text-emerald-800'} font-semibold">Schwartz eGFR (36.5 × ${r.ht} ÷ ${r.cr})</div><div class="text-2xl font-extrabold ${r.schwartzInvalid ? 'text-rose-950' : 'text-emerald-950'}">${r.schwartzInvalid ? 'INVALID' : r.egfr} <span class="text-xs font-normal">${r.schwartzInvalid ? '(raw ' + r.egfr + ')' : 'mL/min/1.73m²'}</span></div><div class="text-[11px] ${r.schwartzInvalid ? 'text-rose-900 font-extrabold' : 'text-emerald-800 font-semibold'}">${esc(r.ckdStage)}</div></div>
               <div class="p-4 rounded-xl ${r.oliguria ? 'bg-amber-50 border-amber-300' : 'bg-sky-50 border-sky-200'} border"><div class="text-slate-600 font-semibold">Urine Output</div><div class="text-2xl font-extrabold text-slate-950">${r.uopMlKgHr} <span class="text-xs font-normal">mL/kg/hr</span></div><div class="text-[11px] font-semibold ${r.oliguria ? 'text-rose-700' : 'text-sky-800'}">${r.oliguria ? '⚠ Oliguric (<0.5 mL/kg/hr)' : '✓ Adequate urine output'}</div></div>
               <div class="p-4 rounded-xl ${r.akiStage >= 2 ? 'bg-rose-600 text-white' : (r.akiStage === 1 ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-900')}"><div class="font-semibold opacity-90">KDIGO AKI Stage</div><div class="text-2xl font-extrabold">${r.akiStage > 0 ? 'AKI Stage ' + r.akiStage : 'No AKI Criteria Met'}</div><div class="text-[11px] opacity-90">${r.crRatio ? 'Cr Ratio: ' + r.crRatio + '× baseline' : 'Enter baseline Cr for ratio'}</div></div>
             </div>

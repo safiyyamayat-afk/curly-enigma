@@ -129,3 +129,32 @@ html.night-shift .text-emerald-950,
 html.night-shift .text-emerald-900 {
   color: #6ee7b7 !important;
 }
+
+/* v34.0 Night-Shift Dark Mode Contrast Patch (pastels, gradients & emergency text) */
+html.night-shift .text-rose-950 { color: #fecdd3 !important; }
+html.night-shift .bg-amber-100,
+html.night-shift .bg-orange-50,
+html.night-shift .from-amber-50 { background: #2a1f0b !important; color: #fde68a !important; border-color: #78350f !important; }
+html.night-shift .bg-rose-100,
+html.night-shift .bg-red-100,
+html.night-shift .from-rose-50 { background: #2c1018 !important; color: #fecdd3 !important; border-color: #881337 !important; }
+html.night-shift .bg-emerald-100,
+html.night-shift .bg-teal-100,
+html.night-shift .from-teal-50,
+html.night-shift .from-emerald-50 { background: #09261e !important; color: #a7f3d0 !important; border-color: #065f46 !important; }
+html.night-shift .bg-sky-50,
+html.night-shift .bg-blue-50,
+html.night-shift .bg-sky-100,
+html.night-shift .from-sky-50 { background: #0c1f35 !important; color: #bae6fd !important; border-color: #075985 !important; }
+html.night-shift .text-sky-950,
+html.night-shift .text-sky-900,
+html.night-shift .text-sky-800,
+html.night-shift .text-blue-950,
+html.night-shift .text-blue-900 { color: #7dd3fc !important; }
+html.night-shift .bg-violet-50,
+html.night-shift .bg-purple-50,
+html.night-shift .from-indigo-50 { background: #1e1633 !important; color: #ddd6fe !important; border-color: #4c1d95 !important; }
+html.night-shift .text-violet-950,
+html.night-shift .text-violet-900,
+html.night-shift .text-purple-950,
+html.night-shift .text-purple-900 { color: #c4b5fd !important; }

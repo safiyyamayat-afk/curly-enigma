@@ -7,7 +7,7 @@
 
   // Top 9 Bedside Essentials (preserves How to Approach #1 and Neonatology #2 at top of sidebar)
   const WARD_CORE_VIEWS = new Set([
-    'ddx-framework',
+    'bedside-manual',
     'neonatal-workbench',
     'chbah-2024',
     'dosing-calculator',
@@ -87,6 +87,14 @@
       existing.add(m.id);
       added++;
     });
+    if (window.HUB_RADIOLOGY_V35 && Array.isArray(window.HUB_RADIOLOGY_V35.mcqs)) {
+      window.HUB_RADIOLOGY_V35.mcqs.forEach(q => {
+        if (existing.has(q.id)) return;
+        window.HUB_DB.questions.push(q);
+        existing.add(q.id);
+        added++;
+      });
+    }
     if (added > 0 && window.HUB_DB.meta) {
       window.HUB_DB.meta.total_mcqs = window.HUB_DB.questions.length;
       window.HUB_DB.meta.total_questions = window.HUB_DB.questions.length;

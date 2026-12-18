@@ -48,7 +48,8 @@
     respMap: '12',
     respPao2Kpa: '8.5',
     respPaco2Kpa: '5.5',
-    respUnit: 'kPa',             // kPa | mmHg
+    respUnit: 'kPa',
+    respAltitude: 'jhb', // 'jhb' (578 mmHg Highveld) | 'sea' (713 mmHg Coastal)             // kPa | mmHg
     silverman: { chest: 0, intercostal: 0, xiphoid: 0, nares: 0, grunt: 0 },
     downes: { rr: 0, cyanosis: 0, retractions: 0, grunting: 0, airEntry: 0 },
 
@@ -274,9 +275,11 @@
 
     const oi = (fio2 * 100 * map) / Math.max(1, pao2MmHg);
     const pfRatio = pao2MmHg / fio2;
-    // Alveolar gas equation at sea level (713 mmHg; Johannesburg ~1750m is ~580 mmHg — note both!)
-    const pAo2Sea = fio2 * 713 - (paco2MmHg / 0.8);
-    const aaMmHg = Math.max(0, pAo2Sea - pao2MmHg);
+    // Alveolar gas equation: Johannesburg / Highveld (~1,750 m, Pb-PH2O = 578 mmHg) vs Sea Level (713 mmHg)
+    const isJhb = ui.respAltitude !== 'sea';
+    const pbEff = isJhb ? 578 : 713;
+    const pAo2 = fio2 * pbEff - (paco2MmHg / 0.8);
+    const aaMmHg = Math.max(0, pAo2 - pao2MmHg);
     const aaKpa = aaMmHg / 7.5;
 
     const oiInterp = oi >= 25 ? 'SEVERE hypoxaemic respiratory failure / PPHN (OI ≥25 — urgent tertiary NICU / iNO / HFOV referral)'
@@ -294,7 +297,7 @@
       : downesTotal >= 4 ? 'Moderate respiratory distress (4–6 — CPAP / O2 & blood gas)'
       : 'Mild / No distress (0–3)';
 
-    return { fio2, map, pao2MmHg, pao2Kpa, paco2MmHg, oi, pfRatio, aaMmHg, aaKpa, oiInterp, silvTotal, silvInterp, downesTotal, downesInterp, warnings };
+    return { fio2, map, pao2MmHg, pao2Kpa, paco2MmHg, isJhb, pbEff, pAo2, oi, pfRatio, aaMmHg, aaKpa, oiInterp, silvTotal, silvInterp, downesTotal, downesInterp, warnings };
   }
 
   // 5. Clinical Scores (SA STG Thompson Score + Cooling, Apgar, Ballard, NAS, N-PASS)
@@ -947,7 +950,11 @@
               <label><span class="font-bold text-slate-600">MAP (cmH2O)</span><input type="number" step="0.5" value="${esc(ui.respMap)}" onchange="NEONATAL_MODULE.set('respMap', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
               <label><span class="font-bold text-slate-600">PaO2 (${esc(ui.respUnit)})</span><input type="number" step="0.5" value="${esc(ui.respPao2Kpa)}" onchange="NEONATAL_MODULE.set('respPao2Kpa', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
               <label><span class="font-bold text-slate-600">PaCO2 (${esc(ui.respUnit)})</span><input type="number" step="0.5" value="${esc(ui.respPaco2Kpa)}" onchange="NEONATAL_MODULE.set('respPaco2Kpa', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-            </div>
+            
+                <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden ml-1">
+                  <button type="button" onclick="NEONATAL_MODULE.set('respAltitude','jhb')" class="px-2 py-1 text-[10px] font-bold ${ui.respAltitude !== 'sea' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}">JHB (578 mmHg)</button>
+                  <button type="button" onclick="NEONATAL_MODULE.set('respAltitude','sea')" class="px-2 py-1 text-[10px] font-bold ${ui.respAltitude === 'sea' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}">Sea Level (713)</button>
+                </div></div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-center">
               <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-[10px] font-bold uppercase text-teal-800">Oxygenation Index (OI)</div><div class="text-xl font-black text-teal-950">${fmt(r.oi, 1)}</div></div>
               <div class="p-3 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold uppercase text-sky-800">A–a Gradient</div><div class="text-xl font-black text-sky-950">${fmt(r.aaKpa, 1)} kPa</div><div class="text-[11px] text-sky-700">(${fmt(r.aaMmHg, 0)} mmHg)</div></div>

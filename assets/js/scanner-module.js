@@ -8,13 +8,12 @@
   'use strict';
 
   const PROXY_URL_KEY = 'mayat_scanner_proxy_url_v1';
-  const MODEL_ID = 'gemini-4-carbon';
+  const MODEL_ID = 'gemini-2.5-flash';
   const GEMINI_MODEL_OPTIONS = [
-    { id: 'auto', label: 'Auto Best (Gemini 4 Carbon → Hydrogen)' },
-    { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Strongest Vision — Paid)' },
-    { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Deep Clinical — Paid)' },
-    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Flagship — Free & Paid)' },
-    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash (Fast — Free & Paid)' }
+    { id: 'auto', label: 'Auto Best (Gemini 2.5 Flash → 2.5 Pro)' },
+    { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast Vision — Free & Paid)' },
+    { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Deep Clinical Vision)' },
+    { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash (Fast Fallback)' }
   ];
   const KPA_TO_MMHG = 7.50062;
 
@@ -142,7 +141,7 @@
   let visionProvider = 'gemini';
   let geminiModelPref = 'auto';
   let speedMode = 'fast'; // 'fast' (low thinking, ~4-6s) | 'deep' (high thinking, full reasoning)
-  let lastUsedModel = 'gemini-4-hydrogen';
+  let lastUsedModel = 'gemini-2.5-flash';
   let cachedWorkingModel = '';
   let activeAbortCtrl = null;
   let userCancelled = false;
@@ -2133,7 +2132,7 @@
         return { type: 'text', text: p.text || '' };
       });
       const claudeBody = {
-        model: 'claude-sonnet-4-6',
+        model: 'claude-sonnet-4-20250514',
         max_tokens: 4096,
         temperature: 0.2,
         messages: [{ role: 'user', content: claudeContent }]
@@ -2158,7 +2157,7 @@
           method: 'POST',
           headers,
           signal: ctrl ? ctrl.signal : undefined,
-          body: JSON.stringify(useProxy ? { provider: 'claude', model: 'claude-sonnet-4-6', body: claudeBody } : claudeBody)
+          body: JSON.stringify(useProxy ? { provider: 'claude', model: 'claude-sonnet-4-20250514', body: claudeBody } : claudeBody)
         });
       } catch (e) {
         if (userCancelled) throw new Error('Analysis cancelled.');
@@ -2182,8 +2181,8 @@
     if (!useProxy && !(apiKeyMemory && apiKeyMemory.trim().length > 10)) {
       throw new Error('No live multimodal vision connection configured.');
     }
-    const fastChain = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
-    const deepChain = ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+    const fastChain = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-pro'];
+    const deepChain = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
     const baseChain = speedMode === 'deep' ? deepChain : fastChain;
     const candidateModels = geminiModelPref && geminiModelPref !== 'auto'
       ? Array.from(new Set([geminiModelPref, ...baseChain]))
@@ -2477,7 +2476,7 @@
       state.result = {
         ...localResult,
         mode: 'vision',
-        model: visionProvider === 'claude' ? 'claude-sonnet-4-6' : (lastUsedModel || MODEL_ID),
+        model: visionProvider === 'claude' ? 'claude-sonnet-4-20250514' : (lastUsedModel || MODEL_ID),
         cards: {
           primaryDiagnosis: parsedCards.primaryDiagnosis || '',
           whatThisMeans: parsedCards.whatThisMeans || localResult.cards.whatThisMeans,

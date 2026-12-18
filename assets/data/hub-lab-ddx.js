@@ -381,7 +381,7 @@ window.HUB_LAB_DDX = [
     title: 'Extreme Hyperferritinaemia, High CRP / ESR & Falling ESR Trap',
     category: 'Rheumatology & ID',
     aliases: ['high ferritin', 'raised ferritin', 'high crp', 'high esr', 'falling esr', 'mas', 'hlh', 'sjia'],
-    summary: 'A **skyrocketing Ferritin (>684–10,000 ng/mL)** paired with a **PARADOXICALLY FALLING ESR** (due to fibrinogen consumption!) is the classic bedside signature of **Macrophage Activation Syndrome (MAS / Secondary HLH)**.',
+    summary: 'A **skyrocketing Ferritin (>684–10,000 µg/L)** paired with a **PARADOXICALLY FALLING ESR** (due to fibrinogen consumption!) is the classic bedside signature of **Macrophage Activation Syndrome (MAS / Secondary HLH)**.',
     causes: [
       { group: 'Hyperferritinaemia & MAS / HLH', items: ['Macrophage Activation Syndrome (complicating sJIA, SLE, Kawasaki, EBV/HIV): unremitting fever, cytopenias, ↑↑ferritin, ↑triglycerides, ↓fibrinogen, ↓ESR, ↑AST/LDH', 'Primary (Familial) HLH, Severe bacterial sepsis / Disseminated TB, Iron overload (repeated transfusions in Thalassaemia/SCD), Acute liver necrosis'] },
       { group: 'Markedly Raised ESR (>100 mm/h) / CRP', items: ['Infections: Disseminated/Pulmonary TB, Osteomyelitis/Septic arthritis, Infective endocarditis, Deep abscess', 'Rheumatological: Acute Rheumatic Fever (ESR ≥30 / CRP ≥30 minor criterion!), Kawasaki disease, sJIA, SLE, Takayasu arteritis', 'Malignancy: Lymphoma, Leukaemia, Neuroblastoma'] }

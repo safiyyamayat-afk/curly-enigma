@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Step 4: Automated Broken-Link & Completeness Audit — Mayat Study Hub v33.0 */
+/* Step 4: Automated Broken-Link & Completeness Audit — Mayat Study Hub v35.0 */
 'use strict';
 
 const fs = require('fs');
@@ -20,7 +20,7 @@ eval(fs.readFileSync(path.join(ROOT, 'assets/js/reference-library-module.js'), '
 const lib = window.HUB_REF_LIBRARY;
 const REF = window.REF_LIB;
 
-console.log('=== MAYAT STUDY HUB v33.0 — REFERENCE LINK & COMPLETENESS AUDIT ===');
+console.log('=== MAYAT STUDY HUB v35.0 — REFERENCE LINK & COMPLETENESS AUDIT ===');
 
 // 1. Verify 100% of uploaded reference docs are in HUB_REF_LIBRARY
 const uploadedDocs = fs.readdirSync(UPLOAD_DIR)
