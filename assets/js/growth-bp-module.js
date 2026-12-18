@@ -9,6 +9,7 @@
 
   const ui = {
     tab: 'growth',
+    vAgeMonths: 24, vHr: 115, vRr: 26, vTemp: 36.8, vCrt: 1.5, vFatherCm: 175, vMotherCm: 162, vUpperCm: 52, vLowerCm: 48,
     sex: 'M',
     ageMonths: '24',
     preterm: false,
@@ -253,7 +254,8 @@
     const tabs = [
       { id: 'growth', label: 'WHO Growth Z-Scores & MUAC', icon: 'trending-up' },
       { id: 'bp', label: 'Paediatric BP Centiles', icon: 'heart-pulse' },
-      { id: 'renal', label: 'Schwartz eGFR & KDIGO AKI', icon: 'droplets' }
+      { id: 'renal', label: 'Schwartz eGFR & KDIGO AKI', icon: 'droplets' },
+      { id: 'vitals', label: 'Normal Vitals Curves & MPH', icon: 'activity' }
     ];
 
     let panel = '';

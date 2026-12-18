@@ -9,7 +9,8 @@
 
   const ui = {
     section: 'conditions',       // conditions | oncall | perinatal | procedures | formulary | calculators | norms
-    calcTab: 'bilirubin',        // growth | fluids | resus | resp | scores | bilirubin | drugconv
+    calcTab: 'bilirubin',
+    nipe: {}, nipeFlags: {}, nipeName: 'Baby', nipeGa: '39', nipeWt: '3200',        // growth | fluids | resus | resp | scores | bilirubin | drugconv
     depth: 'standard',           // standard | deep
     selectedCondition: 'neo-jaundice',
     condFilter: '',
@@ -800,7 +801,8 @@
       { id: 'scores', label: 'Clinical Scores (Thompson+)' },
       { id: 'resp', label: 'Resp & OI / Silverman' },
       { id: 'growth', label: 'Age, PMA & Growth' },
-      { id: 'drugconv', label: 'Drug & Infusion Conv.' }
+      { id: 'drugconv', label: 'Drug & Infusion Conv.' },
+      { id: 'newborn-check', label: 'Newborn Exam Walkthrough' }
     ];
 
     let body = '';
@@ -1123,6 +1125,74 @@
             </div>
           </div>
         </div>`;
+    
+
+    
+    } else if (ui.calcTab === 'newborn-check') {
+      const NIPE_STEPS = [
+        { k: 'hx',   title: '1. Maternal & SA Perinatal Check', desc: 'Verify HIV VL & infant PMTCT (birth PCR + NVP/AZT), Syphilis RPR (treated ≥30d?), TB screen, IM Vit K1, BCG (R deltoid) & OPV0.' },
+        { k: 'anth', title: '2. Anthropometry & Ballard GA', desc: 'Plot birth weight, length, OFC on Fenton (<37w) or WHO chart; check % weight loss (<10% normal) & Ballard maturity.' },
+        { k: 'skin', title: '3. Skin, Jaundice (µmol/L) & Cord', desc: 'Document Mongolian spots; check 3-vessel cord (2A, 1V); exclude jaundice <24h, palms/soles rash (syphilis), vesicles (HSV), omphalitis.' },
+        { k: 'head', title: '4. Head, Fontanel & Birth Trauma', desc: 'Measure OFC, palpate anterior fontanel upright, differentiate caput vs cephalohaematoma vs subgaleal haemorrhage (post-vacuum emergency!).' },
+        { k: 'eyes', title: '5. Eyes (Red Reflex) & Ears', desc: 'Dim lights → Brückner red reflex bilaterally (rule out leucocoria/cataract/retinoblastoma & corneal haze); check ear position & patency.' },
+        { k: 'ent',  title: '6. Nose (Choanae) & Palate Palpation', desc: 'Verify nasal patency (choanal atresia/CHARGE); BOTH inspect AND digitally palpate hard/soft palate (submucous cleft) + suck.' },
+        { k: 'cv',   title: '7. Heart, Situs, Pulses & SpO2', desc: 'Listen quiet baby FIRST: situs, rate, murmur, FEMORAL PULSES (CoA!), pre/post-ductal SpO2 (R hand vs foot).' },
+        { k: 'abd',  title: '8. Abdomen, Anus & Genitalia', desc: 'Soft, liver 1–2 cm RCM, kidneys, patent anus + meconium <24–48h, bilateral descended testes / urethral meatus (NO circumcision if hypospadias!).' },
+        { k: 'msk',  title: '9. Spine, Hips (Barlow/Ortolani) & Feet', desc: 'Intact spine (Rule of 2.5 & 5 for sacral dimple), Barlow & Ortolani one hip at a time (SA RtHB birth + 6w), passive foot correctability (CAVE clubfoot).' },
+        { k: 'neuro',title: '10. Tone & Primitive Reflexes (LAST)', desc: 'Symmetrical flexed tone, resting tongue (fasciculations = SMA!), Moro (asymmetric = Erb/clavicle), palmar grasp (absent = Klumpke), rooting.' }
+      ];
+      const RED_FLAGS = [
+        ['rf_jaundice', 'Jaundice <24h of life or pale stools (plot TSB in µmol/L!)'],
+        ['rf_redref',   'Absent / white red reflex (leucocoria) or corneal haze'],
+        ['rf_femoral',  'Weak / absent femoral pulses or SpO2 diff >3% (CoA / critical CHD)'],
+        ['rf_hip',      'Positive Barlow / Ortolani clunk or limited abduction (DDH)'],
+        ['rf_bilious',  'Bilious (green) vomiting or scaphoid abdomen (surgical emergency)'],
+        ['rf_sua',      'Single umbilical artery (2-vessel cord) or omphalitis erythema']
+      ];
+      const doneCnt = NIPE_STEPS.filter(s => ui.nipe[s.k]).length;
+      const activeFlags = RED_FLAGS.filter(([k]) => ui.nipeFlags[k]);
+      const summaryText = `I examined ${ui.nipeName || 'this neonate'} (GA ${ui.nipeGa || 'term'}w, birth weight ${ui.nipeWt || '—'} g). Completed ${doneCnt}/${NIPE_STEPS.length} SA Newborn Exam domains. ` +
+        (activeFlags.length
+          ? `URGENT RED FLAGS IDENTIFIED: ${activeFlags.map(([,l]) => l).join('; ')} — immediate escalation initiated per SA STG/CHBAH protocols.`
+          : `Maternal HIV/RPR/TB prophylaxis and birth Vit K/BCG/OPV0 verified. Infant is warm, pink, vigorous; bilateral red reflexes present; palate intact on inspection and palpation; heart sounds normal with strong equal femoral pulses; 3-vessel cord clean; patent anus; spine intact; Barlow/Ortolani negative; tone and primitive reflexes appropriate for GA.`);
+      body = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Interactive Step-by-Step Newborn Examination Walkthrough (Talley &amp; O'Connor Ch 38 + SA RtHB)</h3>
+              <p class="text-xs text-slate-500">Tick each domain as you examine; flag any abnormality for instant SA escalation alerts &amp; auto-generated OSCE/Ward presentation.</p>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-extrabold ${doneCnt === NIPE_STEPS.length ? 'bg-emerald-100 text-emerald-800' : 'bg-teal-50 text-teal-800 border border-teal-200'}">${doneCnt}/${NIPE_STEPS.length} Completed</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${NIPE_STEPS.map(s => `
+              <label class="flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition ${ui.nipe[s.k] ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50/50 border-slate-200 hover:border-teal-300'}">
+                <input type="checkbox" ${ui.nipe[s.k] ? 'checked' : ''} onchange="NEONATAL_MODULE.toggleNipe('${s.k}')" class="mt-0.5 accent-teal-700" />
+                <div class="text-xs"><div class="font-extrabold text-slate-900">${esc(s.title)}</div><div class="text-slate-600 mt-0.5 leading-relaxed">${esc(s.desc)}</div></div>
+              </label>
+            `).join('')}
+          </div>
+          <div class="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-rose-900">Never-Miss Newborn Red-Flag Triggers (Tick if Present)</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+              ${RED_FLAGS.map(([k, lbl]) => `
+                <label class="flex items-center gap-2 text-xs text-rose-950 cursor-pointer">
+                  <input type="checkbox" ${ui.nipeFlags[k] ? 'checked' : ''} onchange="NEONATAL_MODULE.toggleNipeFlag('${k}')" class="accent-rose-600" />
+                  <span>${esc(lbl)}</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-900 text-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold uppercase tracking-wider text-teal-300">Auto-Generated CCA / Ward Round Presentation Summary</span>
+              <button type="button" onclick="NEONATAL_MODULE.resetNipe()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">Reset Checklist</button>
+            </div>
+            <p class="text-xs leading-relaxed text-slate-200">${esc(summaryText)}</p>
+          </div>
+        </div>
+      `;
+
     }
 
     return `
@@ -1258,6 +1328,9 @@
     },
     setThompson(k, v) { ui.thompson[k] = Number(v) || 0; rerender(); },
     resetThompson() { Object.keys(ui.thompson).forEach(k => { ui.thompson[k] = 0; }); rerender(); },
+    toggleNipe(k) { ui.nipe[k] = !ui.nipe[k]; rerender(); },
+    toggleNipeFlag(k) { ui.nipeFlags[k] = !ui.nipeFlags[k]; rerender(); },
+    resetNipe() { ui.nipe = {}; ui.nipeFlags = {}; rerender(); },
     calcBilirubin,
     calcGir,
     calcResus,

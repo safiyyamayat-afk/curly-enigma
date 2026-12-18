@@ -11,7 +11,8 @@
   'use strict';
 
   const ui = {
-    tab: 'ballard', // ballard | gcs | croup | pram | episa | surfactant
+    tab: 'ballard',
+    msAge: '12m', msChecked: {}, rdSigns: {}, rdWt: '', // ballard | gcs | croup | pram | episa | surfactant
     wtKg: '12.0',
     ballard: {
       posture: 2, sqWin: 2, armRecoil: 2, popAngle: 2, scarf: 2, heelEar: 2,
@@ -213,7 +214,9 @@
       { id: 'croup',      label: '3. Westley Croup' },
       { id: 'pram',       label: '4. PRAM Asthma' },
       { id: 'episa',      label: '5. EPI-SA Catch-Up' },
-      { id: 'surfactant', label: '6. RDS / Surfactant' }
+      { id: 'surfactant', label: '6. RDS / Surfactant' },
+      { id: 'milestones', label: '7. Milestones Explorer' },
+      { id: 'resp-dehyd', label: '8. Resp & Dehydration' }
     ];
 
     const sharedWt = (window.PATIENT_CTX && window.PATIENT_CTX.get().weightKg) || ui.wtKg;
@@ -435,6 +438,153 @@
           </div>
         </div>
       `;
+    
+
+
+    } else if (ui.tab === 'milestones') {
+      const MS_AGES = [
+        { id: '6w',  label: '6 Weeks',   gm: 'Lifts head momentarily prone; head lag on pull-to-sit', fm: 'Fixes & follows face to midline (90°)', sh: 'Startles to loud sound; coos', ps: 'Social smile emerging (RED FLAG if absent by 8–10w!)', rf: 'No social smile by 8–10w; no response to loud sound; extreme floppiness.' },
+        { id: '3m',  label: '3 Months',  gm: 'Holds head steady upright; lifts chest on forearms prone', fm: 'Follows 180°; regards own hands; holds rattle briefly', sh: 'Turns toward voice; laughs/coos musically', ps: 'Smiles responsively; enjoys social play', rf: 'No visual fix-and-follow by 3m; persistent tight fisting; absent head lift prone.' },
+        { id: '6m',  label: '6 Months',  gm: 'No head lag on pull-to-sit; rolls front-to-back; sits with support', fm: 'Palmar grasp; transfers object hand-to-hand; mouths toys', sh: 'Babbles consonant-vowel sounds; turns to quiet sound', ps: 'Stranger awareness starting; reaches for familiar people', rf: 'Persistent head lag at 4–6m; NOT reaching for objects; persistent Moro/ATNR >6m!' },
+        { id: '9m',  label: '9 Months',  gm: 'Sits unsupported steadily; crawls/commando-crawls; pulls to stand', fm: 'Inferior pincer grasp; bangs 2 cubes; pokes with index finger', sh: 'Polysyllabic babble (mama/dada non-specific); understands "no"', ps: 'Waves bye-bye; plays peek-a-boo; finger-feeds', rf: 'Not sitting unsupported by 9–10m; CLEAR HAND PREFERENCE <12m (= contralateral hemiplegic CP!); absent parachute reflex.' },
+        { id: '12m', label: '12 Months', gm: 'Cruises furniture; stands alone / first independent steps', fm: 'Mature neat pincer grasp; casts objects; points with index finger', sh: '1–3 meaningful words; follows 1-step command with gesture', ps: 'Drinks from cup with help; claps hands; joint attention', rf: 'No babbling or pointing by 12m; not bearing weight on legs; no response to name.' },
+        { id: '18m', label: '18 Months', gm: 'Walks independently well; climbs onto low chair; squats to pick up toy', fm: 'Builds tower of 3–4 blocks; scribbles spontaneously', sh: '6–20 single words; points to 2–3 body parts', ps: 'Uses spoon (messy); symbolic/pretend play (feeds teddy)', rf: 'NOT WALKING INDEPENDENTLY BY 18m (check CK in boys for DMD!); NO SINGLE WORDS by 18m (check hearing first!); no pretend play/eye contact (screen ASD!).' },
+        { id: '2y',  label: '2 Years',   gm: 'Runs well; kicks ball; walks up/down stairs 2 feet per step', fm: 'Tower of 6–7 blocks; copies vertical line; turns pages singly', sh: '50+ words; combines 2-word phrases; follows 2-step commands', ps: 'Parallel play; removes simple clothing; dry by day starting', rf: 'NO 2-WORD PHRASES by 24m; unclear speech to caregivers; ANY LOSS OF SKILLS (regression) = urgent neurology referral!' },
+        { id: '3y',  label: '3 Years',   gm: 'Rides tricycle; jumps with both feet; climbs stairs alternating feet', fm: 'Tower of 9 blocks; copies circle; holds pencil tripod', sh: '3–4 word sentences; asks "why/what"; 75% intelligible to strangers', ps: 'Interactive/imaginative play; shares turns; toilet trained by day', rf: 'Not speaking in sentences; poor social interaction; persistent toe-walking or Gower sign.' },
+        { id: '5y',  label: '5 Years',   gm: 'Hops on one foot; skips; catches bounced ball', fm: 'Copies triangle/square; draws person (6+ parts); ties laces', sh: 'Fluent grammatical speech; tells stories; counts to 10+', ps: 'Dresses/undresses independently; follows group game rules', rf: 'Unintelligible speech; inability to hop/balance; school readiness or visual/hearing deficits.' }
+      ];
+      const cur = MS_AGES.find(a => a.id === ui.msAge) || MS_AGES[4];
+      const domains = [
+        { k: 'gm', name: 'Gross Motor', txt: cur.gm, col: 'teal' },
+        { k: 'fm', name: 'Fine Motor & Vision', txt: cur.fm, col: 'sky' },
+        { k: 'sh', name: 'Speech, Language & Hearing', txt: cur.sh, col: 'indigo' },
+        { k: 'ps', name: 'Personal, Social & Self-Help', txt: cur.ps, col: 'emerald' }
+      ];
+      const missedCount = domains.filter(d => ui.msChecked[cur.id + ':' + d.k] === 'miss').length;
+      body = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Interactive Developmental Milestones Domain Explorer (Table 37.9 &amp; SA RtHB)</h3>
+              <p class="text-xs text-slate-500">Select age (remember: correct for prematurity &lt;37w until age 2 years!) and mark each domain Met or Delayed to trigger SA red-flag guidance.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${MS_AGES.map(a => `
+              <button type="button" onclick="BEDSIDE_SCORES_MODULE.setMsAge('${a.id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${ui.msAge === a.id ? 'bg-teal-700 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(a.label)}</button>
+            `).join('')}
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${domains.map(d => {
+              const st = ui.msChecked[cur.id + ':' + d.k] || '';
+              return `
+                <div class="p-4 rounded-xl border ${st === 'miss' ? 'border-rose-300 bg-rose-50/60' : st === 'met' ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-slate-50/40'} space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${esc(d.name)}</span>
+                    <div class="flex gap-1">
+                      <button type="button" onclick="BEDSIDE_SCORES_MODULE.setMsStatus('${cur.id}:${d.k}','met')" class="px-2 py-0.5 rounded text-[11px] font-bold ${st === 'met' ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">✓ Met</button>
+                      <button type="button" onclick="BEDSIDE_SCORES_MODULE.setMsStatus('${cur.id}:${d.k}','miss')" class="px-2 py-0.5 rounded text-[11px] font-bold ${st === 'miss' ? 'bg-rose-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">⚠ Delayed</button>
+                    </div>
+                  </div>
+                  <p class="text-xs text-slate-700 leading-relaxed">${esc(d.txt)}</p>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="p-4 rounded-xl ${missedCount > 0 ? 'bg-rose-50 border-rose-300 text-rose-950' : 'bg-amber-50 border-amber-200 text-amber-950'} border text-xs space-y-1">
+            <div class="font-extrabold">${missedCount > 0 ? `🚨 ${missedCount} DOMAIN(S) FLAGGED DELAYED AT ${cur.label.toUpperCase()} — ACTION REQUIRED` : `Red-Flag Triggers at ${cur.label}:`}</div>
+            <div>${esc(cur.rf)}</div>
+            <div class="pt-1 font-semibold">[SA RtHB / Referral Rule]: Any regression at ANY age, delay in ≥2 domains (GDD), or speech delay → ALWAYS test HEARING &amp; VISION first, check HIV/TB/nutrition/TSH/CK (boys), and refer early to SA multidisciplinary neurodevelopmental / OT / speech therapy!</div>
+          </div>
+        </div>
+      `;
+    } else if (ui.tab === 'resp-dehyd') {
+      const rSigns = [
+        ['grunting', 'Grunting / Severe lower chest indrawing'],
+        ['cyanosis', 'Central cyanosis or SpO2 <90% (<92% severe)'],
+        ['stridor_rest', 'Stridor at rest / Drooling (Airway emergency!)'],
+        ['lethargy', 'Unable to drink/feed, lethargy, or head bobbing'],
+        ['cardiac_hsm', 'Hepatomegaly (>2–3 cm) / Gallop / Sweating with feeds (Cardiac clue!)']
+      ];
+      const dSome = [
+        ['restless', 'Restless / irritable'],
+        ['sunken', 'Sunken eyes'],
+        ['thirsty', 'Drinks eagerly / thirsty'],
+        ['pinch_slow', 'Skin pinch goes back slowly (<2s)']
+      ];
+      const dSev = [
+        ['d_lethargic', 'Lethargic / unconscious / floppy'],
+        ['d_cant_drink', 'Unable to drink or drinks poorly'],
+        ['d_pinch_vslow', 'Skin pinch goes back VERY slowly (≥2s)'],
+        ['d_shock', 'Shock signs: CRT >3s, weak pulse, cold extremities']
+      ];
+      const respScore = rSigns.filter(([k]) => ui.rdSigns[k]).length;
+      const someCnt = dSome.filter(([k]) => ui.rdSigns[k]).length;
+      const sevCnt = dSev.filter(([k]) => ui.rdSigns[k]).length;
+      const wt = Number(ui.rdWt || sharedWt) || 0;
+      const plan = sevCnt >= 2 || ui.rdSigns.d_shock ? 'PLAN C — SEVERE DEHYDRATION / SHOCK'
+        : someCnt >= 2 ? 'PLAN B — SOME DEHYDRATION'
+        : 'PLAN A — NO DEHYDRATION (HOME MANAGEMENT)';
+      const fluidCalc = wt > 0
+        ? (sevCnt >= 2 || ui.rdSigns.d_shock
+            ? `Shock bolus (if CRT >3s): Ringer's Lactate 20 mL/kg = ${(wt*20).toFixed(0)} mL IV (reassess; CAUTIOUS 10 mL/kg if SAM!). Plan C total 100 mL/kg = ${(wt*100).toFixed(0)} mL IV Ringer's Lactate (30 mL/kg = ${(wt*30).toFixed(0)} mL then 70 mL/kg = ${(wt*70).toFixed(0)} mL over 2.5–5h by age).`
+            : someCnt >= 2
+              ? `Plan B Oral ORS: 75 mL/kg over 4 hours = ${(wt*75).toFixed(0)} mL (~${(wt*75/4).toFixed(0)} mL/hr) + Zinc (10 mg <6m; 20 mg ≥6m × 10–14d).`
+              : `Plan A: Extra ORS after each loose stool (50–100 mL <2y; 100–200 mL ≥2y) + Zinc × 10–14d + continue breastfeeding.`)
+        : 'Enter child weight (kg) above to calculate exact SA STG Plan A/B/C fluid volumes.';
+
+      body = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Bedside Respiratory Distress &amp; WHO/SA STG Dehydration Severity Scorer</h3>
+              <p class="text-xs text-slate-500">Integrates Talley &amp; O'Connor Table 37.11 (Cardiac vs Respiratory Distress) with SA IMCI &amp; Hospital STG Plan A/B/C fluid therapy.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-bold text-slate-700">Weight (kg):</label>
+              <input type="number" step="0.1" value="${esc(ui.rdWt || sharedWt || '')}" placeholder="e.g. 10" onchange="BEDSIDE_SCORES_MODULE.setRdWt(this.value)" class="w-24 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+              <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">1. Respiratory Distress &amp; Cardiac Clues</h4>
+              ${rSigns.map(([k, lbl]) => `
+                <label class="flex items-center gap-2 text-xs text-slate-800 cursor-pointer">
+                  <input type="checkbox" ${ui.rdSigns[k] ? 'checked' : ''} onchange="BEDSIDE_SCORES_MODULE.toggleRd('${k}')" class="accent-teal-700" />
+                  <span>${esc(lbl)}</span>
+                </label>
+              `).join('')}
+              <div class="mt-2 p-2.5 rounded-lg text-xs font-bold ${respScore > 0 ? 'bg-rose-50 border border-rose-200 text-rose-900' : 'bg-emerald-50 border border-emerald-200 text-emerald-900'}">
+                ${respScore > 0 ? (ui.rdSigns.cardiac_hsm ? '🚨 RED FLAG: Consider CARDIAC distress (CCF/CHD) — cautious fluids, check 4-limb BP, echo/CXR!' : '🚨 SEVERE RESPIRATORY DISTRESS (SA IMCI Danger Sign) — Start O2 (target SpO2 ≥90–92%), escalate airway/CPAP/STG antibiotics!') : 'No danger signs ticked — assess RR against age centiles & wheeze/crackles.'}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+              <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">2. WHO / SA STG Dehydration Assessment</h4>
+              <div class="text-[11px] font-bold text-amber-800">Some Dehydration Signs (≥2 = Plan B):</div>
+              ${dSome.map(([k, lbl]) => `
+                <label class="flex items-center gap-2 text-xs text-slate-800 cursor-pointer">
+                  <input type="checkbox" ${ui.rdSigns[k] ? 'checked' : ''} onchange="BEDSIDE_SCORES_MODULE.toggleRd('${k}')" class="accent-amber-600" />
+                  <span>${esc(lbl)}</span>
+                </label>
+              `).join('')}
+              <div class="text-[11px] font-bold text-rose-800 pt-1">Severe Dehydration / Shock Signs (≥2 or Shock = Plan C):</div>
+              ${dSev.map(([k, lbl]) => `
+                <label class="flex items-center gap-2 text-xs text-slate-800 cursor-pointer">
+                  <input type="checkbox" ${ui.rdSigns[k] ? 'checked' : ''} onchange="BEDSIDE_SCORES_MODULE.toggleRd('${k}')" class="accent-rose-600" />
+                  <span>${esc(lbl)}</span>
+                </label>
+              `).join('')}
+              <div class="mt-2 p-2.5 rounded-lg text-xs ${sevCnt >= 2 || ui.rdSigns.d_shock ? 'bg-rose-100 border border-rose-300 text-rose-950' : someCnt >= 2 ? 'bg-amber-100 border border-amber-300 text-amber-950' : 'bg-emerald-50 border border-emerald-200 text-emerald-900'}">
+                <div class="font-extrabold">${esc(plan)}</div>
+                <div class="mt-1">${esc(fluidCalc)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
     }
 
     return `
@@ -474,6 +624,10 @@
     setEpiAge(v) { ui.epiAgeMonths = v; rerender(); },
     toggleEpi(k) { ui.epiGiven[k] = !ui.epiGiven[k]; rerender(); },
     setSurf(k, v) { ui.surf[k] = v; rerender(); },
+    setMsAge(a) { ui.msAge = a; rerender(); },
+    setMsStatus(k, v) { ui.msChecked[k] = ui.msChecked[k] === v ? '' : v; rerender(); },
+    toggleRd(k) { ui.rdSigns[k] = !ui.rdSigns[k]; rerender(); },
+    setRdWt(w) { ui.rdWt = w; rerender(); },
     calcBallard,
     calcGcs,
     calcWestley,

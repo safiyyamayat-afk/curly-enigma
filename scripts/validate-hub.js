@@ -203,7 +203,7 @@ for (const k of hubImgKeys) {
     badHubImgs++;
   }
 }
-assert(hubImgKeys.length === 157 && badHubImgs === 0, `All ${hubImgKeys.length} unpacked HUB_IMAGES entries resolve to on-disk .webp files`);
+assert(hubImgKeys.length === 229 && badHubImgs === 0, `All ${hubImgKeys.length} unpacked HUB_IMAGES entries resolve to on-disk .webp files`);
 
 // 3b. Consolidated Data + Liver Study Pack Integrity
 assert(W.HUB_DB.study_notes.some(n => n.id === 'gi-paediatric-liver-disease-sa-stg-2-3'), 'Liver Disease Study Note consolidated in hub-db.js');

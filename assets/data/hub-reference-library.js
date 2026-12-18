@@ -46,6 +46,16 @@
   ],
   "entries": [
     {
+      "id": "TOC-EXAM-CH37-38",
+      "title": "Talley & O'Connor's Clinical Examination — Ch 37–38 (Paediatric & Neonatal Exam, SA-Aligned)",
+      "filename": "Clinical Exam 2.pdf",
+      "category": "Clinical Examination",
+      "status": "Integrated",
+      "pages": 109,
+      "authority": "Talley & O'Connor (SA NDoH STG/EML & RtHB Aligned)",
+      "notes": "Zero-to-Hero Paediatric & Neonatal Exam notes, 72 extracted clinical figures & WHO charts, 21 interactive summary cards, 32 FC Paed(SA) MCQs, 40 flashcards."
+    },
+    {
       "id": "APLS-7E-FULL",
       "filename": "00-APLS_7e_algorithms_complete - 090925.pdf",
       "title": "Advanced Paediatric Life Support (APLS) 7th Ed. Complete Algorithms (Sept 2025)",

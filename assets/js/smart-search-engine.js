@@ -750,6 +750,55 @@
       }
     } catch (e) {}
 
+
+    // Talley & O'Connor Clinical Examination (Ch 37–38, SA-Aligned): Visual Atlas, Summary Cards & Interactive Workbench Tools
+    if (window.HUB_TALLEY_EXAM) {
+      const te = window.HUB_TALLEY_EXAM;
+      (te.visualAtlas || []).forEach(v => {
+        add({
+          id: 'talley-atlas-' + v.id,
+          cat: 'notes',
+          badge: 'Clinical Visual Atlas',
+          title: v.figure + ': ' + v.title,
+          sub: (v.hubSection || 'Clinical Examination') + ' • Talley & O\'Connor p.' + v.sourcePage,
+          kw: [v.figure, v.title, v.hubSection, v.specialty_id, (v.cross_tags || []).join(' '), v.seeing, v.elicit, v.differentials, v.pearl, v.saNote || ''].join(' '),
+          rawText: [v.seeing, v.elicit, v.differentials, v.pearl, v.saNote || ''].join(' '),
+          action: `HUB_TALLEY_EXAM.jumpToImage('${v.specialty_id}','${v.id}');SMART_SEARCH.close();`
+        });
+      });
+      (te.summaryCards || []).forEach(c => {
+        add({
+          id: 'talley-card-' + c.id,
+          cat: 'notes',
+          badge: c.category === 'syndromes' ? 'Syndrome Card' : c.category === 'metabolic' ? 'Metabolic Card' : 'Exam Summary Card',
+          title: c.title,
+          sub: 'Interactive Flip Summary Card • SA-Aligned',
+          kw: [c.title, c.category, c.specialty_id, (c.cross_tags || []).join(' '), c.front, c.facies, c.clues, c.organs, c.saWorkup].join(' '),
+          rawText: [c.front, c.facies, c.clues, c.organs, c.saWorkup].join(' '),
+          action: `HUB_TALLEY_EXAM.jumpToCard('${c.specialty_id}','${c.id}');SMART_SEARCH.close();`
+        });
+      });
+      const talleyWorkbenchTools = [
+        { id: 'talley-wb-vitals', title: 'Age-Stratified Normal Vitals Centiles (HR/RR Fleming Curves) & MPH / U:L Segment Ratio', sub: 'Growth & BP Workbench', kw: 'vitals heart rate respiratory rate centiles fleming curves temperature capillary refill mph mid parental height upper lower segment ratio imci fast breathing', view: 'growth-bp', tab: 'vitals' },
+        { id: 'talley-wb-murmur', title: 'Interactive Murmur Timing, Intensity & Radiation Visualiser (7 S\'s & CARDIO)', sub: 'Sound Lab Workbench', kw: 'murmur innocent still venous hum vsd asd pda aortic stenosis mitral regurgitation coarctation phonocardiogram timing radiation precordium', view: 'sound-lab', tab: 'murmur' },
+        { id: 'talley-wb-milestones', title: 'Interactive Developmental Milestones Domain Explorer (6w–5y + Red Flags)', sub: 'Bedside Scores Workbench', kw: 'developmental milestones gross motor fine motor speech hearing social red flags hand preference regression cerebral palsy autism rthb', view: 'bedside-scores', tab: 'milestones' },
+        { id: 'talley-wb-resp-dehyd', title: 'Bedside Respiratory Distress (Cardiac vs Resp) & WHO/SA STG Dehydration Scorer (Plan A/B/C)', sub: 'Bedside Scores Workbench', kw: 'respiratory distress cardiac vs respiratory dehydration plan a b c ors ringers lactate skin pinch sunken eyes grunting imci', view: 'bedside-scores', tab: 'resp-dehyd' },
+        { id: 'talley-wb-newborn', title: 'Step-by-Step Newborn Examination Walkthrough (NIPE / SA Birth & 6-Week RtHB Check)', sub: 'Neonatal Workbench', kw: 'newborn check examination walkthrough nipe barlow ortolani red reflex palate femorals single umbilical artery omphalitis presentation template', view: 'neonatal-workbench', tab: 'calculators' }
+      ];
+      talleyWorkbenchTools.forEach(t => {
+        add({
+          id: t.id,
+          cat: 'tools',
+          badge: 'Interactive Workbench',
+          title: t.title,
+          sub: t.sub,
+          kw: t.kw,
+          rawText: t.title + ' ' + t.kw,
+          action: `HUB_TALLEY_EXAM.openWorkbenchTool('${t.view}','${t.tab}');SMART_SEARCH.close();`
+        });
+      });
+    }
+
     _index = docs;
     _indexSig = sig;
     return _index;
@@ -1392,6 +1441,7 @@
     APLS_MODULE: () => window.APLS_MODULE,
     STUDY_GUIDE_ENGINE: () => window.STUDY_GUIDE_ENGINE,
     SMART_SEARCH: () => window.SMART_SEARCH,
+    HUB_TALLEY_EXAM: () => window.HUB_TALLEY_EXAM,
     UNIFIED_TOPIC_VIEW: () => window.UNIFIED_TOPIC_VIEW,
     FLUIDS_DKA_MODULE: () => window.FLUIDS_DKA_MODULE,
     CRASH_CARD_MODULE: () => window.CRASH_CARD_MODULE,

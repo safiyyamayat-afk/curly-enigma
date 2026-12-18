@@ -264,6 +264,92 @@
     rerender();
   }
 
+
+  const MURMUR_MAP = [
+    { id: 'stills', site: 'LLSB', x: 112, y: 125, name: "Still's Innocent Murmur", type: 'Innocent', timing: 'Early-to-Mid Systolic (Vibratory)', grade: '1–2/6 (softer sitting/standing)', radiation: 'Localised LLSB / apex — minimal radiation', s2: 'Normal physiological split', shape: 'diamond_small', saNote: 'Reassure parents! Satisfies all 7 S’s; no echo needed.' },
+    { id: 'vsd', site: 'LLSB', x: 112, y: 142, name: 'Ventricular Septal Defect (VSD)', type: 'Pathological', timing: 'Pansystolic (Holosystolic)', grade: '3–5/6 harsh (often palpable thrill!)', radiation: 'Across entire precordium', s2: 'Loud P2 if pulmonary hypertension', shape: 'pansystolic', saNote: 'Small VSD = loud harsh murmur; Large VSD = softer murmur + CCF/hepatomegaly/FTT! Echo + antifailure Rx.' },
+    { id: 'asd', site: 'LUSB', x: 116, y: 86, name: 'Atrial Septal Defect (ASD)', type: 'Pathological', timing: 'Ejection Systolic (Pulmonary Flow)', grade: '2–3/6 soft ESM', radiation: 'Left upper sternal border / back', s2: 'WIDE FIXED SPLIT S2 (hallmark!)', shape: 'diamond_med', saNote: 'Increased flow across pulmonary valve (NOT the ASD itself) creates the murmur. Check ECG for rSR’ / RAD.' },
+    { id: 'pda', site: 'LUSB', x: 132, y: 74, name: 'Patent Ductus Arteriosus (PDA)', type: 'Pathological', timing: 'Continuous ("Machinery" — peaks at S2)', grade: '2–4/6 continuous', radiation: 'Left infraclavicular area → back', s2: 'Enveloped by peak of murmur', shape: 'continuous', saNote: 'Check for BOUNDING / collapsing pulses & wide pulse pressure! Exclude venous hum (obliterated supine/jugular pressure).' },
+    { id: 'as', site: 'RUSB', x: 78, y: 84, name: 'Aortic Stenosis (Valvular / SVAS)', type: 'Pathological', timing: 'Crescendo–Decrescendo Ejection Systolic', grade: '3–5/6 harsh + suprasternal thrill', radiation: 'Radiates strongly to CAROTIDS', s2: 'Soft/single or paradoxical split + ejection click', shape: 'diamond_loud', saNote: 'Check Turner (bicuspid AV) and Williams (SVAS + elfin facies). Slow-rising pulse!' },
+    { id: 'mr', site: 'Apex', x: 145, y: 150, name: 'Mitral Regurgitation (RHD — SA High-Yield!)', type: 'Pathological', timing: 'Pansystolic (Blowing, high-pitched)', grade: '2–4/6 blowing', radiation: 'Radiates to LEFT AXILLA', s2: 'Normal or loud P2', shape: 'pansystolic', saNote: 'SA Priority: #1 valvular lesion in Acute Rheumatic Fever / RHD! Check Jones criteria & secondary Benzathine Penicillin prophylaxis.' },
+    { id: 'coa', site: 'Back', x: 100, y: 105, name: 'Coarctation of the Aorta (CoA)', type: 'Pathological', timing: 'Mid-to-Late Systolic (Interscapular)', grade: '2–3/6 over LEFT BACK', radiation: 'Left interscapular area', s2: 'Normal / loud A2 (HTN)', shape: 'diamond_med', saNote: 'ALWAYS check FEMORAL PULSES + 4-limb BP (R arm > leg by >20 mmHg)! Newborn shock = IV PGE1 immediately.' }
+  ];
+  let selectedMurmurId = 'stills';
+  let showMurmurMap = true;
+
+  function renderPhonoSvg(shape, isInnocent) {
+    const col = isInnocent ? '#0f766e' : '#be123c';
+    let env = '';
+    if (shape === 'diamond_small') env = `<polygon points="56,42 95,28 135,42 95,56" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="1.5"/>`;
+    else if (shape === 'diamond_med') env = `<polygon points="52,42 105,20 158,42 105,64" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="1.5"/>`;
+    else if (shape === 'diamond_loud') env = `<polygon points="50,42 110,12 168,42 110,72" fill="${col}" fill-opacity="0.4" stroke="${col}" stroke-width="1.8"/>`;
+    else if (shape === 'pansystolic') env = `<rect x="44" y="20" width="136" height="44" rx="2" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="1.6"/>`;
+    else if (shape === 'continuous') env = `<polygon points="44,34 180,14 275,38 275,46 180,70 44,50" fill="${col}" fill-opacity="0.35" stroke="${col}" stroke-width="1.6"/>`;
+    return `
+      <svg viewBox="0 0 320 84" class="w-full h-auto bg-slate-950 rounded-xl border border-slate-800">
+        <line x1="12" y1="42" x2="308" y2="42" stroke="#334155" stroke-width="1"/>
+        ${env}
+        <rect x="38" y="14" width="6" height="56" rx="2" fill="#38bdf8"/>
+        <rect x="178" y="18" width="5" height="48" rx="2" fill="#38bdf8"/>
+        <rect x="292" y="14" width="6" height="56" rx="2" fill="#38bdf8"/>
+        <text x="41" y="11" text-anchor="middle" font-size="9" fill="#bae6fd" font-weight="bold">S1</text>
+        <text x="180" y="14" text-anchor="middle" font-size="9" fill="#bae6fd" font-weight="bold">S2</text>
+        <text x="295" y="11" text-anchor="middle" font-size="9" fill="#bae6fd" font-weight="bold">S1</text>
+        <text x="110" y="79" text-anchor="middle" font-size="8" fill="#94a3b8">SYSTOLE</text>
+        <text x="236" y="79" text-anchor="middle" font-size="8" fill="#94a3b8">DIASTOLE</text>
+      </svg>
+    `;
+  }
+
+  function renderMurmurVisualiser() {
+    const m = MURMUR_MAP.find(x => x.id === selectedMurmurId) || MURMUR_MAP[0];
+    return `
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-teal-700">Talley &amp; O'Connor Cardiac Exam Visualiser (Tables 37.13–37.14)</span>
+            <h3 class="text-base font-extrabold text-slate-900">Interactive Murmur Timing, Intensity &amp; Radiation Explorer</h3>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            ${MURMUR_MAP.map(item => `
+              <button type="button" onclick="SOUND_LAB_MODULE.selectMurmur('${item.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${selectedMurmurId === item.id ? (item.type === 'Innocent' ? 'bg-teal-700 text-white' : 'bg-rose-700 text-white') : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(item.name.split(' (')[0])}</button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+          <div class="flex flex-col items-center">
+            <svg viewBox="0 0 210 190" class="w-48 h-auto bg-slate-50 rounded-xl border border-slate-200">
+              <path d="M55,35 C75,20 135,20 155,35 L175,90 L165,175 L45,175 L35,90 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+              <line x1="105" y1="32" x2="105" y2="168" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="3 3"/>
+              <text x="105" y="25" text-anchor="middle" font-size="8" fill="#64748b" font-weight="bold">PRECORDIUM (Click Site)</text>
+              ${MURMUR_MAP.map(pt => `
+                <g onclick="SOUND_LAB_MODULE.selectMurmur('${pt.id}')" style="cursor:pointer">
+                  <circle cx="${pt.x}" cy="${pt.y}" r="${selectedMurmurId === pt.id ? 10 : 6.5}" fill="${pt.type === 'Innocent' ? '#0f766e' : '#e11d48'}" fill-opacity="${selectedMurmurId === pt.id ? '0.95' : '0.45'}" stroke="#fff" stroke-width="1.5"/>
+                  <text x="${pt.x}" y="${pt.y + 3}" text-anchor="middle" font-size="6.5" fill="#fff" font-weight="bold">${esc(pt.site)}</text>
+                </g>
+              `).join('')}
+            </svg>
+            <div class="text-[11px] text-slate-500 mt-1">Click any precordial marker or button</div>
+          </div>
+          <div class="lg:col-span-2 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-extrabold text-sm text-slate-900">${esc(m.name)}</h4>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${m.type === 'Innocent' ? 'bg-teal-100 text-teal-800' : 'bg-rose-100 text-rose-800'}">${esc(m.type)}</span>
+            </div>
+            ${renderPhonoSvg(m.shape, m.type === 'Innocent')}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-700">
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Timing:</strong> ${esc(m.timing)}</div>
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Grade / Character:</strong> ${esc(m.grade)}</div>
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Radiation:</strong> ${esc(m.radiation)}</div>
+              <div class="p-2 rounded-lg bg-slate-50 border border-slate-200"><strong>Second Heart Sound (S2):</strong> ${esc(m.s2)}</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950"><strong>[SA Clinical Pearl]:</strong> ${esc(m.saNote)}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderView() {
     const targetSound = SOUNDS.find(s => s.id === state.quizTargetId) || SOUNDS[0];
 
@@ -315,6 +401,7 @@
             ` : ''}
           </div>
         ` : `
+          ${renderMurmurVisualiser()}
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             ${SOUNDS.map(s => `
               <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-2.5">
@@ -346,6 +433,8 @@
     startQuiz,
     answerQuiz,
     setQuizMode(v) { state.quizMode = !!v; rerender(); },
+    selectMurmur(id) { selectedMurmurId = id; rerender(); },
+    setMode(m) { if (m === 'murmur') { state.quizMode = false; showMurmurMap = true; } rerender(); },
     getSounds() { return SOUNDS; }
   };
 })();

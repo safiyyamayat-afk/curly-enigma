@@ -2205,6 +2205,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <!-- Linked Compendia / Study Notes -->
           <div class="space-y-4">
             ${renderStructuredClinicalGuidesForSpec(spec.id)}
+            ${window.HUB_TALLEY_EXAM ? HUB_TALLEY_EXAM.renderSpecialtyExamHub(spec.id) : ''}
             <h4 class="font-bold text-sm text-slate-900">Detailed Study Notes &amp; Compendia (${allNotesForSpec.length})</h4>
             ${allNotesForSpec.length ? allNotesForSpec.map(n => `
               <div id="lib-note-${n.id}" class="bg-white rounded-2xl border border-slate-200 ${mcqHighlightTarget && mcqHighlightTarget.domId === ('lib-note-' + n.id) ? 'mcq-target-highlight' : ''} shadow-sm overflow-hidden">

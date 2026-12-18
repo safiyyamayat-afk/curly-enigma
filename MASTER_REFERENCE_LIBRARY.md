@@ -134,3 +134,5 @@
 | `REF-MILEY-PED-RADIOL` | miley ped.radiology | Uploaded Clinical / Academic Reference | `miley_ped.radiology.pdf` (3.42 MB) | Master Reference Library | Integrated |
 | `SA-PALF-GUIDE` | Paediatric Acute Liver Failure (PALF) SA STG Guide | SA Paediatric Hepatology / STG | `paediatric_acute_liver_failure_stg_guide.pdf` (0.55 MB) | Acute Liver Failure, CHBAH PALF | Integrated |
 | `DKA-PAEDIATRIC-T1D` | paediatric t1dm dka guide | Paediatric Endocrinology / DKA Resource | `paediatric_t1dm_dka_guide.pdf` (0.08 MB) | Fluids & DKA | Integrated |
+
+| `TOC-EXAM-CH37-38` | Talley & O'Connor's Clinical Examination — Ch 37–38 (Paediatric & Neonatal Exam, SA-Aligned) | `Clinical Exam 2.pdf` | Clinical Examination | Integrated |
