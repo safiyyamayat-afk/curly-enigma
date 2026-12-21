@@ -88,6 +88,10 @@
         <!-- 1. ON-CALL EMERGENCY -->
         <div class="space-y-0.5">
           <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-teal-400/80">On-Call Emergency</div>
+          <button type="button" data-view="ward-rounds" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left bg-teal-900/60 border border-teal-400/40 hover:bg-teal-800/60 transition">
+            <span class="font-extrabold text-teal-200">Start Ward Rounds</span>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-500 text-slate-950">ROUNDS</span>
+          </button>
           <button type="button" data-view="crash-card" data-mode-group="ward" class="nav-item w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-left bg-rose-950/50 border border-rose-500/30 hover:bg-rose-900/50 transition">
             <span class="flex items-center gap-2.5 min-w-0"><i data-lucide="siren" class="w-4 h-4 shrink-0 text-rose-400"></i><span class="truncate font-bold text-rose-100">Crash</span></span>
             <span class="text-[10px] font-bold text-rose-300 shrink-0">Timer • Infusions</span>
@@ -457,6 +461,8 @@
   <script defer src="./assets/js/realtime-pt-module.js?v=35.0"></script>
   <script defer src="./assets/js/scanner-module.js?v=35.0"></script>
   <script defer src="./assets/js/ward-beds-module.js?v=35.0"></script>
+  <script defer src="./assets/data/rounding-conditions-data.js?v=35.0"></script>
+  <script defer src="./assets/js/ward-round-module.js?v=35.0"></script>
   <script defer src="./assets/data/hub-lab-ddx.js?v=35.0"></script>
   <script defer src="./assets/data/hub-easy-paeds-pathophys.js?v=35.0"></script>
   <script defer src="./assets/data/hub-study-guide-v29.js?v=35.0"></script>
