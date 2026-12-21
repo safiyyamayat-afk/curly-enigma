@@ -609,6 +609,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            ${global.CHBAH_MODULE && typeof global.CHBAH_MODULE.renderHospitalSwitcherPill === 'function' ? global.CHBAH_MODULE.renderHospitalSwitcherPill(true) : ''}
             <button type="button" onclick="window.WARD_ROUND_MODULE ? WARD_ROUND_MODULE.openPopup() : HUB.navigate('ward-rounds')" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold shadow-md">Start Ward Rounds →</button>
             <button type="button" onclick="HUB.setAppMode('home')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Switch to @Home Study</button>
           </div>
@@ -629,6 +630,32 @@
           ${renderBedFormModal()}
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${bedCards}</div>
         </div>
+
+        ${global.CHBAH_MODULE && typeof global.CHBAH_MODULE.getHospitalPreset === 'function' ? (() => {
+          const rot = global.CHBAH_MODULE.getRotation();
+          const preset = global.CHBAH_MODULE.getHospitalPreset(rot);
+          const abg = global.CHBAH_MODULE.loadAntibiogram(rot);
+          return `
+            <div class="rounded-3xl bg-amber-50/70 border border-amber-200 p-4 space-y-2 shadow-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-extrabold uppercase">Active Wits Site: ${esc(rot)}</span>
+                  <span class="px-2 py-0.5 rounded bg-slate-900 text-teal-300 text-[10px] font-extrabold">${esc(preset.profileBadge)}</span>
+                  <span class="text-xs font-extrabold text-slate-900">${esc(abg.unit)}</span>
+                </div>
+                <button type="button" onclick="HUB.navigate('chbah-2024')" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-extrabold hover:bg-amber-100">
+                  Open ${esc(rot)} Protocols &amp; Antibiogram →
+                </button>
+              </div>
+              <div class="text-xs text-slate-800">${esc(preset.profileSummary)}</div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-[11px] text-slate-700 pt-1">
+                <div><strong>HAI 1st-Line:</strong> ${esc(abg.haiFirstLine)}</div>
+                <div><strong>Local Exts:</strong> ${esc(abg.keyExts)}</div>
+              </div>
+            </div>
+            ${typeof global.CHBAH_MODULE.renderTransferSafetyCard === 'function' ? global.CHBAH_MODULE.renderTransferSafetyCard(true) : ''}
+          `;
+        })() : ''}
 
         <div class="space-y-2.5">
           <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-600 px-1">Instant Bedside Launchpad</h3>

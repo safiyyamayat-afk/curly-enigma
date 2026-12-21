@@ -3,49 +3,86 @@
   'use strict';
 
   const LS_ANTIBIOGRAM = 'mayat_unit_antibiogram_v1';
-  const LS_ROTATION = 'mayat_wits_rotation_v1';
+  const LS_ROTATION = 'mayat_active_hospital_v1';
+  const LS_ROTATION_LEGACY = 'mayat_wits_rotation_v1';
+  const LS_TRANSFER = 'mayat_transfer_checklist_v1';
   const LS_FC_MASTERED = 'mayat_chbah_fc_mastered_v1';
+
+  const TRANSFER_ITEMS = [
+    'Airway patent / ETT depth confirmed on CXR & taped',
+    '2 patent IV lines (or IO) + warmed maintenance/resuscitation fluids running',
+    'Bedside HGT (mmol/L) & Temp (°C) documented within 30 min of departure',
+    'Bloods/cultures drawn, NHLS barcodes & referral letter/imaging printed',
+    'Accepting registrar name, hospital, and time logged'
+  ];
 
   const HOSPITAL_PRESETS = {
     CHBAH: {
       code: 'CHBAH',
       label: 'CHBAH (Bara)',
-      unit: 'CHBAH Paediatrics (Chris Hani Baragwanath)',
+      unit: 'CHBAH Paediatrics (Chris Hani Baragwanath Academic Hospital)',
+      profileBadge: 'CHBAH-Specific',
+      profileSummary: 'Ward 36A (Inpatient/SAM) vs. Ward 39 Sleepover (PSSW 48h / GEU 72h) • Half-strength Hydrol stockout rule when ReSoMal unavailable • HSCC ext 8755 • NHLS Micro (IE >5d) ext 8003.',
       haiFirstLine: 'Piperacillin-Tazobactam (Tazocin) + Amikacin (Cefepime/Ceftazidime if Tazocin stockout)',
       mrsaPolicy: 'MRSA uncommon — NO routine empiric Vancomycin; reserve for SSTI, central/PD lines, or prior MRSA.',
       esblCarbapenem: 'Meropenem 20 mg/kg q8h (40 mg/kg q8h meningitis) only for septic shock, known ESBL, or failed Tazocin + Amikacin.',
       amsRounds: 'Wed 09:00 Burns (biweekly) • Wed 10:00 Neonatal • Thu 09:00 Haem-Onc • Thu 14:00 Gen Paeds Day-3 Review',
-      keyExts: 'HSCC HIV Clinic ext 8755 • NHLS Micro (IE >5d) ext 8003 • Ward 36A (Inpatient/SAM) vs Ward 39 (Sleepover)'
+      keyExts: 'HSCC HIV Clinic ext 8755 • NHLS Micro ext 8003 • Ward 36A (Inpatient/SAM) • Ward 39 Sleepover (PSSW 48h / GEU 72h)',
+      escalationTriggers: 'Escalate PALF/Liver Transplant to WDGMC; Complex CHD/Cardiac Surgery to CMJAH/NMCH.'
     },
     CMJAH: {
       code: 'CMJAH',
       label: 'CMJAH (Joburg Gen)',
-      unit: 'CMJAH Paediatrics (Charlotte Maxeke Johannesburg Academic)',
-      haiFirstLine: 'Piperacillin-Tazobactam + Amikacin (verify local PICU/NICU ESBL antibiogram)',
-      mrsaPolicy: 'Add Vancomycin for suspected CLABSI, SSTI, MRSA colonisation, or severe septic shock per CMJAH ID.',
+      unit: 'CMJAH Paediatrics (Charlotte Maxeke Johannesburg Academic Hospital)',
+      profileBadge: 'CMJAH Tertiary Subspecialties',
+      profileSummary: 'Subspecialty Tertiary Hub: Paediatric Cardiology, Nephrology & Dialysis, Haem-Onc, Paediatric Surgery, Tertiary NICU & Subspecialty PICU.',
+      haiFirstLine: 'Piperacillin-Tazobactam + Amikacin (verify current CMJAH PICU/NICU ESBL antibiogram)',
+      mrsaPolicy: 'Add Vancomycin for suspected CLABSI, SSTI, MRSA colonisation, or severe septic shock per CMJAH Paed ID.',
       esblCarbapenem: 'Meropenem 20–40 mg/kg q8h for septic shock, known ESBL Klebsiella/Acinetobacter, or failed 1st-line HAI.',
-      amsRounds: 'CMJAH Paed ID / NICU / PICU AMS Stewardship Rounds (confirm weekly unit timetable)',
-      keyExts: 'CMJAH Paediatric Cardiology & Cardiothoracic Surgery • Subspecialty PICU/NICU • Confirm local ward extensions'
+      amsRounds: 'CMJAH Paed ID / NICU / PICU Weekly AMS Stewardship Rounds (confirm local ward timetable)',
+      keyExts: 'Micro: [Add local ext] • Pharmacy: [Add local ext] • PICU: [Add local ext] • Subspecialties (Cardio/Renal/Haem-Onc/Surg): [Add local ext]',
+      escalationTriggers: 'Quaternary Liver Transplant / PALF → WDGMC; Complex Cardiac / Cath Lab coordination with NMCH.'
     },
     RMMCH: {
       code: 'RMMCH',
       label: 'RMMCH (Rahima Moosa)',
       unit: 'RMMCH Paediatrics (Rahima Moosa Mother & Child Hospital)',
+      profileBadge: 'RMMCH Maternal-Child & NICU',
+      profileSummary: 'High-volume Maternal-Child, Neonatal ICU, Kangaroo Mother Care (KMC), Empilweni HIV Clinic & Paediatric Casualty hub.',
       haiFirstLine: 'Piperacillin-Tazobactam + Amikacin (or unit LONS protocol per RMMCH NICU antibiogram)',
       mrsaPolicy: 'Reserve Vancomycin for central lines, SSTI, or culture-confirmed MRSA/CoNS.',
       esblCarbapenem: 'Meropenem 20–40 mg/kg q8h for septic shock, ESBL outbreak, or failed 1st-line HAI; discuss with Paed ID.',
       amsRounds: 'RMMCH Neonatal & General Paediatrics Weekly AMS Review (editable below)',
-      keyExts: 'High-volume Neonatal / Maternal-Child referral hub • Escalate tertiary PICU / surgical cases to CMJAH / NMCH / WDGMC'
+      keyExts: 'Micro: [Add local ext] • Pharmacy: [Add local ext] • NICU/KMC: [Add local ext] • Paeds Casualty: [Add local ext]',
+      escalationTriggers: 'Early Transfer Triggers → CHBAH/CMJAH/NMCH: Paediatric surgery, dialysis/RRT, subspecialty PICU/ventilation overflow, complex CHD, or PALF (WDGMC).'
     }
   };
   const DEFAULT_ANTIBIOGRAM = HOSPITAL_PRESETS.CHBAH;
 
   function loadRotation() {
     try {
-      const r = localStorage.getItem(LS_ROTATION);
+      const r = localStorage.getItem(LS_ROTATION) || localStorage.getItem(LS_ROTATION_LEGACY);
       if (r && HOSPITAL_PRESETS[r]) return r;
     } catch (_) {}
     return 'CHBAH';
+  }
+
+  function loadTransferState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LS_TRANSFER) || '{}');
+      return {
+        checks: raw.checks || {},
+        acceptingReg: raw.acceptingReg || '',
+        acceptingHosp: raw.acceptingHosp || '',
+        acceptingTime: raw.acceptingTime || ''
+      };
+    } catch (_) {
+      return { checks: {}, acceptingReg: '', acceptingHosp: '', acceptingTime: '' };
+    }
+  }
+
+  function saveTransferState(obj) {
+    try { localStorage.setItem(LS_TRANSFER, JSON.stringify(obj)); } catch (_) {}
   }
 
   // Pure, testable clinical calculation engine with hard-wired safety guardrails
@@ -424,10 +461,21 @@
               Exhaustive Chris Hani Baragwanath Academic Hospital (2024) protocols, hard-wired calculator safety guardrails, Wits tertiary escalation notes, strictly balanced 25%-per-letter MCQs, and active-recall flashcards.
             </p>
           </div>
-          <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
+          <div class="flex flex-col items-end gap-2">
+            <div class="inline-flex items-center gap-1 rounded-xl bg-white/10 border border-white/20 p-1 text-[11px] font-extrabold" role="group" aria-label="Active Wits Hospital">
+              <span class="px-1.5 text-[10px] uppercase tracking-wider text-teal-200">Site:</span>
+              ${['CHBAH', 'CMJAH', 'RMMCH'].map(code => `
+                <button type="button" onclick="CHBAH_MODULE.setRotation('${code}')"
+                  class="px-2.5 py-1 rounded-lg transition ${loadRotation() === code ? 'bg-teal-400 text-slate-950 shadow-sm' : 'text-slate-200 hover:bg-white/15'}">
+                  ${code}
+                </button>
+              `).join('')}
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px] font-bold">
             <span class="px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">44 CHBAH Chapters</span>
             <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200">10A/10B/10C/10D MCQs</span>
             <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/30 text-amber-200">12 Protocol Updates</span>
+          </div>
           </div>
         </div>
         <div class="flex flex-wrap gap-1.5 mt-4 pt-3 border-t border-white/10">
@@ -444,71 +492,141 @@
     `;
   }
 
+  function renderHospitalSwitcherPill(darkBg) {
+    const activeRot = loadRotation();
+    return `
+      <div class="inline-flex items-center gap-1 rounded-xl ${darkBg ? 'bg-white/10 border border-white/20' : 'bg-white border border-amber-300'} p-0.5 text-[11px] font-extrabold" role="group" aria-label="Wits Hospital Rotation">
+        ${['CHBAH', 'CMJAH', 'RMMCH'].map(code => `
+          <button type="button" onclick="CHBAH_MODULE.setRotation('${code}')"
+            class="px-2.5 py-1 rounded-lg transition ${activeRot === code
+              ? (darkBg ? 'bg-teal-400 text-slate-950 shadow-sm' : 'bg-teal-700 text-white shadow-sm')
+              : (darkBg ? 'text-slate-200 hover:bg-white/15' : 'text-slate-700 hover:bg-amber-50')}">
+            ${code}
+          </button>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  function renderTransferSafetyCard(compact) {
+    const tState = loadTransferState();
+    const doneCount = TRANSFER_ITEMS.filter((_, idx) => !!tState.checks[idx]).length;
+    return `
+      <div class="rounded-2xl bg-white border border-indigo-200 p-4 space-y-3 shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded bg-indigo-900 text-teal-300 text-[10px] font-extrabold uppercase">Wits Quaternary Referral Map</span>
+              <span class="px-2 py-0.5 rounded ${doneCount === TRANSFER_ITEMS.length ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'} text-[10px] font-extrabold">Transfer Ready: ${doneCount}/${TRANSFER_ITEMS.length}</span>
+            </div>
+            <h3 class="text-sm font-extrabold text-slate-900 mt-1">Quaternary Escalation &amp; Inter-Facility Transfer Safety Checklist</h3>
+          </div>
+          <button type="button" onclick="CHBAH_MODULE.resetTransferChecklist()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold">
+            ↺ Reset for New Transfer
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <div class="text-[10px] font-extrabold uppercase text-indigo-800">PALF / Liver Transplant</div>
+            <div class="font-extrabold text-slate-900 mt-0.5">WDGMC (Wits Donald Gordon)</div>
+            <div class="text-[11px] text-slate-600">Early discuss INR ≥2.0 (uncorrected) or hepatic encephalopathy.</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-teal-50/70 border border-teal-200">
+            <div class="text-[10px] font-extrabold uppercase text-teal-800">Complex CHD / Cardiac Surg / Subspecialty PICU</div>
+            <div class="font-extrabold text-slate-900 mt-0.5">CMJAH / NMCH</div>
+            <div class="text-[11px] text-slate-600">Duct-dependent CHD (PGE1 running), cardiac cath, subspecialty PICU.</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div class="text-[10px] font-extrabold uppercase text-amber-900">Neonatal Surgery / High-Risk Neonates (&lt;1800g or &lt;34w)</div>
+            <div class="font-extrabold text-slate-900 mt-0.5">CHBAH / CMJAH / RMMCH NICU</div>
+            <div class="text-[11px] text-slate-600">NEC perforation, surgical anomalies, surfactant/CPAP/NICU escalation.</div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 pt-1 border-t border-slate-100">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">1-Tap Inter-Facility Transfer Safety Checklist</div>
+          ${TRANSFER_ITEMS.map((txt, idx) => {
+            const checked = !!tState.checks[idx];
+            return `
+              <label class="flex items-start gap-2.5 p-2 rounded-xl border ${checked ? 'bg-emerald-50/70 border-emerald-300' : 'bg-slate-50 border-slate-200'} cursor-pointer text-xs">
+                <input type="checkbox" ${checked ? 'checked' : ''} onchange="CHBAH_MODULE.toggleTransferCheck(${idx})" class="mt-0.5 w-4 h-4 accent-teal-700 shrink-0" />
+                <span class="${checked ? 'line-through text-slate-500' : 'text-slate-800 font-semibold'}">${esc(txt)}</span>
+              </label>
+            `;
+          }).join('')}
+          ${!compact ? `
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
+              <input type="text" value="${esc(tState.acceptingReg)}" onchange="CHBAH_MODULE.setTransferField('acceptingReg', this.value)" placeholder="Accepting registrar name" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              <input type="text" value="${esc(tState.acceptingHosp)}" onchange="CHBAH_MODULE.setTransferField('acceptingHosp', this.value)" placeholder="Receiving hospital (WDGMC/CMJAH/NMCH)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              <input type="text" value="${esc(tState.acceptingTime)}" onchange="CHBAH_MODULE.setTransferField('acceptingTime', this.value)" placeholder="Time accepted (e.g. 14:35)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+  }
+
   function renderAntibiogramCard() {
-    const abg = loadAntibiogram();
+    const activeRot = loadRotation();
+    const abg = loadAntibiogram(activeRot);
+    const preset = HOSPITAL_PRESETS[activeRot] || DEFAULT_ANTIBIOGRAM;
     if (state.editingAbg) {
       return `
         <div class="rounded-2xl bg-amber-50 border border-amber-300 p-4 space-y-2.5">
           <div class="flex items-center justify-between">
-            <h3 class="text-sm font-extrabold text-amber-950">✏️ Edit My Unit Antibiogram &amp; Wits Escalation Card</h3>
+            <h3 class="text-sm font-extrabold text-amber-950">✏️ Edit ${activeRot} Unit Antibiogram &amp; Local Extension Directory</h3>
             <button type="button" onclick="CHBAH_MODULE.toggleEditAbg(false)" class="text-xs font-bold text-slate-600 hover:text-slate-900">Cancel</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-            <label class="block"><span class="font-bold text-slate-700">Unit / Hospital</span>
+            <label class="block"><span class="font-bold text-slate-700">Unit / Hospital (${activeRot} Slot)</span>
               <input id="abgUnit" value="${esc(abg.unit)}" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-semibold" /></label>
             <label class="block"><span class="font-bold text-slate-700">First-Line Empiric HAI</span>
               <input id="abgHai" value="${esc(abg.haiFirstLine)}" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white" /></label>
             <label class="block"><span class="font-bold text-slate-700">MRSA / Vancomycin Policy</span>
               <input id="abgMrsa" value="${esc(abg.mrsaPolicy)}" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white" /></label>
-            <label class="block"><span class="font-bold text-slate-700">Carbapenem / ESBL Escalation</span>
+            <label class="block"><span class="font-bold text-slate-700">Carbapenem / ESBL / CRE Escalation</span>
               <input id="abgEsbl" value="${esc(abg.esblCarbapenem)}" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white" /></label>
             <label class="block"><span class="font-bold text-slate-700">AMS Rounds Schedule</span>
               <input id="abgRounds" value="${esc(abg.amsRounds)}" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white" /></label>
-            <label class="block"><span class="font-bold text-slate-700">Key Unit Extensions &amp; Wards</span>
+            <label class="block"><span class="font-bold text-slate-700">Local Extension Directory (Micro, Pharmacy, PICU, Subspecialties)</span>
               <input id="abgExts" value="${esc(abg.keyExts)}" class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white" /></label>
           </div>
           <div class="flex gap-2 pt-1">
-            <button type="button" onclick="CHBAH_MODULE.saveAntibiogram()" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-extrabold">Save Locally</button>
-            <button type="button" onclick="CHBAH_MODULE.resetAntibiogram()" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold">Reset to CHBAH 2024 Default</button>
+            <button type="button" onclick="CHBAH_MODULE.saveAntibiogram()" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white text-xs font-extrabold">Save ${activeRot} Slot Locally</button>
+            <button type="button" onclick="CHBAH_MODULE.resetAntibiogram()" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-800 text-xs font-bold">Reset ${activeRot} to Default</button>
           </div>
         </div>
       `;
     }
-    const activeRot = loadRotation();
     return `
-      <div class="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-4 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-extrabold uppercase">Wits Circuit Rotation</span>
-            <div class="inline-flex items-center rounded-xl border border-amber-300 bg-white p-0.5 text-[11px] font-extrabold" role="group" aria-label="Wits Hospital Rotation">
-              ${['CHBAH', 'CMJAH', 'RMMCH'].map(code => `
-                <button type="button" onclick="CHBAH_MODULE.setRotation('${code}')"
-                  class="px-2.5 py-1 rounded-lg transition ${activeRot === code ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-700 hover:bg-amber-50'}">
-                  ${code}
-                </button>
-              `).join('')}
+      <div class="space-y-3">
+        <div class="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-extrabold uppercase">Wits Circuit Rotation</span>
+              ${renderHospitalSwitcherPill(false)}
+              <span class="px-2 py-0.5 rounded bg-slate-900 text-teal-300 text-[10px] font-extrabold">${esc(preset.profileBadge)}</span>
             </div>
-            <span class="text-xs sm:text-sm font-extrabold text-slate-900">${esc(abg.unit)}</span>
+            <button type="button" onclick="CHBAH_MODULE.toggleEditAbg(true)" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-extrabold hover:bg-amber-100">
+              ✏️ Edit ${activeRot} Antibiogram &amp; Exts
+            </button>
           </div>
-          <button type="button" onclick="CHBAH_MODULE.toggleEditAbg(true)" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-extrabold hover:bg-amber-100">
-            ✏️ Edit ${activeRot} Antibiogram
-          </button>
+          <div class="text-xs sm:text-sm font-extrabold text-slate-900">${esc(abg.unit)}</div>
+          <div class="p-2.5 rounded-xl bg-white/80 border border-amber-200/80 text-xs text-slate-800">
+            ${activeRot === 'CHBAH' ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] mr-1.5">CHBAH-Specific</span>' : ''}
+            <strong>Operational Profile:</strong> ${esc(preset.profileSummary)}
+            <div class="text-[11px] text-indigo-900 font-semibold mt-1"><strong>Escalation Triggers:</strong> ${esc(preset.escalationTriggers)}</div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-800">
+            <div><strong>HAI 1st-Line:</strong> ${esc(abg.haiFirstLine)}</div>
+            <div><strong>MRSA Policy:</strong> ${esc(abg.mrsaPolicy)}</div>
+            <div><strong>ESBL/CRE Escalation:</strong> ${esc(abg.esblCarbapenem)}</div>
+            <div><strong>AMS Rounds:</strong> ${activeRot === 'CHBAH' ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] mr-1">CHBAH-Specific</span>' : ''}${esc(abg.amsRounds)}</div>
+            <div class="md:col-span-2 text-slate-700"><strong>Local Extension Directory:</strong> ${activeRot === 'CHBAH' ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] mr-1">CHBAH-Specific</span>' : ''}${esc(abg.keyExts)}</div>
+          </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-800">
-          <div><strong>HAI 1st-Line:</strong> ${esc(abg.haiFirstLine)}</div>
-          <div><strong>MRSA Policy:</strong> ${esc(abg.mrsaPolicy)}</div>
-          <div><strong>ESBL/Carbapenem:</strong> ${esc(abg.esblCarbapenem)}</div>
-          <div><strong>AMS Rounds:</strong> ${activeRot === 'CHBAH' ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] mr-1">CHBAH-Specific</span>' : ''}${esc(abg.amsRounds)}</div>
-          <div class="md:col-span-2 text-slate-700"><strong>Extensions &amp; Flow:</strong> ${esc(abg.keyExts)}</div>
-        </div>
-        <div class="pt-2 border-t border-amber-200/80 flex flex-wrap items-center gap-2 text-[11px] text-slate-800">
-          <span class="px-2 py-0.5 rounded bg-slate-900 text-teal-300 font-extrabold text-[10px] uppercase">Wits Quaternary Pathways</span>
-          <span><strong>Liver Transplant / PALF:</strong> WDGMC Paediatric Hepatology</span>
-          <span>•</span>
-          <span><strong>Cardiac Surgery / Cath:</strong> CMJAH / NMCH Paediatric Cardiology</span>
-          <span>•</span>
-          <span><strong>Quaternary NICU/PICU:</strong> CHBAH / CMJAH / NMCH Referral Line</span>
-        </div>
+        ${renderTransferSafetyCard(false)}
       </div>
     `;
   }
@@ -567,7 +685,7 @@
                       <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 mb-1.5">Clinical Protocol &amp; Exact Dosing</div>
                       <ul class="space-y-1.5 list-disc pl-5">
                         ${item.key_rules.map(r => {
-                          const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|CHBAH AMS Rounds/i.test(r);
+                          const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|PSSW|CHBAH AMS Rounds|Half-strength Hydrol/i.test(r);
                           const badge = isChbahOnly ? '<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] align-middle" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : '';
                           return `<li class="leading-relaxed">${badge}${linkCite(r)}</li>`;
                         }).join('')}
@@ -1117,8 +1235,36 @@
       try { localStorage.setItem(LS_ROTATION, code); } catch (_) {}
       state.editingAbg = false;
       rerender();
+      if (window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.notifyChange === 'function' && !document.getElementById('chbahModuleRoot')) {
+        window.WARD_BEDS_MODULE.notifyChange();
+      }
     },
     getRotation() { return loadRotation(); },
+    getHospitalPreset(code) { return HOSPITAL_PRESETS[code || loadRotation()] || DEFAULT_ANTIBIOGRAM; },
+    loadAntibiogram(code) { return loadAntibiogram(code); },
+    renderHospitalSwitcherPill,
+    renderTransferSafetyCard,
+    toggleTransferCheck(idx) {
+      const t = loadTransferState();
+      t.checks[idx] = !t.checks[idx];
+      saveTransferState(t);
+      rerender();
+      if (!document.getElementById('chbahModuleRoot') && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.notifyChange === 'function') {
+        window.WARD_BEDS_MODULE.notifyChange();
+      }
+    },
+    setTransferField(field, val) {
+      const t = loadTransferState();
+      t[field] = val;
+      saveTransferState(t);
+    },
+    resetTransferChecklist() {
+      saveTransferState({ checks: {}, acceptingReg: '', acceptingHosp: '', acceptingTime: '' });
+      rerender();
+      if (!document.getElementById('chbahModuleRoot') && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.notifyChange === 'function') {
+        window.WARD_BEDS_MODULE.notifyChange();
+      }
+    },
     saveAntibiogram() {
       const rot = loadRotation();
       const base = HOSPITAL_PRESETS[rot] || DEFAULT_ANTIBIOGRAM;
