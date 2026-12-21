@@ -1,4 +1,4 @@
-/* Mayat Study Hub v32.0 — CHBAH 2024 Protocols, Safety-Gated Calculators, Balanced MCQs & Flashcards */
+/* Mayat Study Hub v35.1 — CHBAH 2024 Protocols, Safety-Gated Calculators, Balanced MCQs & Flashcards */
 (function () {
   'use strict';
 
@@ -454,7 +454,7 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-200 text-[11px] font-extrabold uppercase tracking-wider mb-2">
-              v32.0 • CHBAH 2024 + NDoH Sono 2024 + Nuttall + WHO ETAT
+              v35.1 • CHBAH 2024 + NDoH Sono 2024 + Nuttall + WHO ETAT
             </div>
             <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">CHBAH 2024 Paediatric Protocols &amp; Safety-Gated Clinical Hub</h1>
             <p class="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl">
