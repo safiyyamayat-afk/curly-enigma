@@ -584,7 +584,8 @@
       { view: 'iv-clash-guard', title: 'IV Clash Guard', sub: 'Y-Site & PK Check', cls: 'bg-white text-slate-900 border-slate-200 hover:border-teal-500' },
       { view: 'trajectory-engine', title: 'Serial Trajectory (Δ)', sub: 'T1 → T2 Delta Brain', cls: 'bg-white text-slate-900 border-slate-200 hover:border-teal-500' },
       { view: 'abx-stewardship', title: 'Empiric Sepsis', sub: 'SA STG + mL Order', cls: 'bg-white text-slate-900 border-slate-200 hover:border-teal-500' },
-      { view: 'neonatal-workbench', title: 'Neonatology', sub: 'Bilirubin, GIR, ETT', cls: 'bg-white text-slate-900 border-slate-200 hover:border-teal-500' }
+      { view: 'neonatal-workbench', title: 'Neonatology', sub: 'Bilirubin, GIR, ETT', cls: 'bg-white text-slate-900 border-slate-200 hover:border-teal-500' },
+      { view: 'road-to-health', title: 'Road to Health', sub: 'Plot WHO Curves & EPI', cls: 'bg-emerald-50 text-emerald-950 border-emerald-300 hover:border-emerald-500' }
     ];
 
     const pinSection = hasPin()
