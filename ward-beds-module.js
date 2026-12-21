@@ -590,7 +590,7 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="HUB.navigate('ward-rounds')" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold shadow-md">Start Ward Rounds →</button>
+            <button type="button" onclick="window.WARD_ROUND_MODULE ? WARD_ROUND_MODULE.openPopup() : HUB.navigate('ward-rounds')" class="px-4 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold shadow-md">Start Ward Rounds →</button>
             <button type="button" onclick="HUB.setAppMode('home')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">Switch to @Home Study</button>
           </div>
         </div>
@@ -615,7 +615,7 @@
           <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-600 px-1">Instant Bedside Launchpad</h3>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             ${quickTools.map(t => `
-              <button type="button" onclick="HUB.navigate('${t.view}')" class="p-3.5 rounded-2xl border text-left transition shadow-sm ${t.cls}">
+              <button type="button" onclick="${t.view === 'ward-rounds' ? 'window.WARD_ROUND_MODULE ? WARD_ROUND_MODULE.openPopup() : HUB.navigate(\'ward-rounds\')' : `HUB.navigate('${t.view}')`}" class="p-3.5 rounded-2xl border text-left transition shadow-sm ${t.cls}">
                 <div class="font-extrabold text-sm">${t.title}</div>
                 <div class="text-[11px] opacity-80 mt-0.5">${t.sub}</div>
               </button>

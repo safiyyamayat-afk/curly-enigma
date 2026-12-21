@@ -1,9 +1,10 @@
-/* Mayat Study Hub — At Work: Start Ward Rounds Workflow (Stages A–D) */
+/* Mayat Study Hub — At Work: Start Ward Rounds (Popup Fast-Entry -> First Priority Patient -> Full Workup & Draft Note) */
 (function (global) {
   'use strict';
 
   const STORAGE_BASE = 'mayat_hub_ward_rounds_v1';
   const DEFAULT_BED_COUNT = 20;
+  const POPUP_HOST_ID = 'wr-fast-entry-modal-host';
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -20,7 +21,7 @@
       RED_FLAG_CHIPS: [],
       CONDITIONS: [],
       GENERAL_ABCDE_TEMPLATE: {
-        id: 'general-paediatric-abcde',
+        id: 'general-abcde',
         name: 'General Paediatric Review (ABCDE)',
         baselineTier: 'AMBER',
         baselineRank: 55,
@@ -107,11 +108,11 @@
       beds.push(createEmptyBed(i));
     }
     return {
-      version: 1,
-      stage: 'entry', // 'entry' | 'prioritised' | 'card' | 'management'
+      version: 2,
+      stage: 'entry', // 'entry' | 'card' | 'management' | 'prioritised'
       activeBedId: null,
-      showOnlyOccupied: false,
-      prioritisedOrder: [], // optional manual clinician order of bedIds
+      showQueuePanel: false,
+      prioritisedOrder: [],
       beds: beds,
       updatedAt: new Date().toISOString()
     };
@@ -184,7 +185,6 @@
    * Two-Layer Smart Prioritisation Engine
    * Layer 1: Condition-based baseline priority (works with diagnosis alone)
    * Layer 2: Live clinical stability override (red flags & acuity status override baseline)
-   * Optional manualOrder: clinician up/down override list of bedIds
    */
   function prioritiseBeds(beds, manualOrder) {
     const occupied = (beds || []).filter(isBedOccupied);
@@ -284,7 +284,6 @@
 
     const ageStr = String(bed.age || '').trim() ? (String(bed.age).trim() + ' ' + (bed.ageUnit || 'm')) : 'NOT DOCUMENTED';
     const dxStr = valOrND(bed.diagnosis);
-    const acuityStr = bed.acuity ? bed.acuity : 'NOT DOCUMENTED (Auto-prioritised by condition)';
     const flags = Array.isArray(bed.redFlags) ? bed.redFlags : [];
     const flagsStr = flags.length ? flags.map(getRedFlagLabel).join('; ') : 'NOT DOCUMENTED';
 
@@ -341,10 +340,118 @@
     if (global.HUB && typeof global.HUB.renderCurrentView === 'function') {
       global.HUB.renderCurrentView();
     }
+    refreshPopupIfOpen();
   }
 
   function findBed(state, bedId) {
     return (state.beds || []).find(b => b.id === bedId) || null;
+  }
+
+  // ==================== POPUP MODAL (BEDS 1-20 FAST ENTRY) ====================
+  function renderPopupHtml(state) {
+    const data = getData();
+    const occupiedCount = state.beds.filter(isBedOccupied).length;
+    const savedWorkBedsCount = (global.WARD_BEDS_MODULE && typeof global.WARD_BEDS_MODULE.getBeds === 'function')
+      ? global.WARD_BEDS_MODULE.getBeds().length
+      : 0;
+
+    return `
+      <div id="wr-popup-backdrop" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) WARD_ROUND_MODULE.closePopup()">
+        <div class="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden" onclick="event.stopPropagation()">
+          <!-- Popup Header -->
+          <div class="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white px-5 py-4 flex items-center justify-between gap-3 shrink-0">
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-teal-300">@Work • Quick Ward List</div>
+              <h3 class="text-lg font-extrabold tracking-tight">Start Ward Rounds (Beds 1–${state.beds.length})</h3>
+              <p class="text-xs text-slate-300">Just type what's wrong in each occupied bed — we'll take you straight to the first patient to see.</p>
+            </div>
+            <button type="button" onclick="WARD_ROUND_MODULE.closePopup()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-extrabold text-sm flex items-center justify-center shrink-0">✕</button>
+          </div>
+
+          <!-- Quick Toolbar -->
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0 text-xs">
+            <span id="wr-popup-count" class="font-extrabold text-teal-900">${occupiedCount} bed${occupiedCount === 1 ? '' : 's'} entered</span>
+            <div class="flex items-center gap-1.5">
+              ${savedWorkBedsCount > 0 ? `<button type="button" onclick="WARD_ROUND_MODULE.importFromSavedWardBeds()" class="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold">Import @Work (${savedWorkBedsCount})</button>` : ''}
+              <button type="button" onclick="WARD_ROUND_MODULE.addBed()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold">+ Bed ${state.beds.length + 1}</button>
+              ${occupiedCount > 0 ? `<button type="button" onclick="WARD_ROUND_MODULE.endRounds()" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold">Clear All</button>` : ''}
+            </div>
+          </div>
+
+          <datalist id="wr-popup-condition-datalist">
+            ${(data.CONDITIONS || []).map(c => `<option value="${esc(c.name)}"></option>`).join('')}
+          </datalist>
+
+          <!-- Scrollable Beds 1-20 Simple List -->
+          <div class="overflow-y-auto px-4 py-3 space-y-2 flex-1">
+            ${state.beds.map((bed) => {
+              const hasDx = Boolean(String(bed.diagnosis || '').trim());
+              return `
+                <div class="flex items-center gap-2">
+                  <span class="w-16 shrink-0 px-2 py-2 rounded-xl text-center text-xs font-extrabold ${hasDx ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'}">${esc(bed.bedLabel)}</span>
+                  <input type="text" list="wr-popup-condition-datalist" value="${esc(bed.diagnosis)}"
+                    placeholder="What's wrong? (e.g., Bronchiolitis, SAM, DKA, PSBI...)"
+                    oninput="WARD_ROUND_MODULE.onPopupDiagnosisInput('${esc(bed.id)}', this.value)"
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl border ${hasDx ? 'border-teal-400 bg-teal-50/40' : 'border-slate-300 bg-white'} text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                  ${hasDx ? `<button type="button" onclick="WARD_ROUND_MODULE.clearBed('${esc(bed.id)}')" title="Clear bed" class="px-2 py-2 rounded-xl text-slate-400 hover:text-rose-600 text-xs font-bold">✕</button>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Sticky Start Round Footer -->
+          <div class="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+            <button type="button" onclick="WARD_ROUND_MODULE.closePopup()" class="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">Cancel</button>
+            <button id="wr-popup-start-btn" type="button" onclick="WARD_ROUND_MODULE.startRounds()"
+              class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold shadow-md transition">
+              Start Round → See First Patient (${occupiedCount})
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function openPopup() {
+    if (!global.document || !global.document.body) return;
+    let host = global.document.getElementById(POPUP_HOST_ID);
+    if (!host) {
+      host = global.document.createElement('div');
+      host.id = POPUP_HOST_ID;
+      global.document.body.appendChild(host);
+    }
+    host.innerHTML = renderPopupHtml(loadState());
+  }
+
+  function closePopup() {
+    if (!global.document) return;
+    const host = global.document.getElementById(POPUP_HOST_ID);
+    if (host) host.innerHTML = '';
+  }
+
+  function refreshPopupIfOpen() {
+    if (!global.document) return;
+    const host = global.document.getElementById(POPUP_HOST_ID);
+    if (host && host.innerHTML.trim()) {
+      host.innerHTML = renderPopupHtml(loadState());
+    }
+  }
+
+  function onPopupDiagnosisInput(bedId, value) {
+    const state = loadState();
+    const bed = findBed(state, bedId);
+    if (!bed) return;
+    bed.diagnosis = value;
+    state.prioritisedOrder = [];
+    saveState(state);
+    // Update live count without losing input focus
+    if (global.document) {
+      const cnt = state.beds.filter(isBedOccupied).length;
+      const cntEl = global.document.getElementById('wr-popup-count');
+      if (cntEl) cntEl.textContent = cnt + ' bed' + (cnt === 1 ? '' : 's') + ' entered';
+      const btnEl = global.document.getElementById('wr-popup-start-btn');
+      if (btnEl) btnEl.textContent = 'Start Round → See First Patient (' + cnt + ')';
+    }
   }
 
   // ==================== STATE MUTATIONS ====================
@@ -353,12 +460,14 @@
     const bed = findBed(state, bedId);
     if (!bed) return;
     bed[field] = value;
-    state.prioritisedOrder = []; // reset manual order when clinical inputs change
-    saveState(state);
-    if (field === 'acuity' || field === 'weightKg' || field === 'diagnosis') {
-      // Lightweight re-render only on blur/change, not on every keystroke
-      rerender();
+    if (field === 'acuity' || field === 'diagnosis') {
+      state.prioritisedOrder = [];
     }
+    if (!bed.draftNoteCustom) {
+      bed.draftNote = generateDraftNote(bed);
+    }
+    saveState(state);
+    rerender();
   }
 
   function updateBedFieldSilent(bedId, field, value) {
@@ -366,6 +475,9 @@
     const bed = findBed(state, bedId);
     if (!bed) return;
     bed[field] = value;
+    if (!bed.draftNoteCustom) {
+      bed.draftNote = generateDraftNote(bed);
+    }
     saveState(state);
   }
 
@@ -375,6 +487,9 @@
     if (!bed) return;
     bed.details = bed.details || {};
     bed.details[key] = value;
+    if (!bed.draftNoteCustom) {
+      bed.draftNote = generateDraftNote(bed);
+    }
     saveState(state);
     if (shouldRender) rerender();
   }
@@ -416,6 +531,9 @@
     if (idx >= 0) bed.redFlags.splice(idx, 1);
     else bed.redFlags.push(chipId);
     state.prioritisedOrder = [];
+    if (!bed.draftNoteCustom) {
+      bed.draftNote = generateDraftNote(bed);
+    }
     saveState(state);
     rerender();
   }
@@ -425,13 +543,6 @@
     const bed = findBed(state, bedId);
     if (!bed) return;
     bed.detailsOpen = !bed.detailsOpen;
-    saveState(state);
-    rerender();
-  }
-
-  function toggleShowOnlyOccupied() {
-    const state = loadState();
-    state.showOnlyOccupied = !state.showOnlyOccupied;
     saveState(state);
     rerender();
   }
@@ -461,18 +572,6 @@
     const oldNum = state.beds[idx].bedNumber || (idx + 1);
     state.beds[idx] = createEmptyBed(oldNum);
     state.prioritisedOrder = (state.prioritisedOrder || []).filter(id => id !== bedId);
-    saveState(state);
-    rerender();
-  }
-
-  function moveBedEntry(bedId, dir) {
-    const state = loadState();
-    const idx = state.beds.findIndex(b => b.id === bedId);
-    const target = idx + dir;
-    if (idx < 0 || target < 0 || target >= state.beds.length) return;
-    const tmp = state.beds[idx];
-    state.beds[idx] = state.beds[target];
-    state.beds[target] = tmp;
     saveState(state);
     rerender();
   }
@@ -517,6 +616,28 @@
     rerender();
   }
 
+  function markReviewedAndNext(bedId) {
+    const state = loadState();
+    const bed = findBed(state, bedId);
+    if (bed) {
+      bed.reviewed = true;
+      bed.reviewedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    const ranked = prioritiseBeds(state.beds, state.prioritisedOrder);
+    const curIdx = ranked.findIndex(x => x.bed.id === bedId);
+    // Find next unreviewed patient, or next in queue
+    let nextItem = ranked.find((x, i) => i > curIdx && !x.bed.reviewed) || ranked.find(x => !x.bed.reviewed);
+    if (nextItem) {
+      state.activeBedId = nextItem.bed.id;
+      state.stage = 'card';
+    } else {
+      state.stage = 'prioritised';
+    }
+    saveState(state);
+    rerender();
+    if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function toggleChecklistItem(bedId, itemId) {
     const state = loadState();
     const bed = findBed(state, bedId);
@@ -545,24 +666,34 @@
     if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /**
+   * Start Round: prioritises all entered beds and jumps STRAIGHT to Patient #1!
+   */
   function startRounds() {
     const state = loadState();
-    const occupied = state.beds.filter(isBedOccupied);
-    if (!occupied.length) {
+    const ranked = prioritiseBeds(state.beds, state.prioritisedOrder);
+    if (!ranked.length) {
       if (typeof global.alert === 'function') {
-        global.alert('Enter at least one patient working diagnosis (e.g., Bed 1: Bronchiolitis) before starting rounds.');
+        global.alert("Enter what's wrong in at least one bed (e.g., Bed 1: Bronchiolitis) before starting the round.");
       }
       return;
     }
-    state.stage = 'prioritised';
+    const firstPatient = ranked.find(x => !x.bed.reviewed) || ranked[0];
+    state.activeBedId = firstPatient.bed.id;
+    state.stage = 'card';
     saveState(state);
-    rerender();
+    closePopup();
+    if (global.HUB && typeof global.HUB.navigate === 'function') {
+      global.HUB.navigate('ward-rounds');
+    } else {
+      rerender();
+    }
     if (typeof global.scrollTo === 'function') global.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function endRounds(skipConfirm) {
     if (!skipConfirm && typeof global.confirm === 'function') {
-      if (!global.confirm('End Rounds and clear all beds from this session? This cannot be undone.')) return;
+      if (!global.confirm('End Rounds and clear all beds from this session?')) return;
     }
     const fresh = createInitialState();
     saveState(fresh);
@@ -670,6 +801,7 @@
         badge: 'bg-rose-600 text-white border-rose-700',
         soft: 'bg-rose-50 border-rose-300 text-rose-900',
         border: 'border-l-4 border-l-rose-600 border-rose-200 bg-rose-50/30',
+        dot: 'bg-rose-600',
         label: 'RED • SEE FIRST'
       };
     }
@@ -678,6 +810,7 @@
         badge: 'bg-amber-500 text-slate-950 border-amber-600',
         soft: 'bg-amber-50 border-amber-300 text-amber-950',
         border: 'border-l-4 border-l-amber-500 border-amber-200 bg-amber-50/25',
+        dot: 'bg-amber-500',
         label: 'AMBER • HIGH WATCH'
       };
     }
@@ -685,307 +818,72 @@
       badge: 'bg-emerald-600 text-white border-emerald-700',
       soft: 'bg-emerald-50 border-emerald-300 text-emerald-950',
       border: 'border-l-4 border-l-emerald-600 border-emerald-200 bg-emerald-50/20',
+      dot: 'bg-emerald-600',
       label: 'GREEN • ROUTINE'
     };
   }
 
-  function renderStepper(state) {
-    const occupiedCount = state.beds.filter(isBedOccupied).length;
-    const steps = [
-      { id: 'entry', num: '1', label: 'Patient List', enabled: true },
-      { id: 'prioritised', num: '2', label: 'Round Order (' + occupiedCount + ')', enabled: occupiedCount > 0 },
-      { id: 'card', num: '3', label: 'Rounding Card', enabled: !!state.activeBedId },
-      { id: 'management', num: '4', label: 'Management & Note', enabled: !!state.activeBedId }
-    ];
+  function renderQueueStrip(state, ranked) {
+    if (!ranked.length) return '';
+    const reviewedCount = ranked.filter(x => x.bed.reviewed).length;
     return `
-      <div class="flex flex-wrap items-center gap-1.5 bg-white border border-slate-200 rounded-2xl p-2 shadow-sm">
-        ${steps.map(s => {
-          const active = state.stage === s.id;
-          const cls = active
-            ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
-            : (s.enabled
-              ? 'bg-slate-50 hover:bg-teal-50 text-slate-700 border-slate-200'
-              : 'bg-slate-50 text-slate-400 border-slate-100 cursor-not-allowed opacity-60');
-          return `<button type="button" ${s.enabled ? `onclick="WARD_ROUND_MODULE.setStage('${s.id}')"` : 'disabled'} class="flex-1 min-w-[110px] px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${cls}">
-            <span class="w-5 h-5 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'} text-[11px] flex items-center justify-center font-extrabold">${s.num}</span>
-            <span>${esc(s.label)}</span>
-          </button>`;
-        }).join('')}
-      </div>
-    `;
-  }
-
-  // ==================== STAGE A: FAST-ENTRY PATIENT LIST ====================
-  function renderStageA(state) {
-    const data = getData();
-    const occupiedCount = state.beds.filter(isBedOccupied).length;
-    const visibleBeds = state.showOnlyOccupied ? state.beds.filter(isBedOccupied) : state.beds;
-    const savedWorkBedsCount = (global.WARD_BEDS_MODULE && typeof global.WARD_BEDS_MODULE.getBeds === 'function')
-      ? global.WARD_BEDS_MODULE.getBeds().length
-      : 0;
-
-    const datalistHtml = `
-      <datalist id="wr-condition-datalist">
-        ${(data.CONDITIONS || []).map(c => `<option value="${esc(c.name)}"></option>`).join('')}
-      </datalist>
-    `;
-
-    const rowsHtml = visibleBeds.map((bed, idx) => {
-      const occ = isBedOccupied(bed);
-      const wCheck = validateWeight(bed.weightKg);
-      const flags = Array.isArray(bed.redFlags) ? bed.redFlags : [];
-      const d = bed.details || {};
-      const hasDetails = Boolean(d.background || d.obs || d.respSupport || d.feedingHydration || d.results || d.overnightEvents || d.outstandingTasks || d.seniorReview);
-
-      return `
-        <div class="rounded-2xl border ${occ ? 'border-teal-300 bg-white shadow-sm' : 'border-slate-200 bg-slate-50/70'} p-3 sm:p-4 space-y-3 transition">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-1 rounded-lg ${occ ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-700'} text-xs font-extrabold">${esc(bed.bedLabel)}</span>
-              ${d.seniorReview ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-extrabold">SENIOR REVIEW</span>' : ''}
-              ${flags.length ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-extrabold">${flags.length} RED FLAG${flags.length > 1 ? 'S' : ''}</span>` : ''}
-            </div>
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="WARD_ROUND_MODULE.moveBedEntry('${esc(bed.id)}', -1)" title="Move Up" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-600">↑</button>
-              <button type="button" onclick="WARD_ROUND_MODULE.moveBedEntry('${esc(bed.id)}', 1)" title="Move Down" class="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-600">↓</button>
-              <button type="button" onclick="WARD_ROUND_MODULE.toggleDetailsDrawer('${esc(bed.id)}')" class="px-2.5 py-1 rounded-lg border ${bed.detailsOpen || hasDetails ? 'border-teal-400 bg-teal-50 text-teal-900' : 'border-slate-200 bg-white text-slate-700'} hover:bg-teal-50 text-[11px] font-bold">
-                ${bed.detailsOpen ? 'Hide Details ▴' : (hasDetails ? 'Details ✓ ▾' : 'Details ▾')}
+      <div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="font-extrabold text-slate-800">
+            Round Queue (${reviewedCount}/${ranked.length} Reviewed)
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="WARD_ROUND_MODULE.openPopup()" class="px-2.5 py-1 rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 font-bold">+ Edit Beds 1–20</button>
+            <button type="button" onclick="WARD_ROUND_MODULE.setStage('prioritised')" class="px-2.5 py-1 rounded-lg border ${state.stage === 'prioritised' ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'} font-bold">Full Round Order</button>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+          ${ranked.map((item, idx) => {
+            const isAct = state.activeBedId === item.bed.id && (state.stage === 'card' || state.stage === 'management');
+            const tc = tierClasses(item.tier);
+            return `
+              <button type="button" onclick="WARD_ROUND_MODULE.setStage('card', '${esc(item.bed.id)}')"
+                class="shrink-0 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${isAct ? 'bg-slate-900 text-white border-slate-900 shadow-sm' : (item.bed.reviewed ? 'bg-emerald-50 border-emerald-300 text-emerald-900 opacity-80' : 'bg-slate-50 hover:bg-teal-50 border-slate-200 text-slate-800')}">
+                <span class="w-2 h-2 rounded-full ${tc.dot}"></span>
+                <span>#${idx + 1} ${esc(item.bed.bedLabel)}</span>
+                <span class="opacity-75 max-w-[95px] truncate">${esc(item.bed.diagnosis)}</span>
+                ${item.bed.reviewed ? '<span class="text-emerald-600 font-extrabold">✓</span>' : ''}
               </button>
-              ${occ ? `<button type="button" onclick="WARD_ROUND_MODULE.clearBed('${esc(bed.id)}')" class="px-2 py-1 rounded-lg border border-amber-200 bg-white hover:bg-amber-50 text-amber-800 text-[11px] font-semibold">Clear</button>` : ''}
-              ${state.beds.length > 1 ? `<button type="button" onclick="WARD_ROUND_MODULE.removeBed('${esc(bed.id)}')" title="Remove Bed" class="px-2 py-1 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-[11px] font-semibold">✕</button>` : ''}
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <div class="sm:col-span-5">
-              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Working Diagnosis (Search or Free-Text)</label>
-              <input type="text" list="wr-condition-datalist" value="${esc(bed.diagnosis)}"
-                placeholder="e.g., Bronchiolitis, SAM, DKA, PSBI..."
-                oninput="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'diagnosis', this.value)"
-                onchange="WARD_ROUND_MODULE.updateBedField('${esc(bed.id)}', 'diagnosis', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            </div>
-
-            <div class="sm:col-span-3">
-              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Quick Acuity (Optional)</label>
-              <select onchange="WARD_ROUND_MODULE.updateBedField('${esc(bed.id)}', 'acuity', this.value)"
-                class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
-                <option value="" ${!bed.acuity ? 'selected' : ''}>Auto (by condition)</option>
-                <option value="UNSTABLE" ${bed.acuity === 'UNSTABLE' ? 'selected' : ''}>Unstable (Red Flag)</option>
-                <option value="CONCERNING" ${bed.acuity === 'CONCERNING' ? 'selected' : ''}>Concerning</option>
-                <option value="STABLE" ${bed.acuity === 'STABLE' ? 'selected' : ''}>Stable</option>
-              </select>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Age (Opt.)</label>
-              <div class="flex gap-1">
-                <input type="text" inputmode="decimal" value="${esc(bed.age)}" placeholder="e.g. 6"
-                  oninput="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'age', this.value)"
-                  class="w-full min-w-0 px-2 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
-                <select onchange="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'ageUnit', this.value)"
-                  class="px-1.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
-                  <option value="d" ${bed.ageUnit === 'd' ? 'selected' : ''}>d</option>
-                  <option value="w" ${bed.ageUnit === 'w' ? 'selected' : ''}>w</option>
-                  <option value="m" ${bed.ageUnit === 'm' ? 'selected' : ''}>m</option>
-                  <option value="y" ${bed.ageUnit === 'y' ? 'selected' : ''}>y</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="sm:col-span-2">
-              <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Weight kg (Opt.)</label>
-              <input type="text" inputmode="decimal" value="${esc(bed.weightKg)}" placeholder="0.4–130"
-                oninput="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'weightKg', this.value)"
-                onchange="WARD_ROUND_MODULE.updateBedField('${esc(bed.id)}', 'weightKg', this.value)"
-                class="w-full px-2.5 py-2 rounded-xl border ${(!wCheck.empty && !wCheck.valid) ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300 bg-white'} text-xs font-semibold" />
-              ${(!wCheck.empty && !wCheck.valid) ? `<div class="text-[10px] font-bold text-rose-700 mt-0.5">${esc(wCheck.error)}</div>` : ''}
-            </div>
-          </div>
-
-          <div class="space-y-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">1-Tap Red-Flag Chips (Optional — Immediately Overrides Priority to RED)</div>
-            <div class="flex flex-wrap gap-1.5">
-              ${(data.RED_FLAG_CHIPS || []).map(chip => {
-                const active = flags.includes(chip.id);
-                return `<button type="button" onclick="WARD_ROUND_MODULE.toggleRedFlag('${esc(bed.id)}', '${esc(chip.id)}')"
-                  class="px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${active ? 'bg-rose-600 text-white border-rose-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50'}">
-                  ${active ? '● ' : ''}${esc(chip.label)}
-                </button>`;
-              }).join('')}
-            </div>
-          </div>
-
-          ${bed.detailsOpen ? `
-            <div class="pt-3 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-slate-50/80 -mx-3 sm:-mx-4 px-3 sm:px-4 pb-2 rounded-b-2xl">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Clinical Background &amp; Comorbidities</label>
-                <textarea rows="2" placeholder="HIV/TB exposure, prematurity, CHD, prior admissions..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'background', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.background)}</textarea>
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Observations &amp; Trends (SI units: °C, mmol/L, SpO₂ %)</label>
-                <textarea rows="2" placeholder="HR, RR, SpO₂, Temp °C, BP, Glucose mmol/L, CRT..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'obs', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.obs)}</textarea>
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Respiratory / O₂ Support</label>
-                <input type="text" value="${esc(d.respSupport)}" placeholder="Room air, NP O₂ L/min, HFNC, nCPAP..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'respSupport', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Feeding / Hydration / Urine Output</label>
-                <input type="text" value="${esc(d.feedingHydration)}" placeholder="F-75, NGT feeds, IV fluids, UOP mL/kg/h..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'feedingHydration', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Investigation Results (SI units: mmol/L, µmol/L)</label>
-                <textarea rows="2" placeholder="TSB µmol/L, Na/K mmol/L, CRP, blood culture, CXR..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'results', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.results)}</textarea>
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Overnight Events</label>
-                <textarea rows="2" placeholder="Desaturations, seizures, fever spikes, fluid boluses..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'overnightEvents', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.overnightEvents)}</textarea>
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">Outstanding Tasks</label>
-                <input type="text" value="${esc(d.outstandingTasks)}" placeholder="Chase 48h BC, repeat TSB, dietician review..."
-                  oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'outstandingTasks', this.value, false)"
-                  class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white" />
-              </div>
-              <div class="flex items-center pt-4">
-                <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-purple-900">
-                  <input type="checkbox" ${d.seniorReview ? 'checked' : ''}
-                    onchange="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'seniorReview', this.checked, true)"
-                    class="w-4 h-4 rounded text-purple-700" />
-                  <span>Flag for Senior / Consultant Review</span>
-                </label>
-              </div>
-            </div>
-          ` : ''}
-        </div>
-      `;
-    }).join('');
-
-    return `
-      ${datalistHtml}
-      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="text-base font-extrabold text-slate-900">Stage A — Fast-Entry Ward Patient List</h3>
-            <p class="text-xs text-slate-600">Type just a working diagnosis per occupied bed and tap <strong>Start Rounds</strong> — empty beds are automatically skipped. Add red flags, acuity, weight, or details anytime.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            ${savedWorkBedsCount > 0 ? `<button type="button" onclick="WARD_ROUND_MODULE.importFromSavedWardBeds()" class="px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900 text-xs font-bold">Import @Work Beds (${savedWorkBedsCount})</button>` : ''}
-            <button type="button" onclick="WARD_ROUND_MODULE.toggleShowOnlyOccupied()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
-              ${state.showOnlyOccupied ? 'Show All Beds (' + state.beds.length + ')' : 'Occupied Only (' + occupiedCount + ')'}
-            </button>
-            <button type="button" onclick="WARD_ROUND_MODULE.addBed()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold">+ Add Bed</button>
-            <button type="button" onclick="WARD_ROUND_MODULE.startRounds()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">
-              Start Rounds (${occupiedCount}) →
-            </button>
-          </div>
-        </div>
-
-        <div class="space-y-3">
-          ${rowsHtml || '<div class="p-6 text-center text-xs text-slate-500 border border-dashed border-slate-300 rounded-2xl">No occupied beds yet. Tap "Show All Beds" to enter patients.</div>'}
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
-          <button type="button" onclick="WARD_ROUND_MODULE.addBed()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold">+ Add Bed ${state.beds.length + 1}</button>
-          <button type="button" onclick="WARD_ROUND_MODULE.startRounds()" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold shadow-md">
-            Start Rounds &amp; Prioritise (${occupiedCount} Bed${occupiedCount === 1 ? '' : 's'}) →
-          </button>
+            `;
+          }).join('')}
         </div>
       </div>
     `;
   }
 
-  // ==================== STAGE B: PRIORITISED ROUND LIST & DASHBOARD ====================
-  function renderStageB(state) {
-    const list = prioritiseBeds(state.beds, state.prioritisedOrder);
-    const total = list.length;
-    const redCount = list.filter(x => x.tier === 'RED').length;
-    const amberCount = list.filter(x => x.tier === 'AMBER').length;
-    const greenCount = list.filter(x => x.tier === 'GREEN').length;
-    const reviewedCount = list.filter(x => x.bed.reviewed).length;
-    const awaitingCount = total - reviewedCount;
-    const tasksCount = list.filter(x => String((x.bed.details && x.bed.details.outstandingTasks) || (x.bed.management && x.bed.management.tasks) || '').trim()).length;
-    const seniorCount = list.filter(x => x.bed.details && x.bed.details.seniorReview).length;
-
-    const cardsHtml = list.map((item, idx) => {
-      const b = item.bed;
-      const tc = tierClasses(item.tier);
-      const wCheck = validateWeight(b.weightKg);
-      const obsText = String((b.details && b.details.obs) || '').trim();
-      const tasksText = String((b.management && b.management.tasks) || (b.details && b.details.outstandingTasks) || '').trim();
-
-      return `
-        <div class="rounded-2xl border ${tc.border} p-4 shadow-sm space-y-3 ${b.reviewed ? 'opacity-75' : ''}">
-          <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="space-y-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-extrabold">#${idx + 1}</span>
-                <span class="font-extrabold text-base text-slate-900">${esc(b.bedLabel)}</span>
-                <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold ${tc.badge}">${tc.label}</span>
-                ${b.reviewed ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-extrabold">✓ REVIEWED${b.reviewedAt ? ' ' + esc(b.reviewedAt) : ''}</span>` : ''}
-                ${b.details && b.details.seniorReview ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-extrabold">SENIOR REVIEW</span>' : ''}
-              </div>
-              <div class="text-sm font-extrabold text-slate-900">
-                ${esc(b.diagnosis || 'No working diagnosis entered')}
-                ${item.isCustom ? '<span class="ml-1.5 px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-bold">Custom • ABCDE Template</span>' : ''}
-              </div>
-              <div class="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span><strong>Age:</strong> ${String(b.age || '').trim() ? esc(b.age + ' ' + b.ageUnit) : '<span class="font-bold text-slate-400">NOT ENTERED</span>'}</span>
-                <span>•</span>
-                <span><strong>Weight:</strong> ${wCheck.valid ? esc(wCheck.weightKg + ' kg') : (wCheck.empty ? '<span class="font-bold text-slate-400">NOT ENTERED</span>' : '<span class="font-bold text-rose-700">INVALID (' + esc(b.weightKg) + ')</span>')}</span>
-                <span>•</span>
-                <span><strong>Obs:</strong> ${obsText ? esc(obsText) : '<span class="font-bold text-amber-800">NOT ENTERED</span>'}</span>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="WARD_ROUND_MODULE.movePrioritisedBed('${esc(b.id)}', -1)" title="Move earlier in round" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">↑</button>
-              <button type="button" onclick="WARD_ROUND_MODULE.movePrioritisedBed('${esc(b.id)}', 1)" title="Move later in round" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700">↓</button>
-              <button type="button" onclick="WARD_ROUND_MODULE.toggleReviewed('${esc(b.id)}')" class="px-3 py-1.5 rounded-xl border ${b.reviewed ? 'border-emerald-400 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white hover:bg-emerald-50 text-slate-800'} text-xs font-bold">
-                ${b.reviewed ? '✓ Reviewed' : 'Mark Reviewed'}
-              </button>
-              <button type="button" onclick="WARD_ROUND_MODULE.setStage('card', '${esc(b.id)}')" class="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">
-                Open Rounding Card →
-              </button>
-            </div>
-          </div>
-
-          <div class="p-2.5 rounded-xl border ${tc.soft} text-xs flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span class="font-extrabold uppercase tracking-wider text-[10px] mr-1.5">Why This Priority (${esc(item.reasonSource)}):</span>
-              <span>${esc(item.reasonText)}</span>
-            </div>
-            ${tasksText ? `<span class="px-2 py-0.5 rounded-lg bg-white/80 border border-slate-300 text-[11px] font-bold text-slate-800">Task: ${esc(tasksText)}</span>` : ''}
-          </div>
-
-          ${state.prioritisedOrder && state.prioritisedOrder.length ? `
-            <div class="flex items-center gap-2 text-[11px]">
-              <span class="font-bold text-slate-500 shrink-0">Clinician override reason (opt.):</span>
-              <input type="text" value="${esc(b.manualOverrideReason)}" placeholder="e.g., Parent present now / awaiting consultant..."
-                oninput="WARD_ROUND_MODULE.setManualOverrideReason('${esc(b.id)}', this.value)"
-                class="flex-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs" />
-            </div>
-          ` : ''}
+  // ==================== EMPTY LAUNCH VIEW (WHEN NO BEDS ENTERED YET) ====================
+  function renderEmptyLaunch(state) {
+    return `
+      <div class="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 text-center shadow-sm space-y-4">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center text-2xl font-extrabold">1–20</div>
+        <div class="space-y-1 max-w-md mx-auto">
+          <h3 class="text-lg font-extrabold text-slate-900">No Ward Round Started Yet</h3>
+          <p class="text-xs text-slate-600">Open the quick Beds 1–20 popup, type what's wrong for each occupied bed, and tap <strong>Start Round</strong> — we'll jump straight to the sickest patient first and do their full bedside workup from there.</p>
         </div>
-      `;
-    }).join('');
+        <button type="button" onclick="WARD_ROUND_MODULE.openPopup()" class="px-5 py-3 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold shadow-md">
+          Open Beds 1–20 Popup →
+        </button>
+      </div>
+    `;
+  }
+
+  // ==================== FULL ROUND ORDER DASHBOARD (OPTIONAL OVERVIEW) ====================
+  function renderPrioritisedList(state, ranked) {
+    const total = ranked.length;
+    const redCount = ranked.filter(x => x.tier === 'RED').length;
+    const amberCount = ranked.filter(x => x.tier === 'AMBER').length;
+    const greenCount = ranked.filter(x => x.tier === 'GREEN').length;
+    const reviewedCount = ranked.filter(x => x.bed.reviewed).length;
+    const seniorCount = ranked.filter(x => x.bed.details && x.bed.details.seniorReview).length;
 
     return `
       <div class="space-y-4">
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div class="bg-white border border-slate-200 rounded-2xl p-3 text-center shadow-sm">
             <div class="text-[10px] font-bold uppercase text-slate-500">Occupied Beds</div>
             <div class="text-xl font-extrabold text-slate-900">${total}</div>
@@ -994,17 +892,9 @@
             <div class="text-[10px] font-bold uppercase text-rose-700">RED / AMBER / GREEN</div>
             <div class="text-base font-extrabold mt-0.5"><span class="text-rose-700">${redCount}</span> / <span class="text-amber-700">${amberCount}</span> / <span class="text-emerald-700">${greenCount}</span></div>
           </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-3 text-center shadow-sm">
-            <div class="text-[10px] font-bold uppercase text-slate-500">Awaiting Review</div>
-            <div class="text-xl font-extrabold text-teal-800">${awaitingCount}</div>
-          </div>
           <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-center shadow-sm">
             <div class="text-[10px] font-bold uppercase text-emerald-700">Reviewed</div>
-            <div class="text-xl font-extrabold text-emerald-800">${reviewedCount}</div>
-          </div>
-          <div class="bg-white border border-slate-200 rounded-2xl p-3 text-center shadow-sm">
-            <div class="text-[10px] font-bold uppercase text-slate-500">With Tasks</div>
-            <div class="text-xl font-extrabold text-slate-800">${tasksCount}</div>
+            <div class="text-xl font-extrabold text-emerald-800">${reviewedCount} / ${total}</div>
           </div>
           <div class="bg-purple-50 border border-purple-200 rounded-2xl p-3 text-center shadow-sm">
             <div class="text-[10px] font-bold uppercase text-purple-700">Senior Review</div>
@@ -1012,63 +902,215 @@
           </div>
         </div>
 
-        <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 class="text-base font-extrabold text-slate-900">Stage B — Prioritised Rounding Order</h3>
-              <p class="text-xs text-slate-600">Two-layer ranking: live red flags &amp; clinical status override baseline condition risk. Use ↑ / ↓ to apply clinician override.</p>
+              <h3 class="text-base font-extrabold text-slate-900">Prioritised Round Order</h3>
+              <p class="text-xs text-slate-600">Tap any bed to do its full workup, or use ↑ / ↓ for clinician override.</p>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${state.prioritisedOrder && state.prioritisedOrder.length ? `<button type="button" onclick="WARD_ROUND_MODULE.resetPrioritisedOrder()" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold">Reset Auto Order</button>` : ''}
-              <button type="button" onclick="WARD_ROUND_MODULE.setStage('entry')" class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold">← Edit Bed List</button>
-            </div>
+            ${state.prioritisedOrder && state.prioritisedOrder.length ? `<button type="button" onclick="WARD_ROUND_MODULE.resetPrioritisedOrder()" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-bold">Reset Auto Order</button>` : ''}
           </div>
-
-          <div class="space-y-3">
-            ${cardsHtml || '<div class="p-6 text-center text-xs text-slate-500">No occupied beds. Return to Stage A to add patients.</div>'}
+          <div class="space-y-2.5">
+            ${ranked.map((item, idx) => {
+              const b = item.bed;
+              const tc = tierClasses(item.tier);
+              const wCheck = validateWeight(b.weightKg);
+              const obsText = String((b.details && b.details.obs) || '').trim();
+              return `
+                <div class="rounded-2xl border ${tc.border} p-3.5 space-y-2 ${b.reviewed ? 'opacity-75' : ''}">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="space-y-0.5">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-extrabold">#${idx + 1}</span>
+                        <span class="font-extrabold text-sm text-slate-900">${esc(b.bedLabel)}</span>
+                        <span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${tc.badge}">${tc.label}</span>
+                        ${b.reviewed ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">✓ REVIEWED</span>' : ''}
+                      </div>
+                      <div class="text-sm font-extrabold text-slate-900">${esc(b.diagnosis)}</div>
+                      <div class="text-[11px] text-slate-600">
+                        Age: <strong>${String(b.age || '').trim() ? esc(b.age + ' ' + b.ageUnit) : 'NOT ENTERED'}</strong> •
+                        Wt: <strong>${wCheck.valid ? esc(wCheck.weightKg + ' kg') : 'NOT ENTERED'}</strong> •
+                        Obs: <strong>${obsText ? esc(obsText) : 'NOT ENTERED'}</strong>
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="WARD_ROUND_MODULE.movePrioritisedBed('${esc(b.id)}', -1)" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold">↑</button>
+                      <button type="button" onclick="WARD_ROUND_MODULE.movePrioritisedBed('${esc(b.id)}', 1)" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold">↓</button>
+                      <button type="button" onclick="WARD_ROUND_MODULE.setStage('card', '${esc(b.id)}')" class="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">Workup →</button>
+                    </div>
+                  </div>
+                  <div class="text-[11px] px-2.5 py-1.5 rounded-xl border ${tc.soft}">
+                    <strong>Why (${esc(item.reasonSource)}):</strong> ${esc(item.reasonText)}
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
       </div>
     `;
   }
 
-  // ==================== STAGE C: INDIVIDUAL PATIENT ROUNDING CARD ====================
-  function renderStageC(state) {
-    const bed = findBed(state, state.activeBedId);
-    if (!bed) return renderStageB(state);
-    const meta = prioritiseBeds([bed])[0];
-    const p = meta.profile;
-    const tc = tierClasses(meta.tier);
+  // ==================== PATIENT WORKUP CARD (AGE, WEIGHT, RED FLAGS + CONDITION CHECKLIST) ====================
+  function renderPatientWorkup(state, ranked) {
+    const idx = ranked.findIndex(x => x.bed.id === state.activeBedId);
+    const currentItem = idx >= 0 ? ranked[idx] : ranked[0];
+    if (!currentItem) return renderEmptyLaunch(state);
+
+    const bed = currentItem.bed;
+    const p = currentItem.profile;
+    const tc = tierClasses(currentItem.tier);
+    const data = getData();
     const wCheck = validateWeight(bed.weightKg);
+    const flags = Array.isArray(bed.redFlags) ? bed.redFlags : [];
+    const d = bed.details || {};
     const checkedMap = bed.checklistChecked || {};
     const checkedCount = (p.checklist || []).filter(c => !!checkedMap[c.id]).length;
+    const nextItem = ranked[idx + 1] || null;
 
     return `
       <div class="space-y-4">
+        <!-- Patient Banner + Sub-Tabs (Workup vs Management & Note) -->
         <div class="bg-white border ${tc.border} rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="space-y-1">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-1 rounded-xl bg-slate-900 text-white text-xs font-extrabold">${esc(bed.bedLabel)}</span>
+                <span class="px-2.5 py-1 rounded-xl bg-slate-900 text-white text-xs font-extrabold">See #${idx + 1} of ${ranked.length} • ${esc(bed.bedLabel)}</span>
                 <span class="px-2.5 py-1 rounded-full border text-[11px] font-extrabold ${tc.badge}">${tc.label}</span>
-                ${meta.isCustom ? '<span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-bold">General ABCDE Fallback</span>' : ''}
+                ${currentItem.isCustom ? '<span class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-[10px] font-bold">General ABCDE Template</span>' : ''}
               </div>
               <h3 class="text-lg font-extrabold text-slate-900">${esc(bed.diagnosis || p.name)}</h3>
-              <div class="text-xs text-slate-600 flex flex-wrap gap-3">
-                <span><strong>Age:</strong> ${String(bed.age || '').trim() ? esc(bed.age + ' ' + bed.ageUnit) : 'NOT ENTERED'}</span>
-                <span><strong>Weight:</strong> ${wCheck.valid ? esc(wCheck.weightKg + ' kg') : 'NOT ENTERED'}</span>
-                <span><strong>Priority Basis:</strong> ${esc(meta.reasonSource)} — ${esc(meta.reasonText)}</span>
+              <div class="text-xs px-2.5 py-1.5 rounded-xl border ${tc.soft} inline-block">
+                <strong>Why first (${esc(currentItem.reasonSource)}):</strong> ${esc(currentItem.reasonText)}
               </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="WARD_ROUND_MODULE.setStage('prioritised')" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">← Round List</button>
-              <button type="button" onclick="WARD_ROUND_MODULE.toggleReviewed('${esc(bed.id)}')" class="px-3 py-2 rounded-xl border ${bed.reviewed ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white text-slate-800'} text-xs font-bold">
-                ${bed.reviewed ? '✓ Reviewed' : 'Mark Reviewed'}
-              </button>
-              <button type="button" onclick="WARD_ROUND_MODULE.setStage('management', '${esc(bed.id)}')" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">
-                Proceed to Management →
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="WARD_ROUND_MODULE.setStage('card', '${esc(bed.id)}')" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-teal-700 text-white shadow-sm">1. Bedside Workup</button>
+              <button type="button" onclick="WARD_ROUND_MODULE.setStage('management', '${esc(bed.id)}')" class="px-3 py-2 rounded-xl text-xs font-extrabold border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-900">2. Management &amp; Note →</button>
+            </div>
+          </div>
+
+          <!-- BEDSIDE INTAKE: AGE, WEIGHT, ACUITY, RED FLAGS & DETAILS RIGHT HERE -->
+          <div class="pt-3 border-t border-slate-200 space-y-3">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">Bedside Patient Workup Details (Enter at Bedside)</div>
+            <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5">
+              <div class="col-span-2 sm:col-span-4">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Working Diagnosis</label>
+                <input type="text" value="${esc(bed.diagnosis)}"
+                  onchange="WARD_ROUND_MODULE.updateBedField('${esc(bed.id)}', 'diagnosis', this.value)"
+                  class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+              </div>
+              <div class="col-span-1 sm:col-span-3">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Age</label>
+                <div class="flex gap-1">
+                  <input type="text" inputmode="decimal" value="${esc(bed.age)}" placeholder="e.g. 8"
+                    oninput="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'age', this.value)"
+                    class="w-full min-w-0 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" />
+                  <select onchange="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'ageUnit', this.value)"
+                    class="px-2 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                    <option value="d" ${bed.ageUnit === 'd' ? 'selected' : ''}>d</option>
+                    <option value="w" ${bed.ageUnit === 'w' ? 'selected' : ''}>w</option>
+                    <option value="m" ${bed.ageUnit === 'm' ? 'selected' : ''}>m</option>
+                    <option value="y" ${bed.ageUnit === 'y' ? 'selected' : ''}>y</option>
+                  </select>
+                </div>
+              </div>
+              <div class="col-span-1 sm:col-span-2">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Weight (kg)</label>
+                <input type="text" inputmode="decimal" value="${esc(bed.weightKg)}" placeholder="0.4–130"
+                  oninput="WARD_ROUND_MODULE.updateBedFieldSilent('${esc(bed.id)}', 'weightKg', this.value)"
+                  onchange="WARD_ROUND_MODULE.updateBedField('${esc(bed.id)}', 'weightKg', this.value)"
+                  class="w-full px-2.5 py-2 rounded-xl border ${(!wCheck.empty && !wCheck.valid) ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300 bg-white'} text-xs font-semibold" />
+                ${(!wCheck.empty && !wCheck.valid) ? `<div class="text-[10px] font-bold text-rose-700 mt-0.5">${esc(wCheck.error)}</div>` : ''}
+              </div>
+              <div class="col-span-2 sm:col-span-3">
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Acuity Status</label>
+                <select onchange="WARD_ROUND_MODULE.updateBedField('${esc(bed.id)}', 'acuity', this.value)"
+                  class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800">
+                  <option value="" ${!bed.acuity ? 'selected' : ''}>Auto (by condition)</option>
+                  <option value="UNSTABLE" ${bed.acuity === 'UNSTABLE' ? 'selected' : ''}>Unstable (Red Flag)</option>
+                  <option value="CONCERNING" ${bed.acuity === 'CONCERNING' ? 'selected' : ''}>Concerning</option>
+                  <option value="STABLE" ${bed.acuity === 'STABLE' ? 'selected' : ''}>Stable</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 1-Tap Red-Flag Chips -->
+            <div class="space-y-1">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">1-Tap Red Flags (Immediately Escalates Priority to RED)</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${(data.RED_FLAG_CHIPS || []).map(chip => {
+                  const active = flags.includes(chip.id);
+                  return `<button type="button" onclick="WARD_ROUND_MODULE.toggleRedFlag('${esc(bed.id)}', '${esc(chip.id)}')"
+                    class="px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${active ? 'bg-rose-600 text-white border-rose-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50'}">
+                    ${active ? '● ' : ''}${esc(chip.label)}
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Expandable Obs, Results, Overnight Events Drawer -->
+            <div class="pt-1">
+              <button type="button" onclick="WARD_ROUND_MODULE.toggleDetailsDrawer('${esc(bed.id)}')"
+                class="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800">
+                ${bed.detailsOpen ? 'Hide Clinical Details (Obs, Results, Overnight) ▴' : 'Add Obs, O₂, Feeds, Results & Overnight Events ▾'}
               </button>
             </div>
+
+            ${bed.detailsOpen ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Observations &amp; Trends (SI: °C, mmol/L, SpO₂ %)</label>
+                  <textarea rows="2" placeholder="HR, RR, SpO₂, Temp °C, BP, Glucose mmol/L, CRT..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'obs', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.obs)}</textarea>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Clinical Background &amp; Comorbidities</label>
+                  <textarea rows="2" placeholder="HIV/TB exposure, prematurity, CHD, prior admissions..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'background', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.background)}</textarea>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Respiratory / O₂ Support</label>
+                  <input type="text" value="${esc(d.respSupport)}" placeholder="Room air, NP O₂ L/min, HFNC, nCPAP..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'respSupport', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Feeding / Hydration / Urine Output</label>
+                  <input type="text" value="${esc(d.feedingHydration)}" placeholder="F-75, NGT feeds, IV fluids, UOP mL/kg/h..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'feedingHydration', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white" />
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Investigation Results (SI: mmol/L, µmol/L)</label>
+                  <textarea rows="2" placeholder="TSB µmol/L, Na/K mmol/L, CRP, blood culture, CXR..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'results', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.results)}</textarea>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Overnight Events</label>
+                  <textarea rows="2" placeholder="Desaturations, seizures, fever spikes, fluid boluses..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'overnightEvents', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white">${esc(d.overnightEvents)}</textarea>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-700 mb-1">Outstanding Tasks</label>
+                  <input type="text" value="${esc(d.outstandingTasks)}" placeholder="Chase 48h BC, repeat TSB, dietician..."
+                    oninput="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'outstandingTasks', this.value, false)"
+                    class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white" />
+                </div>
+                <div class="flex items-center pt-4">
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-bold text-purple-900">
+                    <input type="checkbox" ${d.seniorReview ? 'checked' : ''}
+                      onchange="WARD_ROUND_MODULE.updateBedDetail('${esc(bed.id)}', 'seniorReview', this.checked, true)"
+                      class="w-4 h-4 rounded text-purple-700" />
+                    <span>Flag for Senior / Consultant Review</span>
+                  </label>
+                </div>
+              </div>
+            ` : ''}
           </div>
         </div>
 
@@ -1139,28 +1181,25 @@
           ` : ''}
         </div>
 
-        <!-- 4. Escalation & Discharge Criteria -->
+        <!-- 4. Escalation & Discharge -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-white border border-rose-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-2">
-            <h4 class="text-sm font-extrabold uppercase tracking-wider text-rose-800">4A. Escalation Triggers (HCU / PICU / Senior)</h4>
+            <h4 class="text-sm font-extrabold uppercase tracking-wider text-rose-800">4A. Escalation Triggers</h4>
             <ul class="list-disc pl-4 space-y-1.5 text-xs text-slate-800">
               ${(p.escalationTriggers || []).map(t => `<li>${esc(t)}</li>`).join('')}
             </ul>
           </div>
           <div class="bg-white border border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-2">
-            <h4 class="text-sm font-extrabold uppercase tracking-wider text-emerald-800">4B. Discharge / Step-Down Criteria</h4>
+            <h4 class="text-sm font-extrabold uppercase tracking-wider text-emerald-800">4B. Discharge Criteria</h4>
             <ul class="list-disc pl-4 space-y-1.5 text-xs text-slate-800">
               ${(p.dischargeCriteria || []).map(c => `<li>${esc(c)}</li>`).join('')}
             </ul>
           </div>
         </div>
 
-        <!-- 5. Guideline Source Hierarchy & Provenance -->
-        <div class="bg-slate-900 text-slate-100 rounded-3xl p-4 sm:p-5 shadow-sm space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-xs font-extrabold uppercase tracking-wider text-teal-300">5. Guideline Source Hierarchy &amp; Provenance (SA Authority First)</h4>
-            <span class="text-[11px] text-slate-400">SI Units Only • Verify local hospital antibiogram</span>
-          </div>
+        <!-- 5. SA Guideline Provenance -->
+        <div class="bg-slate-900 text-slate-100 rounded-3xl p-4 sm:p-5 shadow-sm space-y-2">
+          <h4 class="text-xs font-extrabold uppercase tracking-wider text-teal-300">5. SA Guideline Source Hierarchy &amp; Provenance</h4>
           <div class="space-y-2 text-xs">
             ${(p.references || []).map(ref => `
               <div class="p-3 rounded-2xl bg-slate-800/80 border border-slate-700 space-y-0.5">
@@ -1173,50 +1212,56 @@
           </div>
         </div>
 
-        <div class="flex justify-end">
-          <button type="button" onclick="WARD_ROUND_MODULE.setStage('management', '${esc(bed.id)}')" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold shadow-md">
+        <!-- Bottom Action Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="WARD_ROUND_MODULE.setStage('management', '${esc(bed.id)}')" class="flex-1 sm:flex-none px-5 py-3 rounded-2xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold shadow-md">
             Proceed to Management &amp; Draft Note →
+          </button>
+          <button type="button" onclick="WARD_ROUND_MODULE.markReviewedAndNext('${esc(bed.id)}')" class="flex-1 sm:flex-none px-4 py-3 rounded-2xl border border-emerald-500 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-extrabold">
+            ${nextItem ? ('✓ Mark Reviewed & Next (' + esc(nextItem.bed.bedLabel) + ') →') : '✓ Mark Reviewed & Finish Round'}
           </button>
         </div>
       </div>
     `;
   }
 
-  // ==================== STAGE D: PROCEED TO MANAGEMENT & DRAFT NOTES ====================
-  function renderStageD(state) {
-    const bed = findBed(state, state.activeBedId);
-    if (!bed) return renderStageB(state);
-    const meta = prioritiseBeds([bed])[0];
-    const p = meta.profile;
+  // ==================== STAGE D: MANAGEMENT & DRAFT NOTE ====================
+  function renderManagementView(state, ranked) {
+    const idx = ranked.findIndex(x => x.bed.id === state.activeBedId);
+    const currentItem = idx >= 0 ? ranked[idx] : ranked[0];
+    if (!currentItem) return renderEmptyLaunch(state);
+
+    const bed = currentItem.bed;
+    const p = currentItem.profile;
     const m = bed.management || {};
     const wCheck = validateWeight(bed.weightKg);
-    const draftText = bed.draftNote || generateDraftNote(bed, meta);
+    const draftText = bed.draftNote || generateDraftNote(bed, currentItem);
+    const nextItem = ranked[idx + 1] || null;
 
     return `
-      <div class="space-y-5">
+      <div class="space-y-4">
         <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Stage D • Management &amp; Ward-Round Documentation</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Management &amp; Draft Note • Patient #${idx + 1} of ${ranked.length}</div>
             <h3 class="text-lg font-extrabold text-slate-900">${esc(bed.bedLabel)} — ${esc(bed.diagnosis || p.name)}</h3>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="WARD_ROUND_MODULE.setStage('card', '${esc(bed.id)}')" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">← Rounding Card</button>
-            <button type="button" onclick="WARD_ROUND_MODULE.toggleReviewed('${esc(bed.id)}')" class="px-3 py-2 rounded-xl border ${bed.reviewed ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-300 bg-white text-slate-800'} text-xs font-bold">
-              ${bed.reviewed ? '✓ Marked Reviewed' : 'Mark Reviewed'}
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="WARD_ROUND_MODULE.setStage('card', '${esc(bed.id)}')" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700">← 1. Bedside Workup</button>
+            <button type="button" onclick="WARD_ROUND_MODULE.markReviewedAndNext('${esc(bed.id)}')" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold shadow-sm">
+              ${nextItem ? ('✓ Done & Next (' + esc(nextItem.bed.bedLabel) + ') →') : '✓ Done & View Summary'}
             </button>
-            <button type="button" onclick="WARD_ROUND_MODULE.setStage('prioritised')" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Back to Round Order</button>
           </div>
         </div>
 
-        <!-- Contextual Linked Hub Tools -->
+        <!-- Contextual Calculators -->
         <div class="bg-white border border-teal-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h4 class="text-sm font-extrabold text-slate-900">Contextual Bedside Calculators &amp; Workbenches</h4>
-              <p class="text-xs text-slate-600">Only tools relevant to <strong>${esc(p.name)}</strong> are linked. Weight is auto-passed <strong>only</strong> if valid (0.4–130 kg).</p>
+              <h4 class="text-sm font-extrabold text-slate-900">Linked Bedside Calculators &amp; Workbenches</h4>
+              <p class="text-xs text-slate-600">Only tools relevant to <strong>${esc(p.name)}</strong>. Weight passes automatically only when valid (0.4–130 kg).</p>
             </div>
             <span class="px-2.5 py-1 rounded-full text-xs font-extrabold ${wCheck.valid ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' : 'bg-amber-100 text-amber-950 border border-amber-300'}">
-              ${wCheck.valid ? 'Weight Ready: ' + esc(wCheck.weightKg) + ' kg' : 'Weight Missing — Enter in Calculator'}
+              ${wCheck.valid ? 'Weight Ready: ' + esc(wCheck.weightKg) + ' kg' : 'Weight Missing — Enter in Workup or Calculator'}
             </span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -1234,15 +1279,14 @@
           </div>
         </div>
 
-        <!-- Sub-panel A: Management Workspace -->
+        <!-- Management Workspace -->
         <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
-          <h4 class="text-sm font-extrabold uppercase tracking-wider text-teal-800">A. Structured Management Workspace</h4>
-
+          <h4 class="text-sm font-extrabold uppercase tracking-wider text-teal-800">A. Management Plan</h4>
           ${(p.managementConsiderations && p.managementConsiderations.length) ? `
             <div class="p-3 rounded-2xl bg-teal-50/70 border border-teal-200 space-y-1.5 text-xs">
-              <div class="font-extrabold text-teal-950">SA STG Management Considerations (Tap to add to Plan):</div>
+              <div class="font-extrabold text-teal-950">SA STG Management Considerations (Tap to add):</div>
               <div class="space-y-1.5">
-                ${p.managementConsiderations.map((mc, i) => `
+                ${p.managementConsiderations.map(mc => `
                   <button type="button" onclick="WARD_ROUND_MODULE.appendManagementConsideration('${esc(bed.id)}', this.dataset.txt)" data-txt="${esc(mc)}"
                     class="w-full text-left p-2 rounded-xl bg-white hover:bg-teal-100/70 border border-teal-200 text-slate-800 text-xs transition">
                     <span class="font-extrabold text-teal-700 mr-1">+</span>${esc(mc)}
@@ -1255,66 +1299,48 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div>
               <label class="block font-bold text-slate-700 mb-1">Problem List</label>
-              <input type="text" value="${esc(m.problemList || bed.diagnosis)}" placeholder="Active problems..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'problemList', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <input type="text" value="${esc(m.problemList || bed.diagnosis)}" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'problemList', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Current Status</label>
-              <input type="text" value="${esc(m.status)}" placeholder="Improving / Static / Deteriorating..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'status', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <input type="text" value="${esc(m.status)}" placeholder="Improving / Static / Deteriorating..." oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'status', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Investigation Review</label>
-              <textarea rows="2" placeholder="Results reviewed & pending..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'ixReview', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${esc(m.ixReview)}</textarea>
+              <textarea rows="2" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'ixReview', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${esc(m.ixReview)}</textarea>
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Management Plan</label>
-              <textarea rows="2" placeholder="Fluids, antibiotics, oxygen, feeds..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'plan', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${esc(m.plan)}</textarea>
+              <textarea rows="2" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'plan', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">${esc(m.plan)}</textarea>
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Monitoring Plan</label>
-              <input type="text" value="${esc(m.monitoring)}" placeholder="Obs frequency, HGT, weight, strict I&O..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'monitoring', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <input type="text" value="${esc(m.monitoring)}" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'monitoring', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Outstanding Tasks</label>
-              <input type="text" value="${esc(m.tasks || (bed.details && bed.details.outstandingTasks) || '')}" placeholder="Bloods, consults, caregiver counselling..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'tasks', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <input type="text" value="${esc(m.tasks || (bed.details && bed.details.outstandingTasks) || '')}" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'tasks', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Escalation Plan</label>
-              <input type="text" value="${esc(m.escalation)}" placeholder="Criteria to call registrar / PICU..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'escalation', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <input type="text" value="${esc(m.escalation)}" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'escalation', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <div>
               <label class="block font-bold text-slate-700 mb-1">Review Timeframe</label>
-              <input type="text" value="${esc(m.reviewTimeframe)}" placeholder="e.g., Reassess in 2h / 4h / next morning round"
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'reviewTimeframe', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <input type="text" value="${esc(m.reviewTimeframe)}" placeholder="e.g., Reassess in 2h / 4h" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'reviewTimeframe', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
             <div class="md:col-span-2">
-              <label class="block font-bold text-slate-700 mb-1">Discharge Planning (RtHB, TTOs, Danger Signs, Follow-Up)</label>
-              <input type="text" value="${esc(m.dischargePlan)}" placeholder="Road to Health Booklet check, immunisations, clinic follow-up..."
-                oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'dischargePlan', this.value)"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
+              <label class="block font-bold text-slate-700 mb-1">Discharge Planning (RtHB, TTOs, Follow-Up)</label>
+              <input type="text" value="${esc(m.dischargePlan)}" oninput="WARD_ROUND_MODULE.updateManagementField('${esc(bed.id)}', 'dischargePlan', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white" />
             </div>
           </div>
         </div>
 
-        <!-- Sub-panel B: Draft Today's Notes -->
+        <!-- Draft Clinical Note -->
         <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2">
-              <h4 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">B. Draft Today's Ward-Round Note</h4>
+              <h4 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">B. Draft Today's Note</h4>
               <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 border border-amber-400 text-[10px] font-extrabold">DRAFT — REVIEW BEFORE FILING</span>
             </div>
             <div class="flex flex-wrap items-center gap-2">
@@ -1323,9 +1349,9 @@
               <button type="button" onclick="WARD_ROUND_MODULE.copyDraftNote('${esc(bed.id)}')" class="px-4 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">Copy Plain Text</button>
             </div>
           </div>
-          <p class="text-[11px] text-slate-500">Zero-Invention Rule: Generated strictly from entered data and checked checklist items. Every blank field outputs <code>NOT DOCUMENTED</code>.</p>
-          <textarea rows="18" oninput="WARD_ROUND_MODULE.updateDraftNote('${esc(bed.id)}', this.value)"
-            class="w-full p-3.5 rounded-2xl border border-slate-300 bg-slate-50 font-mono text-xs text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-500">${esc(draftText)}</textarea>
+          <p class="text-[11px] text-slate-500">Zero-Invention Rule: Generated strictly from entered data and checked items. Blank fields output <code>NOT DOCUMENTED</code>.</p>
+          <textarea rows="16" oninput="WARD_ROUND_MODULE.updateDraftNote('${esc(bed.id)}', this.value)"
+            class="w-full p-3.5 rounded-2xl border border-slate-300 bg-slate-50 font-mono text-xs text-slate-900 leading-relaxed">${esc(draftText)}</textarea>
         </div>
       </div>
     `;
@@ -1334,30 +1360,35 @@
   // ==================== MAIN VIEW ====================
   function renderView() {
     const state = loadState();
-    const occupiedCount = state.beds.filter(isBedOccupied).length;
+    const ranked = prioritiseBeds(state.beds, state.prioritisedOrder);
     let bodyHtml = '';
-    if (state.stage === 'prioritised') bodyHtml = renderStageB(state);
-    else if (state.stage === 'card') bodyHtml = renderStageC(state);
-    else if (state.stage === 'management') bodyHtml = renderStageD(state);
-    else bodyHtml = renderStageA(state);
+
+    if (!ranked.length) {
+      bodyHtml = renderEmptyLaunch(state);
+    } else if (state.stage === 'prioritised') {
+      bodyHtml = renderPrioritisedList(state, ranked);
+    } else if (state.stage === 'management') {
+      bodyHtml = renderManagementView(state, ranked);
+    } else {
+      bodyHtml = renderPatientWorkup(state, ranked);
+    }
 
     return `
       <div class="space-y-4">
-        <div class="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="text-[11px] font-bold uppercase tracking-wider text-teal-300">@Work • Paediatric Ward Rounding Engine</div>
-            <h2 class="text-xl font-extrabold tracking-tight">Start Ward Rounds</h2>
-            <p class="text-xs text-slate-300">Fast bed entry (Beds 1–20+) • Two-layer SA clinical prioritisation • Condition rounding cards • Zero-invention SOAP notes.</p>
+        <div class="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white rounded-3xl p-5 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-teal-300">@Work • Ward Rounds</div>
+            <h2 class="text-xl font-extrabold tracking-tight">Active Ward Round</h2>
+            <p class="text-xs text-slate-300">Prioritised by SA paediatric acuity • Complete each patient's age, weight, checklist &amp; SOAP note at the bedside.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="HUB.navigate('dashboard')" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">← @Work Command</button>
-            <button type="button" onclick="WARD_ROUND_MODULE.endRounds()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm">
-              End Rounds / Clear All (${occupiedCount})
-            </button>
+            <button type="button" onclick="WARD_ROUND_MODULE.openPopup()" class="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold shadow-sm">Beds 1–20 Popup</button>
+            <button type="button" onclick="HUB.navigate('dashboard')" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">← @Work</button>
+            <button type="button" onclick="WARD_ROUND_MODULE.endRounds()" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold">End Round</button>
           </div>
         </div>
 
-        ${renderStepper(state)}
+        ${renderQueueStrip(state, ranked)}
         ${bodyHtml}
       </div>
     `;
@@ -1365,6 +1396,10 @@
 
   global.WARD_ROUND_MODULE = {
     renderView,
+    renderPopupHtml,
+    openPopup,
+    closePopup,
+    onPopupDiagnosisInput,
     prioritiseBeds,
     generateDraftNote,
     validateWeight,
@@ -1381,15 +1416,14 @@
     appendManagementConsideration,
     toggleRedFlag,
     toggleDetailsDrawer,
-    toggleShowOnlyOccupied,
     addBed,
     removeBed,
     clearBed,
-    moveBedEntry,
     movePrioritisedBed,
     resetPrioritisedOrder,
     setManualOverrideReason,
     toggleReviewed,
+    markReviewedAndNext,
     toggleChecklistItem,
     setStage,
     startRounds,
