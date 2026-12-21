@@ -10819,6 +10819,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'fluids-dka') root.innerHTML = (window.FLUIDS_DKA_MODULE ? window.FLUIDS_DKA_MODULE.renderView() : '');
       else if (currentView === 'ventilators') root.innerHTML = (window.VENTILATOR_MODULE ? window.VENTILATOR_MODULE.renderView() : '');
       else if (currentView === 'crash-card') root.innerHTML = (window.CRASH_CARD_MODULE ? window.CRASH_CARD_MODULE.renderView() : '');
+      else if (currentView === 'ward-rounds') root.innerHTML = (window.WARD_ROUND_MODULE ? window.WARD_ROUND_MODULE.renderView() : '');
       else if (currentView === 'tox-blood') root.innerHTML = (window.TOX_BLOOD_MODULE ? window.TOX_BLOOD_MODULE.renderView() : '');
       else if (currentView === 'abx-stewardship') root.innerHTML = (window.ABX_STEWARDSHIP_MODULE ? window.ABX_STEWARDSHIP_MODULE.renderView() : '');
       else if (currentView === 'tb-hiv-corner') root.innerHTML = (window.TB_HIV_CORNER_MODULE ? window.TB_HIV_CORNER_MODULE.renderView() : '');
