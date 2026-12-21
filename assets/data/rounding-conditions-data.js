@@ -357,7 +357,7 @@
         'Follow WHO/SA STG 10-Step SAM protocol (Ch 2 Sec 2.4.1): Treat/prevent hypoglycaemia (<3.0 mmol/L), hypothermia, cautious ReSoMal dehydration therapy (shock ONLY: 15 mL/kg over 1h — NEVER rapid 20 mL/kg!), empiric Ampicillin + Gentamicin, F-75 stabilisation → F-100/RUTF.'
       ],
       references: [
-        stgRef('Ch 2, Sec 2.4.1 (Malnutrition, severe acute)', 'Directly stated in SA STG')
+        stgRef('Ch 2, Sec 2.4.1 (Malnutrition, severe acute)', 'Directly stated in SA STG', 'SA STG specifies ReSoMal for SAM dehydration without shock; when commercial ReSoMal is out of stock in Wits/SA public wards, CHBAH 2024 (p. 118) uses Half-Strength Hydrol (Na 43, K 20 mmol/L) at the same cautious rate (5 mL/kg q30min × 2h, then 5–10 mL/kg/h × 10h).')
       ],
       linkedTools: [
         { view: 'growth-bp', tab: 'growth', label: 'WHO Z-Score & MUAC', requiredInputs: 'Sex, Age, Weight, Height, MUAC', units: 'kg, cm' },

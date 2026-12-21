@@ -3,16 +3,50 @@
   'use strict';
 
   const LS_ANTIBIOGRAM = 'mayat_unit_antibiogram_v1';
+  const LS_ROTATION = 'mayat_wits_rotation_v1';
   const LS_FC_MASTERED = 'mayat_chbah_fc_mastered_v1';
 
-  const DEFAULT_ANTIBIOGRAM = {
-    unit: 'CHBAH Paediatrics (Bara)',
-    haiFirstLine: 'Piperacillin-Tazobactam (Tazocin) + Amikacin (Cefepime/Ceftazidime if Tazocin stockout)',
-    mrsaPolicy: 'MRSA uncommon — NO routine empiric Vancomycin; reserve for SSTI, central/PD lines, or prior MRSA.',
-    esblCarbapenem: 'Meropenem 20 mg/kg q8h (40 mg/kg q8h meningitis) only for septic shock, known ESBL, or failed Tazocin + Amikacin.',
-    amsRounds: 'Wed 09:00 Burns (biweekly) • Wed 10:00 Neonatal • Thu 09:00 Haem-Onc • Thu 14:00 Gen Paeds Day-3 Review',
-    keyExts: 'HSCC HIV Clinic ext 8755 • NHLS Micro (IE >5d) ext 8003 • Ward 36A (Inpatient/SAM) vs Ward 39 (Sleepover)'
+  const HOSPITAL_PRESETS = {
+    CHBAH: {
+      code: 'CHBAH',
+      label: 'CHBAH (Bara)',
+      unit: 'CHBAH Paediatrics (Chris Hani Baragwanath)',
+      haiFirstLine: 'Piperacillin-Tazobactam (Tazocin) + Amikacin (Cefepime/Ceftazidime if Tazocin stockout)',
+      mrsaPolicy: 'MRSA uncommon — NO routine empiric Vancomycin; reserve for SSTI, central/PD lines, or prior MRSA.',
+      esblCarbapenem: 'Meropenem 20 mg/kg q8h (40 mg/kg q8h meningitis) only for septic shock, known ESBL, or failed Tazocin + Amikacin.',
+      amsRounds: 'Wed 09:00 Burns (biweekly) • Wed 10:00 Neonatal • Thu 09:00 Haem-Onc • Thu 14:00 Gen Paeds Day-3 Review',
+      keyExts: 'HSCC HIV Clinic ext 8755 • NHLS Micro (IE >5d) ext 8003 • Ward 36A (Inpatient/SAM) vs Ward 39 (Sleepover)'
+    },
+    CMJAH: {
+      code: 'CMJAH',
+      label: 'CMJAH (Joburg Gen)',
+      unit: 'CMJAH Paediatrics (Charlotte Maxeke Johannesburg Academic)',
+      haiFirstLine: 'Piperacillin-Tazobactam + Amikacin (verify local PICU/NICU ESBL antibiogram)',
+      mrsaPolicy: 'Add Vancomycin for suspected CLABSI, SSTI, MRSA colonisation, or severe septic shock per CMJAH ID.',
+      esblCarbapenem: 'Meropenem 20–40 mg/kg q8h for septic shock, known ESBL Klebsiella/Acinetobacter, or failed 1st-line HAI.',
+      amsRounds: 'CMJAH Paed ID / NICU / PICU AMS Stewardship Rounds (confirm weekly unit timetable)',
+      keyExts: 'CMJAH Paediatric Cardiology & Cardiothoracic Surgery • Subspecialty PICU/NICU • Confirm local ward extensions'
+    },
+    RMMCH: {
+      code: 'RMMCH',
+      label: 'RMMCH (Rahima Moosa)',
+      unit: 'RMMCH Paediatrics (Rahima Moosa Mother & Child Hospital)',
+      haiFirstLine: 'Piperacillin-Tazobactam + Amikacin (or unit LONS protocol per RMMCH NICU antibiogram)',
+      mrsaPolicy: 'Reserve Vancomycin for central lines, SSTI, or culture-confirmed MRSA/CoNS.',
+      esblCarbapenem: 'Meropenem 20–40 mg/kg q8h for septic shock, ESBL outbreak, or failed 1st-line HAI; discuss with Paed ID.',
+      amsRounds: 'RMMCH Neonatal & General Paediatrics Weekly AMS Review (editable below)',
+      keyExts: 'High-volume Neonatal / Maternal-Child referral hub • Escalate tertiary PICU / surgical cases to CMJAH / NMCH / WDGMC'
+    }
   };
+  const DEFAULT_ANTIBIOGRAM = HOSPITAL_PRESETS.CHBAH;
+
+  function loadRotation() {
+    try {
+      const r = localStorage.getItem(LS_ROTATION);
+      if (r && HOSPITAL_PRESETS[r]) return r;
+    } catch (_) {}
+    return 'CHBAH';
+  }
 
   // Pure, testable clinical calculation engine with hard-wired safety guardrails
   const CALC_ENGINE = {
@@ -341,12 +375,14 @@
     return window.HUB_CHBAH_2024 || { meta: {}, sources: [], protocols: [], protocol_updates: [], reference_tables: {}, mcqs: [], flashcards: [] };
   }
 
-  function loadAntibiogram() {
+  function loadAntibiogram(rotCode) {
+    const rot = rotCode || loadRotation();
+    const base = HOSPITAL_PRESETS[rot] || DEFAULT_ANTIBIOGRAM;
     try {
-      const raw = localStorage.getItem(LS_ANTIBIOGRAM);
-      if (raw) return Object.assign({}, DEFAULT_ANTIBIOGRAM, JSON.parse(raw));
+      const raw = localStorage.getItem(LS_ANTIBIOGRAM + '_' + rot) || (rot === 'CHBAH' ? localStorage.getItem(LS_ANTIBIOGRAM) : null);
+      if (raw) return Object.assign({}, base, JSON.parse(raw));
     } catch (_) {}
-    return Object.assign({}, DEFAULT_ANTIBIOGRAM);
+    return Object.assign({}, base);
   }
 
   function loadMastered() {
@@ -438,23 +474,40 @@
         </div>
       `;
     }
+    const activeRot = loadRotation();
     return `
-      <div class="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <div class="flex items-center gap-2">
-            <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-extrabold uppercase">My Unit Antibiogram</span>
-            <span class="text-sm font-extrabold text-slate-900">${esc(abg.unit)}</span>
+      <div class="rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-amber-600 text-white text-[10px] font-extrabold uppercase">Wits Circuit Rotation</span>
+            <div class="inline-flex items-center rounded-xl border border-amber-300 bg-white p-0.5 text-[11px] font-extrabold" role="group" aria-label="Wits Hospital Rotation">
+              ${['CHBAH', 'CMJAH', 'RMMCH'].map(code => `
+                <button type="button" onclick="CHBAH_MODULE.setRotation('${code}')"
+                  class="px-2.5 py-1 rounded-lg transition ${activeRot === code ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-700 hover:bg-amber-50'}">
+                  ${code}
+                </button>
+              `).join('')}
+            </div>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-900">${esc(abg.unit)}</span>
           </div>
           <button type="button" onclick="CHBAH_MODULE.toggleEditAbg(true)" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-extrabold hover:bg-amber-100">
-            ✏️ Switch Unit (CHBAH / CMJAH / RMMCH)
+            ✏️ Edit ${activeRot} Antibiogram
           </button>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1 text-xs text-slate-800">
           <div><strong>HAI 1st-Line:</strong> ${esc(abg.haiFirstLine)}</div>
           <div><strong>MRSA Policy:</strong> ${esc(abg.mrsaPolicy)}</div>
           <div><strong>ESBL/Carbapenem:</strong> ${esc(abg.esblCarbapenem)}</div>
-          <div><strong>AMS Rounds:</strong> ${esc(abg.amsRounds)}</div>
+          <div><strong>AMS Rounds:</strong> ${activeRot === 'CHBAH' ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] mr-1">CHBAH-Specific</span>' : ''}${esc(abg.amsRounds)}</div>
           <div class="md:col-span-2 text-slate-700"><strong>Extensions &amp; Flow:</strong> ${esc(abg.keyExts)}</div>
+        </div>
+        <div class="pt-2 border-t border-amber-200/80 flex flex-wrap items-center gap-2 text-[11px] text-slate-800">
+          <span class="px-2 py-0.5 rounded bg-slate-900 text-teal-300 font-extrabold text-[10px] uppercase">Wits Quaternary Pathways</span>
+          <span><strong>Liver Transplant / PALF:</strong> WDGMC Paediatric Hepatology</span>
+          <span>•</span>
+          <span><strong>Cardiac Surgery / Cath:</strong> CMJAH / NMCH Paediatric Cardiology</span>
+          <span>•</span>
+          <span><strong>Quaternary NICU/PICU:</strong> CHBAH / CMJAH / NMCH Referral Line</span>
         </div>
       </div>
     `;
@@ -514,7 +567,7 @@
                       <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 mb-1.5">Clinical Protocol &amp; Exact Dosing</div>
                       <ul class="space-y-1.5 list-disc pl-5">
                         ${item.key_rules.map(r => {
-                          const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)/i.test(r);
+                          const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|CHBAH AMS Rounds/i.test(r);
                           const badge = isChbahOnly ? '<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] align-middle" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : '';
                           return `<li class="leading-relaxed">${badge}${linkCite(r)}</li>`;
                         }).join('')}
@@ -1059,21 +1112,34 @@
       rerender();
     },
     toggleEditAbg(val) { state.editingAbg = !!val; rerender(); },
+    setRotation(code) {
+      if (!HOSPITAL_PRESETS[code]) return;
+      try { localStorage.setItem(LS_ROTATION, code); } catch (_) {}
+      state.editingAbg = false;
+      rerender();
+    },
+    getRotation() { return loadRotation(); },
     saveAntibiogram() {
+      const rot = loadRotation();
+      const base = HOSPITAL_PRESETS[rot] || DEFAULT_ANTIBIOGRAM;
       const obj = {
-        unit: (document.getElementById('abgUnit') || {}).value || DEFAULT_ANTIBIOGRAM.unit,
-        haiFirstLine: (document.getElementById('abgHai') || {}).value || DEFAULT_ANTIBIOGRAM.haiFirstLine,
-        mrsaPolicy: (document.getElementById('abgMrsa') || {}).value || DEFAULT_ANTIBIOGRAM.mrsaPolicy,
-        esblCarbapenem: (document.getElementById('abgEsbl') || {}).value || DEFAULT_ANTIBIOGRAM.esblCarbapenem,
-        amsRounds: (document.getElementById('abgRounds') || {}).value || DEFAULT_ANTIBIOGRAM.amsRounds,
-        keyExts: (document.getElementById('abgExts') || {}).value || DEFAULT_ANTIBIOGRAM.keyExts
+        unit: (document.getElementById('abgUnit') || {}).value || base.unit,
+        haiFirstLine: (document.getElementById('abgHai') || {}).value || base.haiFirstLine,
+        mrsaPolicy: (document.getElementById('abgMrsa') || {}).value || base.mrsaPolicy,
+        esblCarbapenem: (document.getElementById('abgEsbl') || {}).value || base.esblCarbapenem,
+        amsRounds: (document.getElementById('abgRounds') || {}).value || base.amsRounds,
+        keyExts: (document.getElementById('abgExts') || {}).value || base.keyExts
       };
-      try { localStorage.setItem(LS_ANTIBIOGRAM, JSON.stringify(obj)); } catch (_) {}
+      try { localStorage.setItem(LS_ANTIBIOGRAM + '_' + rot, JSON.stringify(obj)); } catch (_) {}
       state.editingAbg = false;
       rerender();
     },
     resetAntibiogram() {
-      try { localStorage.removeItem(LS_ANTIBIOGRAM); } catch (_) {}
+      const rot = loadRotation();
+      try {
+        localStorage.removeItem(LS_ANTIBIOGRAM + '_' + rot);
+        if (rot === 'CHBAH') localStorage.removeItem(LS_ANTIBIOGRAM);
+      } catch (_) {}
       state.editingAbg = false;
       rerender();
     }

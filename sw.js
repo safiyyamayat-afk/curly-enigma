@@ -74,6 +74,7 @@ const CORE_PRECACHE = [
   './assets/js/ward-beds-module.js?v=35.0',
   './assets/data/rounding-conditions-data.js?v=35.0',
   './assets/js/ward-round-module.js?v=35.0',
+  './assets/js/wits-hod-module.js?v=35.0',
   './assets/data/hub-lab-ddx.js?v=35.0',
   './assets/data/hub-easy-paeds-pathophys.js?v=35.0',
   './assets/data/hub-study-guide-v29.js?v=35.0',

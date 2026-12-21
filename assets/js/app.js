@@ -3066,10 +3066,18 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <button type="button" onclick="HUB.setOsceMode('stations')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'stations' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'}">3. Timed Practice (${CURATED.osce_stations.length})</button>
           <button type="button" onclick="HUB.setOsceMode('wits')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'wits' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'}">4. Wits Exam (Dangor)</button>
           <button type="button" onclick="HUB.setOsceMode('voice-sim')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'voice-sim' ? 'bg-rose-700 text-white' : 'text-rose-700 bg-rose-50 hover:bg-rose-100'}">5. Voice/Timer Simulator (35m / 8m)</button>
+          <button type="button" onclick="HUB.setOsceMode('viva-traps')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'viva-traps' ? 'bg-amber-600 text-white' : 'text-amber-900 bg-amber-50 hover:bg-amber-100'}">6. Viva Traps (6 Topics)</button>
+          <button type="button" onclick="HUB.setOsceMode('spikes-longcase')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'spikes-longcase' ? 'bg-indigo-700 text-white' : 'text-indigo-800 bg-indigo-50 hover:bg-indigo-100'}">7. SPIKES &amp; Long-Case</button>
         </div>
       `;
       if (activeOsceMode === 'voice-sim') {
         return `<div class="space-y-5 fade-in">${modeSwitch}${renderVoiceTimerSim()}</div>`;
+      }
+      if (activeOsceMode === 'viva-traps') {
+        return `<div class="space-y-5 fade-in">${modeSwitch}${window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderVivaTraps() : ''}</div>`;
+      }
+      if (activeOsceMode === 'spikes-longcase') {
+        return `<div class="space-y-5 fade-in">${modeSwitch}${window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderSpikesAndLongCase() : ''}</div>`;
       }
       if (activeOsceMode === 'approach' && cca) {
         return `
@@ -6133,6 +6141,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
           </div>
 
+          ${window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderProcedureConsentCard() : ''}
+
           <!-- Modular Procedures & Imaging Switcher (Extensible for Echo, X-Rays, Procedures) -->
           <div class="flex flex-wrap gap-2">
             ${mods.map(m => `
@@ -8341,12 +8351,18 @@ create policy "Users manage own progress only"
         { id: 'systematic', label: 'Systematic Exam (4A–4F)' },
         { id: 'presentations', label: '98 Presenting Complaints' },
         { id: 'scenarios', label: '33 Scenarios & 13 OSCEs' },
-        { id: 'ward', label: 'Ward Rounds, Emergencies & Labs' }
+        { id: 'ward', label: 'Ward Rounds, Emergencies & Labs' },
+        { id: 'consultant-pearls', label: 'SA Consultant Ward Pearls (15)' },
+        { id: 'childrens-act', label: 'Children’s Act & HEADSS' }
       ];
 
       let bodyHtml = '';
 
-      if (bmTab === 'safety') {
+      if (bmTab === 'consultant-pearls') {
+        bodyHtml = window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderConsultantPearlsCard() : '';
+      } else if (bmTab === 'childrens-act') {
+        bodyHtml = window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderChildrensActCard() : '';
+      } else if (bmTab === 'safety') {
         bodyHtml = `<div id="safetyTriageInlineHost">${window.SAFETY_TRIAGE_MODULE ? window.SAFETY_TRIAGE_MODULE.renderInlineWidget() : '<div class="p-6 text-sm text-slate-600">Loading Safety &amp; Triage Drills…</div>'}</div>`;
       } else if (bmTab === 'antifreeze') {
         const af = M.antiFreeze;

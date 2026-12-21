@@ -133,7 +133,9 @@
       { id: 'burns', label: '1. Paediatric Burns' },
       { id: 'nai-pep', label: '2. NAI & Sexual Assault PEP' },
       { id: 'arf-kawasaki', label: '3. ARF/RHD & Kawasaki' },
-      { id: 'pain-sedation', label: '4. Pain & Sedation' }
+      { id: 'pain-sedation', label: '4. Pain & Sedation' },
+      { id: 'palliative', label: '5. Palliative & EoL (PatchSA)' },
+      { id: 'childrens-act', label: '6. Children’s Act & HEADSS' }
     ];
 
     const d = calcProtocolsDoses(state.weightKg);
@@ -261,6 +263,10 @@
           </div>
         </div>
       `;
+    } else if (state.activeTab === 'palliative') {
+      body = window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderPalliativeCard() : '<div class="p-4 text-xs text-slate-600">Loading Palliative Care Bundle…</div>';
+    } else if (state.activeTab === 'childrens-act') {
+      body = window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderChildrensActCard() : '<div class="p-4 text-xs text-slate-600">Loading Children’s Act Quick Card…</div>';
     } else if (state.activeTab === 'arf-kawasaki') {
       const arf = data.arfKawasaki.arf || data.arfKawasaki.jonesHighRiskSA;
       const kaw = data.arfKawasaki.kawasaki;

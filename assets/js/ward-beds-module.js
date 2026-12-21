@@ -534,6 +534,8 @@
     const bedCards = beds.length
       ? beds.map(b => {
           const isAct = active && b.id === active.id;
+          const ageHrs = b.updatedAt ? ((Date.now() - Date.parse(b.updatedAt)) / 3600000) : 0;
+          const isStale = Number.isFinite(ageHrs) && ageHrs >= 48;
           const flagBadges = (b.flags || []).map(fl => {
             const c = fl === 'SAM' ? 'bg-rose-100 text-rose-800 border-rose-300' : (fl === 'Renal' ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-teal-100 text-teal-900 border-teal-300');
             return `<span class="px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${c}">${esc(fl)}</span>`;
@@ -546,6 +548,7 @@
                     <span class="font-extrabold text-sm text-slate-900">${esc(b.bed)}</span>
                     <span class="text-xs font-semibold text-slate-600">${esc(b.initials)}</span>
                     ${isAct ? '<span class="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-bold">ACTIVE</span>' : ''}
+                    ${isStale ? `<button type="button" onclick="if(confirm('POPIA Hygiene: Discharge stale bed ${esc(b.bed)} (${esc(b.initials)}, >48h old)?')) WARD_BEDS_MODULE.deleteBed('${esc(b.id)}')" class="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-400 text-amber-950 hover:bg-amber-200 text-[10px] font-extrabold transition" title="Saved bed is older than 48 hours — tap to discharge for POPIA hygiene">Stale Bed (&gt;48h) — Discharge?</button>` : ''}
                   </div>
                   <div class="text-xs font-bold text-teal-800 mt-0.5">${b.weightKg != null ? b.weightKg + ' kg' : 'Wt needed'} • ${b.ageVal} ${b.ageUnit}${b.heightCm ? ' • ' + b.heightCm + ' cm' : ''}</div>
                 </div>
