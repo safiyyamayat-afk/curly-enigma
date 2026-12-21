@@ -331,6 +331,10 @@
       'Escalation Plan: ' + valOrND(m.escalation),
       'Review Timeframe: ' + valOrND(m.reviewTimeframe),
       'Discharge Planning: ' + valOrND(m.dischargePlan),
+      '--- Live Dynamic Snapshot ---',
+      'Subtype / Lesion: ' + valOrND(bed.subtypeId),
+      'Live Vitals/Inputs: ' + (Object.keys(bed.dynamicInputs || {}).filter(k => String(bed.dynamicInputs[k] || '').trim()).map(k => k + '=' + bed.dynamicInputs[k]).join(', ') || 'NOT DOCUMENTED'),
+      'Discharge Gate: ' + (function () { try { const ev = evaluateCondition(bed, profile); return ev.dischargeGate.hardLocked ? ('HARD SAFETY LOCK — ' + ev.dischargeGate.blockersRemaining + ' blockers') : (ev.dischargeGate.ready ? 'MEETS DISCHARGE CRITERIA' : ('NOT READY — ' + ev.dischargeGate.blockersRemaining + ' blockers')); } catch (_) { return 'NOT DOCUMENTED'; } })(),
       '===================================='
     ];
     return lines.join('\n');
@@ -958,6 +962,779 @@
     `;
   }
 
+
+  // ==================== v35.4 DYNAMIC SUBTYPE-AWARE ENGINE (SA STG-FIRST + LIVE OPTIMISATION & DISCHARGE GATE) ====================
+  const UNIVERSAL_SA_DISCHARGE_CHECKS = [
+    { id: 'u_rthb', label: 'SA Road to Health Booklet (RtHB) & EPI-SA immunisations checked/updated' },
+    { id: 'u_hiv_tb', label: 'HIV & TB exposure/status addressed and documented' },
+    { id: 'u_teachback', label: 'Caregiver syringe/medication dosing & danger-signs teach-back confirmed' },
+    { id: 'u_social', label: 'Social vulnerability / CSG or CDG grant & safe home checked' },
+    { id: 'u_followup', label: 'Follow-up date, clinic referral & discharge meds confirmed' }
+  ];
+
+  const DYNAMIC_FIELD_DEFS = {
+    spo2: { label: 'SpO₂ (%)', type: 'number', step: '1', placeholder: 'e.g. 94' },
+    rr: { label: 'RR (/min)', type: 'number', step: '1', placeholder: 'e.g. 38' },
+    hr: { label: 'HR (/min)', type: 'number', step: '1', placeholder: 'e.g. 132' },
+    temp: { label: 'Temp (°C)', type: 'number', step: '0.1', placeholder: 'e.g. 37.8' },
+    hgt: { label: 'HGT / BG (mmol/L)', type: 'number', step: '0.1', placeholder: 'e.g. 5.4' },
+    crt: { label: 'CRT (sec)', type: 'number', step: '0.5', placeholder: 'e.g. 2' },
+    gcs: { label: 'GCS (3–15)', type: 'number', step: '1', placeholder: 'e.g. 15' },
+    bp: { label: 'BP (mmHg)', type: 'text', placeholder: 'e.g. 95/60' },
+    o2Mode: { label: 'O₂ / Support Mode', type: 'select', options: ['Room Air (RA)', 'Nasal Prongs (NP)', 'Face Mask / NRM', 'Airvo 2 HFNC', 'nCPAP / BiPAP', 'Intubated / MV'] },
+    fio2: { label: 'FiO₂ (%) / Flow (L/min)', type: 'text', placeholder: 'e.g. 40% or 12 L/min' },
+    currentAbx: { label: 'Current Antibiotic', type: 'text', placeholder: 'e.g. Amp+Gent / Co-amox' },
+    abxHours: { label: 'Hours on IV Abx', type: 'number', step: '1', placeholder: 'e.g. 48' },
+    hivStatus: { label: 'HIV Status', type: 'select', options: ['Unknown', 'Negative / Unexposed', 'HIV-Exposed (HEU)', 'HIV-Positive on ART', 'HIV-Positive (Not on ART)'] },
+    asymmetry: { label: 'Asymmetric Air Entry / Dullness', type: 'select', options: ['No', 'Yes'] },
+    apnoeas: { label: 'Apnoeas Present', type: 'select', options: ['No', 'Yes'] },
+    feedIntake: { label: 'Oral Feed Intake', type: 'select', options: ['>75%', '50–75%', '<50%', 'NGT', 'IV Fluids Only'] },
+    unnecessaryMeds: { label: 'On SABA / Steroids / Abx?', type: 'select', options: ['No', 'Yes — Review to Stop'] },
+    speechWob: { label: 'Speech / WOB', type: 'select', options: ['Sentences (Mild)', 'Phrases (Mod)', 'Words (Severe)', 'Silent Chest / Exhausted'] },
+    sabaSpacing: { label: 'Salbutamol Spacing', type: 'select', options: ['q4h', 'q3–4h', 'q2h', 'q1h', 'q20m', 'Continuous'] },
+    ipratropium: { label: 'Ipratropium Given?', type: 'select', options: ['No', 'Yes'] },
+    steroidMode: { label: 'Steroid Given', type: 'select', options: ['None', 'PO Prednisone', 'IV Hydrocortisone'] },
+    mgso4Given: { label: 'IV MgSO₄ Given?', type: 'select', options: ['No', 'Yes'] },
+    potassium: { label: 'K⁺ (mmol/L)', type: 'number', step: '0.1', placeholder: 'e.g. 3.8' },
+    sodium: { label: 'Na⁺ (mmol/L)', type: 'number', step: '1', placeholder: 'e.g. 140' },
+    ph: { label: 'Venous/Art pH', type: 'number', step: '0.01', placeholder: 'e.g. 7.18' },
+    ketones: { label: 'Ketones (mmol/L)', type: 'number', step: '0.1', placeholder: 'e.g. 3.2' },
+    gaWks: { label: 'GA (wks)', type: 'number', step: '1', placeholder: 'e.g. 38' },
+    pnaHours: { label: 'PNA (hours)', type: 'number', step: '1', placeholder: 'e.g. 48' },
+    tsb: { label: 'Current TSB (µmol/L)', type: 'number', step: '1', placeholder: 'e.g. 265' },
+    priorTsb: { label: 'Prior TSB (µmol/L)', type: 'number', step: '1', placeholder: 'e.g. 220' },
+    conjPct: { label: 'Conjugated %', type: 'number', step: '1', placeholder: 'e.g. 5' },
+    photoLevel: { label: 'Phototherapy', type: 'select', options: ['None', 'Single', 'Double', 'Triple'] },
+    wtLossPct: { label: '% Weight Loss', type: 'number', step: '0.5', placeholder: 'e.g. 6.5' },
+    bindSigns: { label: 'BIND / Neuro Signs?', type: 'select', options: ['No', 'Yes'] },
+    paleStools: { label: 'Pale Stools?', type: 'select', options: ['No', 'Yes'] },
+    cultureStatus: { label: 'Culture / LP Status', type: 'select', options: ['Pending', 'Negative 48h', 'Positive', 'Not Sent'] },
+    dehydration: { label: 'Dehydration Grade', type: 'select', options: ['None (Plan A)', 'Some (Plan B)', 'Severe (Plan C)', 'Shock'] },
+    samPresent: { label: 'SAM Present?', type: 'select', options: ['No', 'Yes'] },
+    currentFluid: { label: 'Current Fluid Mode', type: 'text', placeholder: 'e.g. ORS / RL / 5% DW' },
+    bloodyStool: { label: 'Bloody Stools?', type: 'select', options: ['No', 'Yes'] },
+    zincGiven: { label: 'Zinc Given?', type: 'select', options: ['No', 'Yes'] },
+    oedema: { label: 'Oedema Grade', type: 'select', options: ['None', '+', '++', '+++'] },
+    muac: { label: 'MUAC (cm)', type: 'number', step: '0.1', placeholder: 'e.g. 10.8' },
+    hb: { label: 'Hb (g/dL)', type: 'number', step: '0.1', placeholder: 'e.g. 6.8' },
+    samPhase: { label: 'SAM Phase', type: 'select', options: ['Stabilisation (F-75)', 'Transition', 'Rehabilitation (F-100/RUTF)'] },
+    hydrationMode: { label: 'Rehydration Mode', type: 'select', options: ['ReSoMal / Oral', 'Half-strength Hydrol', 'NGT', 'IV Bolus (Check Lock!)'] },
+    hrRrRising: { label: 'HR +25 or RR +5 on Fluids?', type: 'select', options: ['No', 'Yes'] },
+    onIron: { label: 'Currently on Iron?', type: 'select', options: ['No', 'Yes'] },
+    hivTbStatus: { label: 'HIV / TB Status', type: 'select', options: ['Unknown', 'Negative', 'HIV+ / TB Screen Done', 'On TB Rx / ART'] },
+    inr: { label: 'INR', type: 'number', step: '0.1', placeholder: 'e.g. 2.1' },
+    heGrade: { label: 'HE Grade', type: 'select', options: ['0 (None)', 'I', 'II', 'III', 'IV'] },
+    fluidPct: { label: 'Fluid Rate (% Maint)', type: 'number', step: '5', placeholder: 'e.g. 80' },
+    activeBleeding: { label: 'Active Bleeding?', type: 'select', options: ['No', 'Yes'] },
+    wdgmcContacted: { label: 'WDGMC Transplant Called?', type: 'select', options: ['No', 'Yes'] },
+    liverSpan: { label: 'Liver Span (cm below RCM)', type: 'number', step: '0.5', placeholder: 'e.g. 4' },
+    scr: { label: 'Current SCr (µmol/L)', type: 'number', step: '1', placeholder: 'e.g. 95' },
+    baselineScr: { label: 'Baseline SCr (µmol/L)', type: 'number', step: '1', placeholder: 'e.g. 32' },
+    heightCm: { label: 'Height / Length (cm)', type: 'number', step: '0.5', placeholder: 'e.g. 85' },
+    uop: { label: 'Urine Output (mL/kg/h)', type: 'number', step: '0.1', placeholder: 'e.g. 0.4' },
+    albumin: { label: 'Albumin (g/L)', type: 'number', step: '1', placeholder: 'e.g. 16' },
+    volumeStatus: { label: 'Volume Status', type: 'select', options: ['Euvolaemic', 'Depleted', 'Overloaded / Oedema'] },
+    specimenMethod: { label: 'Urine Collection', type: 'select', options: ['Clean Catch', 'Catheter', 'SPA', 'Urine Bag (Invalid!)'] },
+    toxicVomiting: { label: 'Toxic / Vomiting?', type: 'select', options: ['No', 'Yes'] },
+    rashDay: { label: 'Day of Rash', type: 'number', step: '1', placeholder: 'e.g. 2' },
+    stridor: { label: 'Stridor at Rest?', type: 'select', options: ['No', 'Yes'] },
+    eyeSigns: { label: 'Corneal / Eye Signs?', type: 'select', options: ['No', 'Yes'] },
+    vitADoses: { label: 'Vit A Doses Given', type: 'select', options: ['0', '1', '2'] },
+    nmcDone: { label: 'NMC Notification Done?', type: 'select', options: ['No', 'Yes'] },
+    tbRegimen: { label: 'TB Regimen', type: 'select', options: ['None', 'RHZ (4m SHINE)', 'RHZE', 'RHZEth (TBM)', 'DR-TB'] },
+    onDtg: { label: 'On Dolutegravir (DTG)?', type: 'select', options: ['No', 'Yes — OD', 'Yes — BD (Rif Adjusted)'] },
+    altVal: { label: 'ALT (U/L)', type: 'number', step: '1', placeholder: 'e.g. 38' },
+    tddPerKg: { label: 'Current TDD (U/kg/d)', type: 'number', step: '0.1', placeholder: 'e.g. 0.7' },
+    hypoEpisodes: { label: 'Hypo Episodes (<4 mmol/L)?', type: 'select', options: ['No', 'Yes'] },
+    illnessPresent: { label: 'Intercurrent Illness?', type: 'select', options: ['No', 'Yes'] },
+    benzoCount: { label: 'Benzodiazepine Doses Given', type: 'select', options: ['0', '1', '2', '≥3'] },
+    gmfcs: { label: 'GMFCS Level', type: 'select', options: ['I', 'II', 'III', 'IV', 'V'] },
+    cpTrigger: { label: 'Admission Trigger', type: 'select', options: ['Aspiration Pneumonia', 'Breakthrough Seizures', 'Status Dystonicus', 'GORD / Constipation', 'Nutrition / FTT'] },
+    swallowSafety: { label: 'Swallow / Feeding', type: 'select', options: ['Safe Oral', 'NGT', 'PEG'] },
+    cdgActive: { label: 'CDG Grant Active?', type: 'select', options: ['No', 'Pending', 'Yes'] },
+    t21Reason: { label: 'Admission Reason', type: 'select', options: ['LRTI / OSA', 'CCF / AVSD', 'Neonatal Check', 'GI / Duodenal / Hirschsprung'] },
+    echoDone: { label: 'Echo Done?', type: 'select', options: ['No', 'Booked', 'Yes'] },
+    tshDone: { label: 'TSH / fT4 Checked?', type: 'select', options: ['No', 'Yes'] },
+    fbcDone: { label: 'FBC / TMD Checked?', type: 'select', options: ['No', 'Yes'] },
+    mcv: { label: 'MCV (fL)', type: 'number', step: '1', placeholder: 'e.g. 64' },
+    wcc: { label: 'WCC (×10⁹/L)', type: 'number', step: '0.1', placeholder: 'e.g. 8.5' },
+    anaemiaSymptoms: { label: 'Anaemia Symptoms', type: 'select', options: ['Well / Compensated', 'Tachycardia / CCF', 'Hypoxia / Shock'] },
+    ironDose: { label: 'Elemental Iron (mg/kg/d)', type: 'number', step: '0.5', placeholder: 'e.g. 3' },
+    cowsMilk: { label: 'Cow’s Milk >500 mL/d?', type: 'select', options: ['No', 'Yes'] },
+    feverDays: { label: 'Days of Fever', type: 'number', step: '1', placeholder: 'e.g. 6' },
+    kdCriteria: { label: 'KD Criteria Count', type: 'select', options: ['<4 (Incomplete Check)', '4/5', '5/5'] },
+    ivigStatus: { label: 'IVIG 2 g/kg Status', type: 'select', options: ['Not yet', 'Running', 'Done', 'Refractory Fever >36h'] },
+    aspirinMode: { label: 'Aspirin Dose Tier', type: 'select', options: ['None', 'High (30–50 mg/kg/d)', 'Low (3–5 mg/kg/d)'] },
+    safePlaceConfirmed: { label: 'Safe Place Confirmed (SW/DSD)?', type: 'select', options: ['No', 'Yes'] },
+    hoursSinceAssault: { label: 'Hours Since Assault', type: 'number', step: '1', placeholder: 'e.g. 18' },
+    hivPepStarted: { label: 'HIV PEP Started (<72h)?', type: 'select', options: ['No', 'Yes', 'Not Indicated'] },
+    form22Done: { label: 'Form 22 (Sec 110) Done?', type: 'select', options: ['No', 'Yes'] },
+    j88Done: { label: 'J88 (Sec 54) Done?', type: 'select', options: ['No', 'Yes', 'N/A'] },
+    swInvolved: { label: 'SW / DSD / TCC Involved?', type: 'select', options: ['No', 'Yes'] },
+    tbsaPct: { label: '% TBSA Burn', type: 'number', step: '1', placeholder: 'e.g. 15' },
+    hoursSinceBurn: { label: 'Hours Since Burn', type: 'number', step: '0.5', placeholder: 'e.g. 2' },
+    currentMedsText: { label: 'Current Meds & Dosages', type: 'text', placeholder: 'Drug, dose, spacing, day' }
+  };
+
+  function numVal(v) {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Number(String(v).replace(',', '.').trim());
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function ageInMonths(bed) {
+    const a = numVal(bed.age);
+    if (a === null) return null;
+    const u = String(bed.ageUnit || 'm').toLowerCase();
+    if (u.startsWith('y')) return a * 12;
+    if (u.startsWith('w')) return a / 4.345;
+    if (u.startsWith('d')) return a / 30.4375;
+    return a;
+  }
+
+  function lookupStgSection(sectionId) {
+    if (!sectionId || typeof global === 'undefined') return null;
+    const stg = global.HUB_STG_EML;
+    if (!stg || !Array.isArray(stg.sections)) return null;
+    return stg.sections.find(s => s.id === sectionId) || null;
+  }
+
+  function lookupFormularyDrug(nameQuery) {
+    if (!nameQuery || typeof global === 'undefined') return null;
+    const f = global.HUB_DOSING_FORMULARY;
+    if (!f || !Array.isArray(f.drugs)) return null;
+    const q = String(nameQuery).toLowerCase();
+    return f.drugs.find(dr => String(dr.name || '').toLowerCase().includes(q)) || null;
+  }
+
+  function requireWeightStrict(val) {
+    if (typeof global !== 'undefined' && global.HUB_CALC && typeof global.HUB_CALC.requireWeight === 'function') {
+      const r = global.HUB_CALC.requireWeight(val, 0.4, 130);
+      return r.valid
+        ? { valid: true, weightKg: r.weightKg }
+        : { valid: false, error: 'Enter weight (0.4–130 kg) to calculate exact doses' };
+    }
+    const w = validateWeight(val);
+    return w.valid
+      ? { valid: true, weightKg: w.weightKg }
+      : { valid: false, error: 'Enter weight (0.4–130 kg) to calculate exact doses' };
+  }
+
+  function hollidaySegarDay(kg) {
+    if (kg <= 10) return kg * 100;
+    if (kg <= 20) return 1000 + (kg - 10) * 50;
+    return 1500 + (kg - 20) * 20;
+  }
+
+  function evaluateCondition(bed, profile) {
+    const schema = (profile && profile.dynamicSchema) || {};
+    const dyn = bed.dynamicInputs || {};
+    const subtypes = Array.isArray(schema.subtypes) ? schema.subtypes : [];
+    const activeSubtypeId = bed.subtypeId || (subtypes[0] ? subtypes[0].id : '');
+    const activeSubtype = subtypes.find(s => s.id === activeSubtypeId) || subtypes[0] || null;
+    const stgSectionId = (activeSubtype && activeSubtype.sectionId) || schema.sectionId || null;
+    const stgBadge = (activeSubtype && activeSubtype.stgBadge) || schema.stgBadge || 'Tertiary / Educational Interpretation — Verify in SA STG Explorer';
+    const stgSectionObj = lookupStgSection(stgSectionId);
+    const varianceNote = schema.varianceNote || '';
+
+    const wRes = requireWeightStrict(bed.weightKg);
+    const kg = wRes.valid ? wRes.weightKg : null;
+    const ageM = ageInMonths(bed);
+    const isNeonate = ageM !== null && ageM <= 1.0;
+
+    const vitalFlags = [];
+    const doseLines = [];
+    const optimisations = [];
+
+    const addOpt = (title, detail, severity, opts) => {
+      const o = opts || {};
+      optimisations.push({
+        title,
+        detail,
+        severity: severity || 'INFO',
+        stgRef: o.stgRef || stgBadge,
+        sectionId: o.sectionId !== undefined ? o.sectionId : stgSectionId,
+        varianceNote: o.varianceNote || '',
+        addToPlanText: o.addToPlanText || (title + ': ' + detail)
+      });
+    };
+
+    const addDose = (drug, calcText, note, formularyQuery) => {
+      const fm = formularyQuery ? lookupFormularyDrug(formularyQuery) : null;
+      const capTag = fm && fm.renalAdjust ? ' • Renal adjust' : '';
+      doseLines.push({ drug, calcText, note: (note || '') + capTag });
+    };
+
+    const spo2 = numVal(dyn.spo2);
+    const rr = numVal(dyn.rr);
+    const hr = numVal(dyn.hr);
+    const temp = numVal(dyn.temp);
+    const hgt = numVal(dyn.hgt);
+    const crt = numVal(dyn.crt);
+    const gcs = numVal(dyn.gcs);
+
+    if (spo2 !== null && spo2 < 92) {
+      if (profile.id === 'heart-failure-chd' && activeSubtypeId === 'tof') {
+        if (spo2 < 75) vitalFlags.push('SpO₂ ' + spo2 + '% (<75% baseline TOF — possible Tet spell!)');
+      } else {
+        vitalFlags.push('Hypoxaemia: SpO₂ ' + spo2 + '% (<92% target; preterm 90–95%)');
+      }
+    }
+    if (temp !== null) {
+      if (temp >= 38.0) vitalFlags.push('Fever: ' + temp.toFixed(1) + ' °C');
+      if (temp < 36.0) vitalFlags.push('Hypothermia: ' + temp.toFixed(1) + ' °C');
+    }
+    if (hgt !== null && hgt < 3.0) vitalFlags.push('Hypoglycaemia: HGT ' + hgt + ' mmol/L (<3.0 mmol/L)');
+    if (crt !== null && crt > 3) vitalFlags.push('Prolonged CRT: ' + crt + ' s (>3 s — poor perfusion)');
+    if (gcs !== null && gcs < 13) vitalFlags.push('Reduced GCS: ' + gcs + '/15 (<13 — airway/CNS alert)');
+    if (rr !== null) {
+      const highRr = (ageM !== null && ageM < 2) ? 60 : (ageM !== null && ageM < 12) ? 50 : (ageM !== null && ageM < 60) ? 40 : 30;
+      if (rr >= highRr) vitalFlags.push('Tachypnoea: RR ' + rr + '/min (≥' + highRr + '/min for age)');
+    }
+    if (hr !== null) {
+      const highHr = (ageM !== null && ageM < 12) ? 160 : (ageM !== null && ageM < 60) ? 140 : 120;
+      if (hr > highHr) vitalFlags.push('Tachycardia: HR ' + hr + '/min (>' + highHr + '/min for age)');
+    }
+
+    const pid = profile.id;
+
+    if (pid === 'pneumonia-lrti') {
+      if (kg) {
+        addDose('IV Ampicillin', (50 * kg).toFixed(0) + ' mg IV q6h', '50 mg/kg/dose (SA STG Ch 15.1.1)', 'Ampicillin');
+        addDose('IV/PO Co-amoxiclav', (30 * kg).toFixed(0) + ' mg q8h', '30 mg/kg/dose', 'Amoxicillin');
+        addDose('PO Amoxicillin', (30 * kg).toFixed(0) + ' mg PO q8h', '30 mg/kg/dose (uncomplicated CAP)', 'Amoxicillin');
+      }
+      if (activeSubtypeId === 'pcp' || (dyn.hivStatus === 'HIV-Exposed (HEU)' && spo2 !== null && spo2 < 90)) {
+        const tmpLoad = kg ? ((10 * kg).toFixed(0) + ' mg TMP IV load → ' + (5 * kg).toFixed(0) + ' mg TMP q6h') : 'Enter weight (0.4–130 kg) to calculate exact doses';
+        const pred = kg ? (Math.min(40, 2 * kg).toFixed(0) + ' mg/day PO') : 'Enter weight';
+        addOpt('Start Immediate PCP Bundle', 'Co-trimoxazole: ' + tmpLoad + ' + Prednisone ' + pred + ' (consider CMV Ganciclovir if severe/poor response).', 'CRITICAL', { stgRef: 'SA STG Ch 8 Sec 8.17', sectionId: 'stg-8-17' });
+      }
+      if ((numVal(dyn.abxHours) || 0) >= 48 && temp !== null && temp >= 38.0) {
+        addOpt('Febrile >48h on IV Antibiotics', 'Order CXR / chest ultrasound to exclude empyema or effusion + TB screen (GeneXpert/Mantoux).', 'WARN', { stgRef: 'SA STG Ch 15 Sec 15.2.1', sectionId: 'stg-15-2-1' });
+      }
+      if (dyn.asymmetry === 'Yes') {
+        addOpt('Asymmetric Air Entry / Dullness', 'Urgent bedside ultrasound / CXR for parapneumonic effusion or empyema.', 'WARN', { stgRef: 'SA STG Ch 15 Sec 15.2.1', sectionId: 'stg-15-2-1' });
+      }
+    }
+
+    else if (pid === 'bronchiolitis') {
+      if (ageM !== null && ageM < 1.5) addOpt('Young Infant (<6 Weeks) Apnoea Risk', 'Continuous pulse oximetry & apnoea monitoring mandatory; low threshold for HDU/nCPAP.', 'CRITICAL');
+      if (kg) {
+        const hfnc = kg <= 10 ? 2 * kg : 20 + 0.5 * (kg - 10);
+        const circuit = kg < 13 ? 'Junior circuit (<13 kg)' : 'Adult circuit (≥13 kg)';
+        addDose('Airvo 2 HFNC Flow (CHBAH)', Math.min(60, hfnc).toFixed(1) + ' L/min', circuit);
+      }
+      if (dyn.o2Mode === 'Airvo 2 HFNC' && String(dyn.fio2 || '').match(/([6-9]\d|100)/)) {
+        addOpt('HFNC Failure Alert (FiO₂ >60%)', 'Escalate immediately to nCPAP / senior PICU review for impending respiratory failure.', 'CRITICAL');
+      }
+      if (dyn.apnoeas === 'Yes') addOpt('Active Apnoeas', 'Immediate senior review — consider caffeine/nCPAP/intubation.', 'CRITICAL');
+      if (dyn.feedIntake === '<50%') addOpt('Oral Intake <50%', 'Prefer NGT feeds over IV fluids (safer in bronchiolitis; avoids hyponatraemia).', 'WARN');
+      if (String(dyn.unnecessaryMeds || '').startsWith('Yes')) addOpt('De-escalate Unnecessary Therapy', 'Stop routine SABA, systemic steroids, and antibiotics in uncomplicated viral bronchiolitis.', 'INFO');
+    }
+
+    else if (pid === 'acute-asthma') {
+      if (kg) {
+        addDose('PO Prednisone', Math.min(40, 2 * kg).toFixed(0) + ' mg PO daily (range ' + (1 * kg).toFixed(0) + '–' + Math.min(40, 2 * kg).toFixed(0) + ' mg; max 40 mg)', '3–5 days', 'Prednisone');
+        addDose('IV Hydrocortisone', (2 * kg).toFixed(0) + ' mg IV q6h', 'If unable to take PO', 'Hydrocortisone');
+        addDose('IV MgSO₄', Math.min(2000, 50 * kg).toFixed(0) + ' mg IV over 20 min', '50 mg/kg (max 2 g)', 'Magnesium');
+        addDose('IV Salbutamol (Load)', (15 * kg).toFixed(0) + ' mcg IV over 10 min', 'PICU/HDU severe refractory only', 'Salbutamol');
+      }
+      if (dyn.speechWob === 'Silent Chest / Exhausted' || dyn.sabaSpacing === 'Continuous') {
+        addOpt('Life-Threatening Asthma Escalation', 'Give IV MgSO₄ 50 mg/kg (max 2 g) over 20m + IV Hydrocortisone + senior/PICU call for IV Salbutamol.', 'CRITICAL');
+      } else if (dyn.sabaSpacing === 'q20m' || dyn.sabaSpacing === 'q1h') {
+        addOpt('Frequent SABA — Escalate / Hold', 'Add Ipratropium if not given, give systemic steroid, keep continuous SpO₂; do NOT stretch until WOB improves.', 'WARN');
+      } else if (dyn.sabaSpacing === 'q3–4h' || dyn.sabaSpacing === 'q4h') {
+        addOpt('Ready to Stretch Spacing', 'If SpO₂ ≥92% on RA and minimal WOB, progress toward discharge with 3–5d oral steroid & ICS review.', 'GOOD');
+      }
+      const k = numVal(dyn.potassium);
+      if (k !== null && k < 3.5) addOpt('Hypokalaemia Flag', 'K⁺ ' + k + ' mmol/L (<3.5) — driven by high-dose β₂-agonist. Replace potassium & recheck.', 'WARN');
+    }
+
+    else if (pid === 'neonatal-jaundice') {
+      const pna = numVal(dyn.pnaHours);
+      const tsb = numVal(dyn.tsb);
+      const prior = numVal(dyn.priorTsb);
+      const conj = numVal(dyn.conjPct);
+      const wl = numVal(dyn.wtLossPct);
+      if (pna !== null && pna < 24 && tsb !== null) addOpt('Jaundice <24 Hours', 'Pathological until proven otherwise — urgent haemolysis workup (blood group, Coombs/DAT, FBC/retic, sepsis).', 'CRITICAL');
+      if (dyn.bindSigns === 'Yes') addOpt('BIND / Encephalopathy Signs', 'EMERGENCY: Start Triple Phototherapy immediately & prepare for Exchange Transfusion!', 'CRITICAL');
+      if ((conj !== null && conj > 20) || dyn.paleStools === 'Yes') addOpt('Conjugated >20% / Pale Stools', 'Urgent biliary atresia / cholestasis workup — surgical referral for Kasai <60 days of age.', 'CRITICAL');
+      if (wl !== null && wl > 10) addOpt('>10% Weight Loss', 'Check serum Na⁺ (hypernatraemic dehydration), assess latch/milk transfer, and boost feeds.', 'WARN');
+      if (tsb !== null && prior !== null) {
+        const delta = tsb - prior;
+        addOpt('TSB Trend & Repeat Interval', 'Delta: ' + (delta > 0 ? '+' : '') + delta + ' µmol/L. ' + (delta > 0 ? 'Rising — escalate phototherapy & repeat q4–6h.' : 'Falling — continue & repeat q12–24h (plot on SA Bilirubin Plotter).'), delta > 0 ? 'WARN' : 'GOOD');
+      }
+    }
+
+    else if (pid === 'psbi-neonatal-sepsis') {
+      if (kg) {
+        if (kg < 1.0) addDose('ELBW (<1000 g) Fluid', '5% Dextrose Water (NDoH Sono)', 'Avoid hyperglycaemia/osmotic diuresis');
+        else addDose('≥1000 g Neonatal Fluid', (hollidaySegarDay(kg) / 24).toFixed(1) + ' mL/h baseline', '10% Neonatalyte per day of life (NDoH Sono)');
+        addDose('Hypo Rescue (10% DW)', (2 * kg).toFixed(1) + ' mL IV', 'SA STG Ch 19.7.2 if HGT <2.6 mmol/L');
+        if (activeSubtypeId === 'neo-meningitis') addDose('IV Meropenem (Meningitis)', (40 * kg).toFixed(0) + ' mg IV q8h', 'Doubled dose for CNS penetration (40 mg/kg/dose)', 'Meropenem');
+      }
+      addOpt('HARD SAFETY LOCK: Block Ceftriaxone', 'NEVER give Ceftriaxone to neonates ≤28 days (bilirubin displacement / Ca²⁺ precipitation). Use Cefotaxime instead.', 'CRITICAL');
+      if (hgt !== null && hgt < 2.6) addOpt('Neonatal Hypoglycaemia', kg ? ('Give ' + (2 * kg).toFixed(1) + ' mL 10% DW IV immediately and recheck HGT in 30 min.') : 'Enter weight (0.4–130 kg) to calculate exact doses.', 'CRITICAL');
+      if ((numVal(dyn.abxHours) || 0) >= 48 && dyn.cultureStatus === 'Negative 48h') addOpt('48–72h Antibiotic Stop Review', 'Culture negative at 48h: if clinically well & CRP/obs reassuring, stop antibiotics.', 'GOOD');
+    }
+
+    else if (pid === 'acute-diarrhoea-age') {
+      const sam = dyn.samPresent === 'Yes';
+      if (kg) {
+        if (sam) {
+          addOpt('SAM HARD-LOCK ACTIVATED', 'Do NOT give Plan C 20 mL/kg RL bolus! Switch to cautious SAM ReSoMal / half-strength Hydrol protocol.', 'CRITICAL', { stgRef: 'SA STG Ch 2 Sec 2.4.1', sectionId: 'stg-2-4-1', varianceNote: 'CHBAH uses half-strength Hydrol when ReSoMal is out of stock.' });
+        } else {
+          if (dyn.dehydration === 'Some (Plan B)') addDose('Plan B ORS', (75 * kg).toFixed(0) + ' mL PO/NGT over 4h', '75 mL/kg over 4 hours');
+          if (dyn.dehydration === 'Severe (Plan C)' || dyn.dehydration === 'Shock') addDose('Plan C RL Bolus', (20 * kg).toFixed(0) + ' mL IV', '20 mL/kg isotonic bolus + reassess');
+        }
+        const zincDose = (ageM !== null && ageM < 6) ? '10 mg PO daily × 10–14d' : '20 mg PO daily × 10–14d';
+        addDose('Oral Zinc', zincDose, 'SA STG Ch 2.2.4', 'Zinc');
+      }
+      const na = numVal(dyn.sodium);
+      const k = numVal(dyn.potassium);
+      if (na !== null && na >= 155) addOpt('Hypernatraemia (Na⁺ ≥155 mmol/L)', 'Slow 48-hour correction — max drop ≤0.5 mmol/L/h to prevent cerebral oedema.', 'CRITICAL');
+      if (k !== null && k < 2.5) addOpt('Severe Hypokalaemia (K⁺ <2.5 mmol/L)', 'CHBAH K⁺ Rider / careful ECG-monitored replacement; check Mg²⁺.', 'CRITICAL');
+      if (dyn.zincGiven === 'No') addOpt('Dispense Oral Zinc', 'Add Zinc (10 mg <6m; 20 mg ≥6m daily × 10–14 days) to shorten diarrhoea duration.', 'INFO');
+    }
+
+    else if (pid === 'sam') {
+      const oed3 = dyn.oedema === '+++';
+      if (kg) {
+        const f75Day = (oed3 ? 100 : 130) * kg;
+        addDose('F-75 Daily Volume', f75Day.toFixed(0) + ' mL/day (' + (f75Day / 8).toFixed(1) + ' mL q3h)', oed3 ? '100 mL/kg/d (+++ oedema)' : '130 mL/kg/d');
+        addDose('Cautious PRBC (if Hb <4)', (10 * kg).toFixed(0) + ' mL over 3h', 'ONLY if Hb <4 g/dL (or 4–6 + shock/CCF) + Furosemide 1 mg/kg');
+      }
+      if (dyn.onIron === 'Yes' && dyn.samPhase === 'Stabilisation (F-75)') {
+        addOpt('STOP IRON IN STABILISATION!', 'Elemental iron is CONTRAINDICATED during SAM stabilisation (drives free-radical sepsis & mortality). Hold until Rehab phase.', 'CRITICAL');
+      }
+      if (dyn.hrRrRising === 'Yes') {
+        addOpt('STOP IV FLUIDS IMMEDIATELY!', 'HR +25/min or RR +5/min during rehydration signals fluid overload / CCF. Stop IV fluids and call senior!', 'CRITICAL');
+      }
+      const hb = numVal(dyn.hb);
+      if (hb !== null && hb < 4) addOpt('Severe SAM Anaemia (Hb <4 g/dL)', kg ? ('Transfuse ' + (10 * kg).toFixed(0) + ' mL PRBC slowly over 3h + Furosemide ' + (1 * kg).toFixed(1) + ' mg IV.') : 'Enter weight (0.4–130 kg) to calculate exact doses.', 'CRITICAL');
+      addOpt('Mandatory 03:00 AM HGT', 'Ensure overnight 3-hourly F-75 feeds and 03:00 AM glucose check to prevent silent hypothermia/hypoglycaemia.', 'INFO', { varianceNote: 'CHBAH uses half-strength Hydrol when ReSoMal is out of stock (primary: SA STG ReSoMal).' });
+    }
+
+    else if (pid === 'palf') {
+      if (kg) {
+        addDose('80% Maintenance Fluids', ((hollidaySegarDay(kg) * 0.8) / 24).toFixed(1) + ' mL/h', 'Fluid restriction to reduce cerebral oedema');
+        addDose('IV Vitamin K', kg < 10 ? '5 mg IV daily × 3d' : '5–10 mg IV daily × 3d', 'Check INR response');
+        addDose('IV Pantoprazole', (1 * kg).toFixed(1) + ' mg IV q12h', 'Stress ulcer prophylaxis', 'Pantoprazole');
+      }
+      const inr = numVal(dyn.inr);
+      if ((inr !== null && inr >= 2.0) || (dyn.heGrade && dyn.heGrade !== '0 (None)')) addOpt('Urgent WDGMC Transplant Referral', 'INR ≥2.0 or any hepatic encephalopathy: contact WDGMC Liver Transplant team immediately.', 'CRITICAL');
+      if (dyn.activeBleeding !== 'Yes') addOpt('DO NOT Give Routine FFP', 'Withhold FFP unless active bleeding or invasive procedure (FFP masks INR trend for transplant listing).', 'WARN');
+      addOpt('AVOID Sodium Valproate', 'Valproate is strictly contraindicated in PALF / unexplained hepatopathy. Use Levetiracetam for seizures.', 'CRITICAL');
+    }
+
+    else if (pid === 'heart-failure-chd') {
+      if (activeSubtypeId === 'lr-shunt') {
+        if (kg) {
+          addDose('60–80% Fluid Restriction', ((hollidaySegarDay(kg) * 0.6) / 24).toFixed(1) + '–' + ((hollidaySegarDay(kg) * 0.8) / 24).toFixed(1) + ' mL/h', 'Total daily enteral + IV');
+          addDose('Furosemide', (1 * kg).toFixed(1) + ' mg q12h', '1 mg/kg/dose', 'Furosemide');
+          addDose('Spironolactone', (1 * kg).toFixed(1) + '–' + (2 * kg).toFixed(1) + ' mg/kg/d', 'Divide q12h', 'Spironolactone');
+        }
+        if (isNeonate) addOpt('Avoid Enalapril in Neonates', 'High risk of severe hypotension & acute renal failure in neonates; use Captopril with Cardiology input.', 'WARN');
+        addOpt('Fortified Feeds & Liver Span', 'Target Infatrini (1 kcal/mL) and track liver span (cm below RCM), daily weight & K⁺/Cr.', 'INFO');
+      } else if (activeSubtypeId === 'tof') {
+        addOpt('TOF Baseline SpO₂ Target 75–85%', 'Avoid excess high-flow O₂ unless needed; escalate immediately for hypercyanotic (Tet) spell.', 'WARN');
+        if (kg) {
+          addDose('Morphine / Ketamine (Spell)', 'Morphine ' + (0.05 * kg).toFixed(2) + '–' + (0.1 * kg).toFixed(2) + ' mg IV OR Ketamine ' + (0.5 * kg).toFixed(1) + '–' + (1 * kg).toFixed(1) + ' mg IV', 'Active Tet spell ladder');
+          addDose('0.9% NaCl Bolus (Spell)', (10 * kg).toFixed(0) + '–' + (20 * kg).toFixed(0) + ' mL IV', 'Increase preload');
+          addDose('Propranolol (Maintenance)', (0.5 * kg).toFixed(1) + '–' + (1 * kg).toFixed(1) + ' mg/kg/d', 'Oral prophylaxis', 'Propranolol');
+        }
+        const hb = numVal(dyn.hb);
+        if (hb !== null && hb < 10) addOpt('Cyanotic CHD: Transfuse PRBC if Hb <10 g/dL', 'Current Hb ' + hb + ' g/dL — relative anaemia precipitates Tet spells!', 'CRITICAL');
+      } else if (activeSubtypeId === 'duct-dep') {
+        if (kg) {
+          addDose('Prostin (PGE₁) Infusion', '0.05–0.1 mcg/kg/min', 'Keep ductus arteriosus open');
+          addDose('Shock Bolus Cap', 'MAX ' + (5 * kg).toFixed(0) + '–' + (10 * kg).toFixed(0) + ' mL over 15 min', 'Cardiogenic shock cap (5–10 mL/kg)');
+        }
+        addOpt('PROSTIN APNOEA ALERT', 'Prepare intubation equipment immediately before starting PGE₁! Obtain 4-limb BP & urgent CMJAH/NMCH Cardiology.', 'CRITICAL');
+      } else if (activeSubtypeId === 'myocarditis') {
+        if (kg) {
+          addDose('Fluid Bolus Cap', 'MAX ' + (5 * kg).toFixed(0) + '–' + (10 * kg).toFixed(0) + ' mL', 'Strict fluid lock');
+          addDose('Dobutamine / IVIG', 'Dobutamine 5–20 mcg/kg/min | IVIG ' + (1 * kg).toFixed(1) + '–' + (2 * kg).toFixed(1) + ' g', 'Verify inotrope dilution badge');
+        }
+        addOpt('Avoid Steroids in Acute Viral Phase', 'Monitor Troponin T & arrhythmias; early PICU/Cardiology involvement.', 'WARN');
+      } else if (activeSubtypeId === 'rhd') {
+        if (kg) addDose('Benzathine Penicillin G IM q4w', kg < 20 ? '600 000 U IM q4w (<20 kg)' : '1.2 MU IM q4w (≥20 kg)', 'Secondary prophylaxis (SA STG Ch 4.4)');
+        addOpt('ARF / RHD Notification', 'Complete SA Moderate/High-Risk Jones 2015 check, Category 2 NMC notification & RHD register.', 'INFO');
+      } else if (activeSubtypeId === 'svt') {
+        if (kg) {
+          addDose('Shocked: Sync Cardioversion', '1st: ' + (1 * kg).toFixed(0) + ' J → 2nd: ' + (2 * kg).toFixed(0) + ' J → 3rd: ' + (4 * kg).toFixed(0) + ' J (max 200 J)', 'Synchronised!');
+          addDose('Stable: Adenosine Rapid IV', '1st: ' + (0.1 * kg).toFixed(2) + ' mg → 2nd: ' + (0.2 * kg).toFixed(2) + ' mg → 3rd: ' + (0.3 * kg).toFixed(2) + ' mg', '100 → 200 → 300 mcg/kg');
+        }
+        addOpt('Vagal & WPW Safety', 'Use ice to face (NEVER eyeball pressure). Block Digoxin if WPW / pre-excitation suspected.', 'WARN');
+      }
+    }
+
+    else if (pid === 'aki-renal') {
+      const scr = numVal(dyn.scr);
+      const bscr = numVal(dyn.baselineScr);
+      const ht = numVal(dyn.heightCm);
+      const k = numVal(dyn.potassium);
+      if (scr !== null && ht !== null && scr > 0) {
+        const egfr = (36.5 * ht) / scr;
+        addDose('SI Revised Schwartz eGFR', egfr.toFixed(1) + ' mL/min/1.73m²', 'Formula: 36.5 × Ht [cm] / SCr [µmol/L] — DO NOT use US 0.413');
+      }
+      if (scr !== null && bscr !== null && bscr > 0) {
+        const ratio = scr / bscr;
+        const stage = ratio >= 3 ? 'KDIGO Stage 3' : ratio >= 2 ? 'KDIGO Stage 2' : ratio >= 1.5 ? 'KDIGO Stage 1' : 'No AKI by SCr ratio';
+        addOpt('AKI Staging: ' + stage, 'SCr ratio ' + ratio.toFixed(2) + '× baseline (' + bscr + ' → ' + scr + ' µmol/L).', ratio >= 2 ? 'CRITICAL' : ratio >= 1.5 ? 'WARN' : 'GOOD');
+      }
+      if (activeSubtypeId === 'aki' && kg) addDose('Oliguric Insensible Allowance', (20 * kg).toFixed(0) + '–' + (30 * kg).toFixed(0) + ' mL/day + measured output', '20–30 mL/kg/d insensible');
+      if (activeSubtypeId === 'nephrotic') {
+        if (kg) {
+          addDose('20% Albumin + Furosemide', 'Albumin ' + (1 * kg).toFixed(1) + ' g IV over 6h + Furosemide ' + (1 * kg).toFixed(1) + '–' + (2 * kg).toFixed(1) + ' mg IV', 'If severe symptomatic oedema/intravascular depletion');
+          addDose('Prednisone (Induction)', Math.min(60, 2 * kg).toFixed(0) + ' mg/day PO', '2 mg/kg/d (max 60 mg)', 'Prednisone');
+        }
+        addOpt('Infection Flare Trap', 'Omit MMF during active infection — NEVER abruptly stop Prednisone (adrenal crisis risk)!', 'CRITICAL');
+      }
+      if (k !== null && k > 5.5) addOpt('Hyperkalaemia Alert (K⁺ >5.5 mmol/L)', 'Obtain ECG immediately & initiate SA STG hyperkalaemia protocol (Ca gluconate if ECG changes, salbutamol/insulin-dextrose).', 'CRITICAL');
+    }
+
+    else if (pid === 'uti') {
+      if (kg) {
+        if (!isNeonate) addDose('IV Ceftriaxone (≥29d)', (50 * kg).toFixed(0) + '–' + (75 * kg).toFixed(0) + ' mg/day IV', 'BLOCKED in neonates ≤28d', 'Ceftriaxone');
+        addDose('IV Cefotaxime (Any age)', (100 * kg).toFixed(0) + '–' + (150 * kg).toFixed(0) + ' mg/day IV', 'Safe in neonates', 'Cefotaxime');
+      }
+      if (dyn.specimenMethod === 'Urine Bag (Invalid!)') addOpt('Invalid Urine Bag Sample', 'A urine bag CANNOT confirm UTI. Repeat via SPA, catheter, or clean catch before labelling UTI.', 'CRITICAL');
+      addOpt('SA Resistance Guard', 'Avoid empiric Amoxicillin or Co-trimoxazole (high SA E. coli resistance). Step down to Cefalexin/Cefixime per culture.', 'WARN');
+      if (ageM !== null && ageM < 24) addOpt('Renal Ultrasound Indicated (<2y)', 'Book renal/bladder US to screen for congenital anomalies (CAKUT/VUR).', 'INFO');
+    }
+
+    else if (pid === 'measles') {
+      const vitA = (ageM !== null && ageM < 6) ? '50 000 IU' : (ageM !== null && ageM < 12) ? '100 000 IU' : '200 000 IU';
+      addDose('Vitamin A (Days 1 & 2)', vitA + ' PO on Day 1 & Day 2', dyn.eyeSigns === 'Yes' ? '+ Day 14 dose (eye signs present!)' : 'Standard 2-dose SA STG schedule');
+      if (dyn.nmcDone !== 'Yes') addOpt('Category 1 NMC Notification Pending', 'Maintain airborne N95 isolation and submit Category 1 NMC notification within 24 hours.', 'CRITICAL');
+      if (dyn.eyeSigns === 'Yes') addOpt('Corneal / Eye Signs', 'Give 3rd Vitamin A dose on Day 14 + urgent Ophthalmology review & topical chloramphenicol.', 'CRITICAL');
+    }
+
+    else if (pid === 'tb-hiv-complication') {
+      if (dyn.onDtg === 'Yes — OD' && dyn.tbRegimen && dyn.tbRegimen !== 'None') addOpt('DTG–Rifampicin Interaction!', 'Patient is on Rifampicin + OD DTG — DOUBLE DTG to TWICE DAILY (BD) for duration of TB tx + 2 weeks after.', 'CRITICAL');
+      const alt = numVal(dyn.altVal);
+      if (alt !== null && alt > 120) addOpt('Possible DILI (ALT >120 U/L)', 'Stop hepatotoxic RHZ immediately and switch to liver-sparing regimen while monitoring ALT/bilirubin.', 'CRITICAL');
+    }
+
+    else if (pid === 'meningitis') {
+      if (isNeonate) addOpt('BLOCKED: Ceftriaxone in Neonate', 'Use Cefotaxime + Ampicillin in neonates ≤28 days.', 'CRITICAL');
+      addOpt('Pre-Discharge Audiology & Weekly OFC', 'Do not discharge without booking hearing screen (audiology) and baseline head circumference.', 'INFO');
+    }
+
+    else if (pid === 'dka') {
+      if (kg) addDose('Hypo Rescue (if BG <4)', (2 * kg).toFixed(1) + ' mL 10% DW IV', 'Do NOT stop insulin; verify SA STG Ch 7.6', 'Dextrose');
+      const na = numVal(dyn.sodium);
+      if (na !== null && hgt !== null && hgt > 5.6) addDose('Corrected Na⁺ (SI)', (na + 0.3 * (hgt - 5.6)).toFixed(1) + ' mmol/L', 'Formula: Na + 0.3 × (BG - 5.6)');
+      if (hgt !== null && hgt <= 14) addOpt('2-Bag Dextrose Switch (BG ≤14 mmol/L)', 'Add dextrose-containing fluid bag (5–10%) to prevent hypoglycaemia while clearing ketones.', 'WARN');
+      if (gcs !== null && gcs < 13) addOpt('Cerebral Oedema Alert', 'Administer hypertonic saline (3% or 5% NaCl per unit stock) or Mannitol IMMEDIATELY + call PICU!', 'CRITICAL', { varianceNote: 'SA STG hypoglycaemia: 2 mL/kg 10% DW vs APLS 3 mL/kg; check 3% vs 5% NaCl stock.' });
+    }
+
+    else if (pid === 't1dm-non-dka') {
+      const tdd = numVal(dyn.tddPerKg) || 0.7;
+      if (kg) {
+        const totalU = tdd * kg;
+        addDose('Total Daily Dose (' + tdd + ' U/kg/d)', totalU.toFixed(1) + ' U/day', 'Basal 40–50%: ' + (totalU * 0.45).toFixed(1) + ' U | Bolus 50–60%: ' + (totalU * 0.55).toFixed(1) + ' U');
+        addDose('Severe Hypo IV Rescue', (2 * kg).toFixed(1) + ' mL 10% DW IV', 'Conscious mild hypo: 15 g fast oral carbs');
+      }
+      const ket = numVal(dyn.ketones);
+      if (ket !== null && ket >= 3.0) addOpt('High Ketones (≥3.0 mmol/L)', 'Check venous blood gas immediately — escalate to DKA Engine if pH <7.3 or HCO₃ <15!', 'CRITICAL');
+    }
+
+    else if (pid === 'seizures-status-epilepticus') {
+      if (dyn.benzoCount === '≥3') addOpt('Max 2 Benzodiazepines Exceeded!', 'Do NOT give a 3rd benzodiazepine (respiratory arrest risk) — escalate immediately to 2nd-line AED (Phenytoin in 0.9% NaCl ONLY or Levetiracetam/Phenobarbitone).', 'CRITICAL');
+      if (ageM !== null && ageM < 18 && temp !== null && temp >= 38) addOpt('CHBAH <18m Febrile Seizure LP Rule', 'Low threshold to perform LP in infants <18 months with febrile seizure unless contraindicated.', 'INFO');
+    }
+
+    else if (pid === 'anaemia-ida') {
+      const hb = numVal(dyn.hb);
+      const wcc = numVal(dyn.wcc);
+      const sam = dyn.samPresent === 'Yes';
+      if (wcc !== null && wcc > 100) addOpt('HYPERLEUKOCYTOSIS (WCC >100) — BLOCK PRBC!', 'DO NOT transfuse packed red cells casually — high risk of fatal leukostasis. Urgent Haem-Onc call!', 'CRITICAL');
+      else if (hb !== null && kg) {
+        if (sam && hb < 4) addOpt('SAM Severe Anaemia (Hb <4 g/dL)', 'Cautious PRBC ' + (10 * kg).toFixed(0) + ' mL slowly over 3–4h + Furosemide ' + (1 * kg).toFixed(1) + ' mg IV.', 'CRITICAL');
+        else if (!sam && hb < 7 && dyn.anaemiaSymptoms !== 'Well / Compensated') addOpt('Symptomatic Severe Anaemia (Hb <7 g/dL)', 'PRBC ' + (10 * kg).toFixed(0) + '–' + (15 * kg).toFixed(0) + ' mL over 3–4h.', 'CRITICAL');
+      }
+      if (sam) addOpt('STOP Iron in SAM Stabilisation', 'Withhold elemental iron until Rehabilitation phase.', 'CRITICAL');
+      else if (kg && activeSubtypeId === 'ida') addDose('Elemental Iron (PO)', (3 * kg).toFixed(0) + '–' + (6 * kg).toFixed(0) + ' mg/day elemental', 'Continue 3 months after Hb normalises; limit cow’s milk <500 mL/d', 'Iron');
+    }
+
+    else if (pid === 'kawasaki-disease') {
+      if (kg) {
+        addDose('IVIG (2 g/kg)', (2 * kg).toFixed(1) + ' g IV over 10–12h', 'Single infusion');
+        addDose('Aspirin High / Low', 'High: ' + (30 * kg).toFixed(0) + '–' + (50 * kg).toFixed(0) + ' mg/d | Low: ' + (3 * kg).toFixed(0) + '–' + (5 * kg).toFixed(0) + ' mg/d', 'Step down to low when afebrile ≥48h', 'Aspirin');
+      }
+      if (dyn.ivigStatus === 'Refractory Fever >36h') addOpt('Refractory Kawasaki (>36h Post-IVIG)', 'Give 2nd IVIG / Methylprednisolone + urgent Paediatric Cardiology consult.', 'CRITICAL');
+      addOpt('Defer Live Vaccines for 11 Months', 'Measles / MR / MMR / Varicella MUST be deferred 11 months after IVIG — document clearly on SA RtHB!', 'WARN');
+    }
+
+    else if (pid === 'scan-social') {
+      const hrs = numVal(dyn.hoursSinceAssault);
+      if (activeSubtypeId === 'sexual' && hrs !== null) {
+        const windows = [
+          hrs <= 12 ? 'Oral ≤12h ✓' : 'Oral >12h',
+          hrs <= 24 ? 'Anal ≤24h ✓' : 'Anal >24h',
+          hrs <= 72 ? 'Genital pre-pubertal ≤72h ✓' : 'Genital pre-pubertal >72h',
+          hrs <= 120 ? 'Genital pubertal ≤120h ✓' : 'Genital pubertal >120h'
+        ];
+        addOpt('SAECK Forensic Windows', windows.join(' • '), hrs <= 72 ? 'WARN' : 'INFO');
+        if (hrs < 72 && dyn.hivPepStarted !== 'Yes') addOpt('START HIV PEP NOW (<72h Window!)', 'Time-critical 28-day HIV PEP + STI PEP + emergency contraception (if indicated).', 'CRITICAL');
+      }
+      if (kg) {
+        const ceft = kg < 45 ? '125 mg IM stat' : '250 mg IM stat';
+        addDose('STI PEP Bundle', 'Ceftriaxone ' + ceft + ' + Azithromycin ' + Math.min(1000, 20 * kg).toFixed(0) + ' mg PO stat + Metronidazole', 'Check age/weight & TCC protocol');
+      }
+      if (dyn.form22Done !== 'Yes') addOpt('MANDATORY: Complete Form 22 (Sec 110)', 'Omitting Form 22 mandatory reporting is a criminal offence under the Children’s Act.', 'CRITICAL');
+      if (dyn.safePlaceConfirmed !== 'Yes') addOpt('HARD DISCHARGE LOCK: Unsafe / Unconfirmed Placement', 'NEVER discharge until Social Worker / DSD confirms safe home or Place of Safety court order.', 'CRITICAL');
+    }
+
+    else if (pid === 'burns') {
+      const tbsa = numVal(dyn.tbsaPct);
+      const hrs = numVal(dyn.hoursSinceBurn) || 0;
+      if (kg && tbsa !== null && tbsa > 0) {
+        const parkland = 4 * kg * tbsa;
+        const rem8 = Math.max(1, 8 - hrs);
+        addDose('Parkland Total (24h — SA STG)', parkland.toFixed(0) + ' mL RL (4 mL × kg × %TBSA)', 'First half over remaining 8h + maintenance');
+        if (hrs < 8) addDose('First-Half Rate', ((parkland / 2) / rem8).toFixed(1) + ' mL/h', 'Over remaining ' + rem8.toFixed(1) + 'h (+ maintenance)');
+      }
+      if (dyn.form22Done !== 'Yes') addOpt('NAI / Form 22 Check', 'Always screen mechanism vs burn pattern for Non-Accidental Injury.', 'INFO');
+    }
+
+    else if (pid === 'general-abcde') {
+      if (kg) {
+        addDose('4/2/1 Maintenance', (hollidaySegarDay(kg) / 24).toFixed(1) + ' mL/h (' + hollidaySegarDay(kg).toFixed(0) + ' mL/d)', 'Check cardiac / SAM / renal lock before ordering');
+        addDose('Standard Fluid Bolus', (20 * kg).toFixed(0) + ' mL isotonic (20 mL/kg)', 'Use 5–10 mL/kg if cardiac; avoid in SAM!');
+      }
+    }
+
+    const dcChecked = bed.dischargeChecked || {};
+    const condItems = (profile.dischargeCriteria || []).map((text, i) => ({
+      id: 'dc_' + pid + '_' + i,
+      label: text,
+      isUniversal: false,
+      checked: !!dcChecked['dc_' + pid + '_' + i]
+    }));
+    const univItems = UNIVERSAL_SA_DISCHARGE_CHECKS.map(u => ({
+      id: u.id,
+      label: u.label,
+      isUniversal: true,
+      checked: !!dcChecked[u.id]
+    }));
+    const allItems = [...condItems, ...univItems];
+    const blockers = allItems.filter(it => !it.checked);
+    const hardLocked = Boolean(schema.hardDischargeLock && blockers.length > 0) ||
+      (pid === 'scan-social' && (dyn.safePlaceConfirmed !== 'Yes' || dyn.form22Done !== 'Yes'));
+
+    return {
+      weightCheck: wRes,
+      activeSubtypeId,
+      activeSubtype,
+      subtypes,
+      stgBadge,
+      stgSectionId,
+      stgSectionTitle: stgSectionObj ? stgSectionObj.title : '',
+      varianceNote,
+      vitalFlags,
+      doseLines,
+      optimisations,
+      dischargeGate: {
+        ready: blockers.length === 0 && !hardLocked,
+        hardLocked,
+        blockersRemaining: blockers.length,
+        blockers,
+        items: allItems
+      }
+    };
+  }
+
+  function setBedSubtype(bedId, subtypeId) {
+    const state = loadState();
+    const bed = findBed(state, bedId);
+    if (!bed) return;
+    bed.subtypeId = String(subtypeId || '');
+    saveState(state);
+    rerender();
+  }
+
+  function updateDynamicField(bedId, key, value, shouldRender) {
+    const state = loadState();
+    const bed = findBed(state, bedId);
+    if (!bed) return;
+    if (!bed.dynamicInputs || typeof bed.dynamicInputs !== 'object') bed.dynamicInputs = {};
+    bed.dynamicInputs[key] = value;
+    saveState(state);
+    if (shouldRender !== false) rerender();
+  }
+
+  function toggleDischargeCheck(bedId, itemId) {
+    const state = loadState();
+    const bed = findBed(state, bedId);
+    if (!bed) return;
+    if (!bed.dischargeChecked || typeof bed.dischargeChecked !== 'object') bed.dischargeChecked = {};
+    bed.dischargeChecked[itemId] = !bed.dischargeChecked[itemId];
+    saveState(state);
+    rerender();
+  }
+
+  function addOptimisationToPlan(bedId, text) {
+    appendManagementConsideration(bedId, text);
+  }
+
+  function openInStgSection(sectionId) {
+    if (!global.HUB || typeof global.HUB.navigate !== 'function') return;
+    global.HUB.navigate('stg-eml');
+    if (sectionId && global.STG_MODULE && typeof global.STG_MODULE.selectSection === 'function') {
+      setTimeout(() => global.STG_MODULE.selectSection(sectionId), 60);
+    }
+  }
+
+  function searchStgForDiagnosis(query) {
+    if (global.SMART_SEARCH && typeof global.SMART_SEARCH.open === 'function') {
+      global.SMART_SEARCH.open(query || '');
+      return;
+    }
+    if (global.HUB && typeof global.HUB.navigate === 'function') {
+      global.HUB.navigate('stg-eml');
+    }
+  }
+
+  function renderDynamicWorkspaceHtml(bed, p) {
+    const ev = evaluateCondition(bed, p);
+    const schema = p.dynamicSchema || {};
+    const fields = Array.isArray(schema.fields) ? schema.fields : ['spo2', 'rr', 'hr', 'temp', 'hgt', 'crt', 'gcs', 'bp', 'currentMedsText'];
+    const dyn = bed.dynamicInputs || {};
+
+    const subtypeHtml = ev.subtypes.length ? `
+      <div class="space-y-1.5">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Subtype / Lesion / Organ System (Reconfigures Targets &amp; Drugs)</div>
+        <div class="flex flex-wrap gap-1.5">
+          ${ev.subtypes.map(st => {
+            const active = st.id === ev.activeSubtypeId;
+            return `<button type="button" onclick="WARD_ROUND_MODULE.setBedSubtype('${esc(bed.id)}', '${esc(st.id)}')" class="min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-extrabold transition ${active ? 'bg-teal-700 border-teal-700 text-white shadow-sm' : 'bg-white border-slate-300 text-slate-700 hover:bg-teal-50'}">${esc(st.label)}</button>`;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    const inputsHtml = fields.map(k => {
+      const def = DYNAMIC_FIELD_DEFS[k] || { label: k, type: 'text', placeholder: '' };
+      const val = dyn[k] !== undefined && dyn[k] !== null ? String(dyn[k]) : '';
+      if (def.type === 'select') {
+        return `<div>
+          <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">${esc(def.label)}</label>
+          <select onchange="WARD_ROUND_MODULE.updateDynamicField('${esc(bed.id)}', '${esc(k)}', this.value)" class="w-full min-h-[44px] px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900">
+            <option value="">— Select —</option>
+            ${(def.options || []).map(opt => `<option value="${esc(opt)}" ${val === opt ? 'selected' : ''}>${esc(opt)}</option>`).join('')}
+          </select>
+        </div>`;
+      }
+      return `<div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">${esc(def.label)}</label>
+        <input type="${def.type || 'text'}" ${def.step ? `step="${def.step}"` : ''} value="${esc(val)}" placeholder="${esc(def.placeholder || '')}"
+          onchange="WARD_ROUND_MODULE.updateDynamicField('${esc(bed.id)}', '${esc(k)}', this.value)"
+          class="w-full min-h-[44px] px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-900" />
+      </div>`;
+    }).join('');
+
+    const dcBadge = ev.dischargeGate.hardLocked
+      ? `<span class="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-extrabold">HARD SAFETY LOCK — ${ev.dischargeGate.blockersRemaining} Blockers</span>`
+      : ev.dischargeGate.ready
+        ? '<span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold">MEETS DISCHARGE CRITERIA ✓</span>'
+        : `<span class="px-2.5 py-1 rounded-full bg-amber-500 text-slate-950 text-[11px] font-extrabold">NOT READY — ${ev.dischargeGate.blockersRemaining} Blockers Remaining</span>`;
+
+    return `
+      <!-- LIVE DYNAMIC CLINICAL ENGINE -->
+      <div class="bg-white border-2 border-teal-500/70 rounded-3xl p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">Live Bedside Optimisation Engine</div>
+            <div class="flex flex-wrap items-center gap-2 mt-1">
+              <span class="px-2 py-0.5 rounded-md bg-teal-100 border border-teal-300 text-teal-900 text-[10px] font-extrabold">${esc(ev.stgBadge)}</span>
+              ${ev.stgSectionId
+                ? `<button type="button" onclick="WARD_ROUND_MODULE.openInStgSection('${esc(ev.stgSectionId)}')" class="text-[11px] font-extrabold text-sky-700 hover:underline">Open in SA STG Explorer →</button>`
+                : `<button type="button" onclick="WARD_ROUND_MODULE.searchStgForDiagnosis('${esc(bed.diagnosis || p.name)}')" class="text-[11px] font-extrabold text-sky-700 hover:underline">Search SA STG &amp; CHBAH 2024 →</button>`
+              }
+            </div>
+            ${ev.varianceNote ? `<div class="mt-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900"><strong>Tertiary / Unit Variance:</strong> ${esc(ev.varianceNote)}</div>` : ''}
+          </div>
+          ${!ev.weightCheck.valid ? `<span class="px-2.5 py-1 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-[11px] font-extrabold">${esc(ev.weightCheck.error)}</span>` : `<span class="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-[11px] font-extrabold">Weight: ${ev.weightCheck.weightKg} kg</span>`}
+        </div>
+
+        ${subtypeHtml}
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+          ${inputsHtml}
+        </div>
+
+        ${ev.vitalFlags.length ? `
+          <div class="p-3 rounded-2xl bg-rose-50 border border-rose-300 space-y-1">
+            <div class="text-[11px] font-extrabold uppercase text-rose-800">Abnormal Vital Flags</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${ev.vitalFlags.map(vf => `<span class="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold">${esc(vf)}</span>`).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${ev.doseLines.length ? `
+          <div class="space-y-1.5">
+            <div class="text-[11px] font-extrabold uppercase text-slate-600">Actual Weight-Based Doses &amp; Targets</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${ev.doseLines.map(dl => `
+                <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold text-slate-900">${esc(dl.drug)}: <span class="text-teal-700">${esc(dl.calcText)}</span></div>
+                    ${dl.note ? `<div class="text-[10px] text-slate-600 mt-0.5">${esc(dl.note)}</div>` : ''}
+                  </div>
+                  <button type="button" onclick="WARD_ROUND_MODULE.addOptimisationToPlan('${esc(bed.id)}', '${esc((dl.drug + ': ' + dl.calcText).replace(/'/g, ''))}')" class="shrink-0 min-h-[36px] px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[10px] font-extrabold">+ Add to Plan</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${ev.optimisations.length ? `
+          <div class="space-y-2">
+            <div class="text-[11px] font-extrabold uppercase text-slate-600">Live Optimisations &amp; Next Clinical Step</div>
+            ${ev.optimisations.map(opt => {
+              const cls = opt.severity === 'CRITICAL' ? 'bg-rose-50 border-rose-300 text-rose-950' : opt.severity === 'WARN' ? 'bg-amber-50 border-amber-300 text-amber-950' : opt.severity === 'GOOD' ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-sky-50 border-sky-200 text-sky-950';
+              return `<div class="p-3 rounded-2xl border ${cls} space-y-1">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div class="text-xs font-extrabold">${esc(opt.title)}</div>
+                  <button type="button" onclick="WARD_ROUND_MODULE.addOptimisationToPlan('${esc(bed.id)}', '${esc(opt.addToPlanText.replace(/'/g, ''))}')" class="min-h-[36px] px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold">+ Add to Plan</button>
+                </div>
+                <div class="text-xs">${esc(opt.detail)}</div>
+                <div class="flex flex-wrap items-center gap-2 pt-0.5 text-[10px]">
+                  <span class="font-bold opacity-80">${esc(opt.stgRef)}</span>
+                  ${opt.sectionId ? `<button type="button" onclick="WARD_ROUND_MODULE.openInStgSection('${esc(opt.sectionId)}')" class="underline font-bold">Open in SA STG Explorer →</button>` : ''}
+                  ${opt.varianceNote ? `<span class="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 font-semibold">Tertiary / Unit Variance: ${esc(opt.varianceNote)}</span>` : ''}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+        ` : ''}
+      </div>
+
+      <!-- DYNAMIC DISCHARGE READINESS GATE -->
+      <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">When to Discharge &amp; Points to Consider</div>
+            <div class="text-xs text-slate-500">Interactive condition-specific + universal South African discharge gate</div>
+          </div>
+          ${dcBadge}
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          ${ev.dischargeGate.items.map(it => `
+            <label class="flex items-start gap-2.5 p-2.5 rounded-xl border min-h-[44px] cursor-pointer ${it.checked ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-slate-50 border-slate-200 text-slate-800'}">
+              <input type="checkbox" ${it.checked ? 'checked' : ''} onchange="WARD_ROUND_MODULE.toggleDischargeCheck('${esc(bed.id)}', '${esc(it.id)}')" class="mt-0.5 w-4 h-4 accent-teal-700" />
+              <span class="text-xs font-semibold">${it.isUniversal ? '<span class="text-[10px] font-extrabold uppercase text-teal-700 mr-1">[SA]</span>' : ''}${esc(it.label)}</span>
+            </label>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   // ==================== PATIENT WORKUP CARD (AGE, WEIGHT, RED FLAGS + CONDITION CHECKLIST) ====================
   function renderPatientWorkup(state, ranked) {
     const idx = ranked.findIndex(x => x.bed.id === state.activeBedId);
@@ -1122,28 +1899,36 @@
           </div>
         </div>
 
-        <!-- 1. What Matters Today -->
+        ${renderDynamicWorkspaceHtml(bed, p)}
+
+        <!-- 1. What Matters Today (Collapsed Reference Summary) -->
+        <details class="bg-slate-50 border border-slate-200 rounded-2xl p-3">
+          <summary class="cursor-pointer text-xs font-extrabold uppercase tracking-wider text-teal-800">Reference Summary ▾</summary>
+          <div class="mt-3">
         <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
           <h4 class="text-sm font-extrabold uppercase tracking-wider text-teal-800">1. What Matters Today</h4>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
               <div class="font-extrabold text-slate-900 mb-1">Main Problem</div>
-              <p class="text-slate-700 leading-relaxed">${esc(p.whatMattersToday.mainProblem)}</p>
+              <p class="text-slate-700 leading-relaxed">${esc((p.whatMattersToday && p.whatMattersToday.mainProblem) || p.baselineReason || '')}</p>
             </div>
             <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-200">
               <div class="font-extrabold text-rose-900 mb-1">Key Severity Indicators</div>
-              <p class="text-rose-950 leading-relaxed">${esc(p.whatMattersToday.severityIndicators)}</p>
+              <p class="text-rose-950 leading-relaxed">${esc((p.whatMattersToday && (p.whatMattersToday.severityIndicators || p.whatMattersToday.keyRisks)) || '')}</p>
             </div>
             <div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200">
               <div class="font-extrabold text-amber-950 mb-1">Active Risks</div>
-              <p class="text-amber-950 leading-relaxed">${esc(p.whatMattersToday.activeRisks)}</p>
+              <p class="text-amber-950 leading-relaxed">${esc((p.whatMattersToday && (p.whatMattersToday.activeRisks || p.whatMattersToday.keyRisks)) || '')}</p>
             </div>
             <div class="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
               <div class="font-extrabold text-emerald-950 mb-1">Improvement vs. Deterioration</div>
-              <p class="text-emerald-950 leading-relaxed">${esc(p.whatMattersToday.improvementVsDeterioration)}</p>
+              <p class="text-emerald-950 leading-relaxed">${esc((p.whatMattersToday && (p.whatMattersToday.improvementVsDeterioration || p.whatMattersToday.reviewPriorities)) || '')}</p>
             </div>
           </div>
         </div>
+
+          </div>
+        </details>
 
         <!-- 2. Tailored Daily Bedside Checklist -->
         <div class="bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 shadow-sm space-y-3">
@@ -1441,6 +2226,13 @@
     updateDraftNote,
     regenerateDraftNote,
     copyDraftNote,
-    openLinkedTool
+    openLinkedTool,
+    evaluateCondition,
+    setBedSubtype,
+    updateDynamicField,
+    toggleDischargeCheck,
+    addOptimisationToPlan,
+    openInStgSection,
+    searchStgForDiagnosis
   };
 })(typeof window !== 'undefined' ? window : globalThis);

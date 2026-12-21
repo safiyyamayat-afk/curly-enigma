@@ -754,6 +754,527 @@
     ]
   };
 
+
+  // ── v35.4: 11 Additional SA Paediatric Dynamic Conditions (Total: 23 + 6 Cardiac Lesions + General ABCDE Fallback) ──
+  const EXTRA_CONDITIONS = [
+    {
+      id: 'palf',
+      name: 'Paediatric Acute Liver Failure (PALF)',
+      aliases: ['palf', 'acute liver failure', 'liver failure', 'fulminant hepatic', 'hepatic encephalopathy', 'alf'],
+      baselineTier: 'RED',
+      baselineRank: 96,
+      baselineReason: 'Rapid deterioration risk: cerebral oedema, hypoglycaemia, coagulopathy, and sepsis. Early WDGMC transplant referral.',
+      whatMattersToday: {
+        keyRisks: 'INR ≥2.0 (uncorrected by Vit K), hepatic encephalopathy (HE) grade progression, hypoglycaemia, muthi/paracetamol/Hep A aetiology.',
+        reviewPriorities: 'Daily INR/glucose/ammonia/lactate, HE grade, 80% fluid restriction, avoid routine FFP (masks INR) unless active bleeding, avoid Valproate.'
+      },
+      checklist: [
+        { id: 'palf_he', domain: 'Neuro / HE', label: 'Hepatic encephalopathy grade (0–IV) & pupils/GCS documented', why: 'HE + INR ≥1.5 or INR ≥2.0 triggers urgent transplant call.' },
+        { id: 'palf_hgt', domain: 'Glucose', label: 'Strict HGT monitoring (target 4–8 mmol/L; D10/D12.5 infusion if needed)', why: 'Loss of gluconeogenesis causes silent hypoglycaemia.' },
+        { id: 'palf_bleed', domain: 'Coag / FFP', label: 'No routine FFP given unless active bleeding or invasive procedure', why: 'FFP masks INR trend used for King’s College / WDGMC listing.' },
+        { id: 'palf_tox', domain: 'Aetiology / Toxin', label: 'Paracetamol/muthi/Hep A/autoimmune/metabolic screen reviewed', why: 'Early NAC & Aciclovir save lives.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'INR, FBC, U&E, LFTs, ammonia, lactate, blood gas, blood culture, Hep A/B, paracetamol level', question: 'Assess severity & reversible causes.', indication: 'SA STG Ch 2 Sec 2.3.9' }],
+        avoidRoutine: ['Avoid routine FFP/plasma infusions solely to correct INR without active bleeding.']
+      },
+      escalationTriggers: ['INR ≥2.0 or ≥1.5 with HE → urgent WDGMC Liver Transplant contact', 'Any HE grade progression or rising ammonia/lactate', 'Refractory hypoglycaemia or active GI/CNS bleeding'],
+      dischargeCriteria: ['INR normalising (<1.5 off Vit K)', 'HE fully resolved', 'Stable euglycaemia on oral diet', 'Aetiology identified (Hep A/toxins/muthi/metabolic)', 'Hepatology follow-up booked (or transferred to WDGMC)'],
+      managementConsiderations: ['80% maintenance fluid restriction (avoid cerebral oedema); Vit K 5–10 mg IV, Pantoprazole 1 mg/kg q12h, Lactulose, consider NAC & Aciclovir.', 'AVOID Sodium Valproate, paracetamol, and hepatotoxins.'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 2 Sec 2.3.9 — Liver failure, acute', 'Primary SA authority'), { sectionId: 'stg-2-3-9' })
+      ],
+      linkedTools: [
+        { view: 'palf-guide', tab: '', label: 'PALF Guide', requiredInputs: 'Weight, INR, HE', units: 'kg, INR' },
+        { view: 'stg-eml', tab: '', label: 'SA STG Explorer', requiredInputs: 'Sec 2.3.9', units: 'guideline' },
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' }
+      ]
+    },
+    {
+      id: 'aki-renal',
+      name: 'AKI / Nephrotic / CKD (Renal)',
+      aliases: ['aki', 'acute kidney injury', 'renal failure', 'nephrotic', 'nephrotic syndrome', 'ckd', 'chronic kidney disease', 'oliguric', 'anuria', 'hyperkalaemia'],
+      baselineTier: 'RED',
+      baselineRank: 92,
+      baselineReason: 'Risk of hyperkalaemia, fluid overload/pulmonary oedema, hypertension, and nephrotoxin accumulation.',
+      whatMattersToday: {
+        keyRisks: 'SI Revised Schwartz eGFR (36.5 × Ht [cm] / SCr [µmol/L] — never US 0.413), KDIGO stage, K⁺ >5.5, BP >95th centile.',
+        reviewPriorities: 'Strict I/O & daily weight, stop nephrotoxins, adjust renal doses, oliguric insensible allowance (20–30 mL/kg/d + output).'
+      },
+      checklist: [
+        { id: 'ren_egfr', domain: 'Renal Function', label: 'SI Revised Schwartz eGFR (36.5 × Ht / SCr) & KDIGO stage documented', why: 'US 0.413 constant causes catastrophic ~88-fold error in SI units.' },
+        { id: 'ren_vol', domain: 'Fluid / BP', label: 'Volume status, UOP (mL/kg/h), daily weight & BP centile checked', why: 'Guides insensible restriction vs diuretic vs cautious replacement.' },
+        { id: 'ren_k', domain: 'Electrolytes', label: 'K⁺, acid-base, Ca²⁺/PO₄³⁻ reviewed; nephrotoxins stopped/adjusted', why: 'Hyperkalaemia is an immediate arrhythmic emergency.' }
+,
+        { id: 'ren_disch', domain: 'Discharge / RRT', label: 'Nephrotoxin stop, RRT/PD triggers & renal follow-up reviewed', why: 'Prevents progression to ESRD and drug toxicity.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'U&E, SCr (µmol/L), blood gas, Ca/Mg/PO4, urine dipstick & PCR, renal US', question: 'Stage AKI/CKD & detect obstruction/GN.', indication: 'SA STG Ch 6 Sec 6.3 / 6.4 / 6.5' }],
+        avoidRoutine: ['Avoid routine IV contrast or NSAIDs/aminoglycosides without TDM.']
+      },
+      escalationTriggers: ['K⁺ >5.5–6.0 mmol/L or ECG changes', 'Refractory pulmonary oedema / severe HTN', 'Anuria >12h or uraemic encephalopathy (PD/RRT referral)'],
+      dischargeCriteria: ['Improving/stable SCr & UOP', 'Normotensive (<95th BP centile)', 'Normal K⁺ & acid-base', 'Oedema controlled', 'Nephrotoxins stopped', 'Renal Clinic follow-up & urine dipstick diary given'],
+      managementConsiderations: ['Oliguric AKI: insensible 20–30 mL/kg/d + measured output.', 'Nephrotic infection flare: omit MMF, NEVER abruptly stop Prednisone (adrenal crisis).'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 6 Sec 6.4 — Acute kidney injury', 'Primary SA authority'), { sectionId: 'stg-6-4' }),
+        Object.assign(stgRef('SA STG Ch 6 Sec 6.3 — Nephrotic syndrome', 'Subtype authority'), { sectionId: 'stg-6-3' }),
+        Object.assign(stgRef('SA STG Ch 6 Sec 6.5 — Chronic kidney disease', 'Subtype authority'), { sectionId: 'stg-6-5' })
+      ],
+      linkedTools: [
+        { view: 'fluids-dka', tab: '', label: 'Fluids Calculator', requiredInputs: 'Weight, UOP', units: 'kg, mL/kg/h' },
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight, eGFR', units: 'kg' },
+        { view: 'growth-bp', tab: 'bp', label: 'BP Centiles', requiredInputs: 'Age, Height, BP', units: 'mmHg' }
+      ]
+    },
+    {
+      id: 'uti',
+      name: 'Urinary Tract Infection (UTI)',
+      aliases: ['uti', 'urinary tract infection', 'pyelonephritis', 'cystitis', 'urosepsis'],
+      baselineTier: 'AMBER',
+      baselineRank: 64,
+      baselineReason: 'Potential urosepsis in infants <3m or toxic children; culture-guided de-escalation required.',
+      whatMattersToday: {
+        keyRisks: 'Bag urine cannot confirm UTI (high contamination). Empiric Amoxicillin/Co-trimoxazole fail due to SA E. coli resistance.',
+        reviewPriorities: 'Confirm collection method (SPA/catheter/clean catch), check 48h culture & sensitivities, book renal US if <2y/atypical/recurrent.'
+      },
+      checklist: [
+        { id: 'uti_spec', domain: 'Specimen', label: 'Valid urine specimen (SPA / catheter / clean catch — NOT bag)', why: 'Prevents misdiagnosis and unnecessary imaging/antibiotics.' },
+        { id: 'uti_abx', domain: 'Antibiotic', label: 'Culture & sensitivity reviewed; IV→PO step-down planned', why: 'Avoid empiric Amoxicillin/Bactrim in SA.' },
+        { id: 'uti_us', domain: 'Imaging', label: 'Renal/bladder US ordered if <2y, atypical, or recurrent UTI', why: 'Screens for CAKUT/VUR/obstruction.' }
+,
+        { id: 'uti_rec', domain: 'Recurrence / Counsel', label: 'Hygiene, constipation & fluid intake counselled; return signs given', why: 'Reduces recurrent febrile UTIs and renal scarring.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'Urine MCS (SPA/catheter/clean catch), U&E if toxic/young infant, renal US', question: 'Confirm pathogen & rule out anomaly.', indication: 'SA STG Ch 6 Sec 6.2' }],
+        avoidRoutine: ['Do NOT confirm UTI on a urine bag sample.']
+      },
+      escalationTriggers: ['Age <3m, toxic/shock, persistent fever >48h (consider abscess/resistance)', 'Rising SCr or poor urine output'],
+      dischargeCriteria: ['Afebrile ≥24h', 'Tolerating oral Cefalexin/Cefixime (de-escalated to culture sensitivity)', 'Hydrating well', 'Renal US booked if indicated'],
+      managementConsiderations: ['Inpatient: IV Cefotaxime 100–150 mg/kg/d or Ceftriaxone 50–75 mg/kg/d (never Ceftriaxone ≤28d).', 'Outpatient/step-down: PO Cefalexin or Cefixime per sensitivity.'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 6 Sec 6.2 — Urinary tract infection (UTI)', 'Primary SA authority'), { sectionId: 'stg-6-2' })
+      ],
+      linkedTools: [
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' },
+        { view: 'stg-eml', tab: '', label: 'SA STG Explorer', requiredInputs: 'Sec 6.2', units: 'guideline' }
+      ]
+    },
+    {
+      id: 'measles',
+      name: 'Measles',
+      aliases: ['measles', 'rubeola', 'morbilli'],
+      baselineTier: 'AMBER',
+      baselineRank: 74,
+      baselineReason: 'High-consequence Category 1 NMC outbreak pathogen; risk of pneumonia, croup, corneal ulceration, and encephalitis.',
+      whatMattersToday: {
+        keyRisks: 'Airborne spread (N95/isolation mandatory), Vitamin A deficiency blindness, secondary bacterial pneumonia.',
+        reviewPriorities: 'Two-dose Vitamin A (Days 1 & 2, + Day 14 if eye signs), Category 1 NMC notification within 24h, contact PEP.'
+      },
+      checklist: [
+        { id: 'msl_iso', domain: 'IPC / NMC', label: 'Airborne N95 isolation active & Category 1 NMC notified (<24h)', why: 'Mandatory public health response.' },
+        { id: 'msl_vita', domain: 'Vitamin A', label: 'Age-based Vitamin A Day 1 & Day 2 given (+ Day 14 if eye signs)', why: 'Reduces measles mortality & blindness.' },
+        { id: 'msl_comp', domain: 'Complications', label: 'Checked for pneumonia, croup/stridor, diarrhoea, corneal clouding', why: 'Main causes of inpatient mortality.' }
+,
+        { id: 'msl_pep', domain: 'Contacts / PEP', label: 'Household/ward contacts traced for MR vaccine (≤72h) or IVIG (≤6d)', why: 'Prevents secondary nosocomial/household outbreaks.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'Measles IgM serology + throat swab PCR (NICD)', question: 'Laboratory confirmation for NMC.', indication: 'SA STG Ch 8 Sec 8.10' }],
+        avoidRoutine: ['Do not delay airborne isolation or Vitamin A while awaiting IgM.']
+      },
+      escalationTriggers: ['SpO₂ <92%, stridor at rest, severe dehydration, corneal clouding, or encephalopathy'],
+      dischargeCriteria: ['≥4 days post-rash onset (or isolated safely at home)', 'Afebrile', 'SpO₂ ≥92% on RA', 'Both Vitamin A doses given', 'NMC submitted', 'EPI-SA catch-up planned'],
+      managementConsiderations: ['Vitamin A: 50,000 IU (<6m), 100,000 IU (6–11m), 200,000 IU (≥12m) on Days 1 & 2.', 'Contacts: MR vaccine ≤72h or IVIG ≤6d if high risk.'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 8 Sec 8.10 — Measles', 'Primary SA authority'), { sectionId: 'stg-8-10' })
+      ],
+      linkedTools: [
+        { view: 'road-to-health', tab: '', label: 'Road to Health (EPI-SA)', requiredInputs: 'Age, Vaccines', units: 'mo' },
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' }
+      ]
+    },
+    {
+      id: 't1dm-non-dka',
+      name: 'Type 1 Diabetes Mellitus (Non-DKA)',
+      aliases: ['t1dm', 'type 1 diabetes', 'diabetes mellitus', 'new diabetes', 'iddm', 'dm1', 'hyperglycaemia'],
+      baselineTier: 'AMBER',
+      baselineRank: 66,
+      baselineReason: 'Needs safe basal-bolus titration, hypo prevention, sick-day rules, and caregiver competence before discharge.',
+      whatMattersToday: {
+        keyRisks: 'Progression to DKA (always check ketones if BG >14 mmol/L or unwell) and severe iatrogenic hypoglycaemia.',
+        reviewPriorities: 'TDD 0.5–1.0 U/kg/d (40–50% basal / 50–60% bolus), insulin injection & glucometer teach-back, sharps bin.'
+      },
+      checklist: [
+        { id: 't1d_ket', domain: 'Ketones', label: 'Blood/urine ketones checked; DKA excluded (pH ≥7.3, HCO₃ ≥15)', why: 'Escalate immediately to DKA engine if ketones ≥3.0 + acidosis.' },
+        { id: 't1d_tdd', domain: 'Regimen', label: 'TDD (U/kg/d) & basal/bolus split calculated for current weight', why: 'Avoid sliding-scale-only therapy.' },
+        { id: 't1d_edu', domain: 'Education', label: 'Caregiver demonstrated injection, glucometer, hypo & sick-day rules', why: 'Mandatory safety gate before discharge.' }
+,
+        { id: 't1d_sup', domain: 'Supplies / Clinic', label: 'Insulin, glucometer strips, lancets, sharps bin & clinic date confirmed', why: 'Prevents early readmission in DKA.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'HGT profile, ketones, HbA1c, U&E, TSH/coeliac screen (new diagnosis)', question: 'Assess glycaemic control & exclude DKA.', indication: 'SA STG Ch 7 Sec 7.5.1' }],
+        avoidRoutine: ['Avoid overnight frequent venepuncture when capillary HGT suffices.']
+      },
+      escalationTriggers: ['Ketones ≥3.0 mmol/L + pH <7.3 / HCO₃ <15 → switch to DKA engine', 'Severe hypoglycaemia (altered sensorium/seizure)'],
+      dischargeCriteria: ['Stable HGTs (4–10 mmol/L) without severe hypos', 'Caregiver & child demonstrated insulin injection + glucometer + hypo rescue + sick-day rules', 'Insulin/strips/sharps bin dispensed', 'Diabetes Clinic booked'],
+      managementConsiderations: ['Severe hypo IV rescue: 10% DW 2 mL/kg IV (SA STG Ch 7.6); mild/moderate conscious hypo: 15 g fast-acting oral carbs.', 'Always screen for intercurrent infection driving hyperglycaemia.'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 7 Sec 7.5.1 — Type 1 diabetes mellitus', 'Primary SA authority'), { sectionId: 'stg-7-5-1' }),
+        Object.assign(stgRef('SA STG Ch 7 Sec 7.5.2.3 — Hypoglycaemia in diabetics', 'Hypo rescue authority'), { sectionId: 'stg-7-5-2-3' })
+      ],
+      linkedTools: [
+        { view: 'fluids-dka', tab: '', label: 'Fluids & DKA Engine', requiredInputs: 'Weight, HGT, pH', units: 'kg, mmol/L' },
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' }
+      ]
+    },
+    {
+      id: 'cerebral-palsy',
+      name: 'Cerebral Palsy (CP — Acute / Review)',
+      aliases: ['cerebral palsy', 'cp', 'gmfcs', 'status dystonicus', 'spasticity', 'dystonia'],
+      baselineTier: 'AMBER',
+      baselineRank: 62,
+      baselineReason: 'High risk of silent aspiration, breakthrough seizures, status dystonicus, GORD/constipation, and malnutrition.',
+      whatMattersToday: {
+        keyRisks: 'Aspiration pneumonia, rhabdomyolysis in status dystonicus, safe swallow/NGT/PEG planning, caregiver burnout.',
+        reviewPriorities: 'Treat acute trigger, audit Baclofen/AED/tone doses, engage Physio/OT/Speech/Dietitian, verify Care Dependency Grant (CDG).'
+      },
+      checklist: [
+        { id: 'cp_trig', domain: 'Acute Trigger', label: 'Primary trigger identified (aspiration / seizure / dystonia / GI / FTT)', why: 'Avoid attributing deterioration to "just CP".' },
+        { id: 'cp_swal', domain: 'Swallow / Nutrition', label: 'Swallow safety reviewed (Oral / NGT / PEG) + Dietitian/Speech input', why: 'Prevents recurrent aspiration and severe FTT.' },
+        { id: 'cp_mdt', domain: 'MDT / Social', label: 'Tone/AED doses checked; CDG grant & Physio/OT follow-up reviewed', why: 'Supports long-term function and family resilience.' }
+,
+        { id: 'cp_gi', domain: 'GI / Comfort', label: 'Constipation, GORD, pain & skin pressure areas assessed', why: 'Common silent drivers of irritability and admission.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'Targeted to trigger: CXR if aspiration, CK if status dystonicus, U&E/AED levels if seizures', question: 'Confirm reversible acute pathology.', indication: 'SA STG Ch 13 Sec 13.13' }],
+        avoidRoutine: ['Avoid routine repeat neuroimaging without new focal deficit/regression.']
+      },
+      escalationTriggers: ['Severe status dystonicus (CK rising/fever/airway risk)', 'SpO₂ <92% or aspiration shock', 'Refractory seizures'],
+      dischargeCriteria: ['Acute trigger resolved', 'Safe feeding plan confirmed (Speech/Dietitian)', 'Tone/seizures controlled on oral/PEG meds', 'Care Dependency Grant (CDG) & MDT/neurodevelopment follow-up arranged'],
+      managementConsiderations: ['Baclofen, Diazepam, Trihexyphenidyl & AEDs require weight-based review; consider PPI/laxatives for GORD & constipation.', 'Always assess caregiver coping and respite/CDG status.'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 13 Sec 13.13 — Cerebral palsy (CP)', 'Primary SA authority'), { sectionId: 'stg-13-13' })
+      ],
+      linkedTools: [
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' },
+        { view: 'growth-bp', tab: '', label: 'Growth & BP', requiredInputs: 'Weight, Height', units: 'kg, cm' }
+      ]
+    },
+    {
+      id: 'trisomy-21',
+      name: 'Trisomy 21 (Down Syndrome)',
+      aliases: ['trisomy 21', 'down syndrome', 'downs', 't21', 'avsd down'],
+      baselineTier: 'AMBER',
+      baselineRank: 60,
+      baselineReason: 'High prevalence of AVSD/CHD, pulmonary hypertension, atlantoaxial instability, hypothyroidism, OSA, and TMD/AMKL.',
+      whatMattersToday: {
+        keyRisks: 'Airway caution (atlantoaxial instability during intubation), occult AVSD/Eisenmenger risk, untreated hypothyroidism.',
+        reviewPriorities: 'Manage acute illness + audit baseline T21 screening (Echo <6w, TSH/fT4, FBC/TMD, red reflex, audiology, Down growth chart).'
+      },
+      checklist: [
+        { id: 't21_echo', domain: 'Cardiac', label: 'Echo completed/booked (<6 weeks to exclude AVSD / CHD)', why: 'Late detection risks irreversible pulmonary HTN.' },
+        { id: 't21_tsh', domain: 'Endocrine / Haem', label: 'Newborn/annual TSH+fT4 and FBC (TMD/AMKL screen) documented', why: 'High treatable comorbidity rate.' },
+        { id: 't21_air', domain: 'Airway / Chart', label: 'Atlantoaxial caution noted if airway/theatre needed; Down chart plotted', why: 'Prevents cervical cord injury and misreading growth.' }
+,
+        { id: 't21_fam', domain: 'Counselling / RtHB', label: 'Parent support/genetic counselling, CDG & early intervention referrals reviewed', why: 'Empowers family and optimises developmental trajectory.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'Echo, TSH/fT4, FBC & smear (neonate), audiology/red reflex, acute illness workup', question: 'Complete core T21 surveillance.', indication: 'Tertiary / Educational Interpretation — Verify in SA STG Explorer' }],
+        avoidRoutine: ['Do not use standard WHO chart alone without Down-specific centile interpretation.']
+      },
+      escalationTriggers: ['CCF/tachypnoea/poor feeding (occult AVSD)', 'OSA/desaturations', 'Hyperleukocytosis/cytopenias (TMD/leukaemia)'],
+      dischargeCriteria: ['Acute illness resolved', 'Echo/TSH/audiology/red-reflex status documented', 'Plotted on Down-specific chart + SA RtHB', 'Genetic/parent support counselling & CDG/early intervention referrals done'],
+      managementConsiderations: ['Tertiary / Educational Interpretation — no dedicated SA STG section; verify cardiac/endocrine components in SA STG Explorer.', 'Always maintain neutral neck alignment if intubation is required.'],
+      references: [
+        stgRef('Tertiary / Educational Interpretation — Verify in SA STG Explorer', 'Educational clinical interpretation')
+      ],
+      linkedTools: [
+        { view: 'road-to-health', tab: '', label: 'Road to Health', requiredInputs: 'Age, Growth, Vaccines', units: 'mo, kg' },
+        { view: 'growth-bp', tab: '', label: 'Growth & BP', requiredInputs: 'Weight, Height', units: 'kg, cm' }
+      ]
+    },
+    {
+      id: 'anaemia-ida',
+      name: 'Anaemia & Iron Deficiency Anaemia (IDA)',
+      aliases: ['anaemia', 'anemia', 'ida', 'iron deficiency', 'haemolytic anaemia', 'sickle cell', 'aplastic anaemia', 'low hb'],
+      baselineTier: 'AMBER',
+      baselineRank: 68,
+      baselineReason: 'Risk of hypoxic CCF in severe anaemia, leukostasis if WCC >100, and dangerous iron overload in SAM stabilisation.',
+      whatMattersToday: {
+        keyRisks: 'SAM Hb <4 g/dL requires cautious 10 mL/kg PRBC slowly + Furosemide; NEVER give iron during SAM stabilisation.',
+        reviewPriorities: 'Classify microcytic (IDA) vs haemolytic vs malignancy screen; calculate elemental iron 3–6 mg/kg/d PO + deworming + cow’s milk limit.'
+      },
+      checklist: [
+        { id: 'an_hb', domain: 'Severity / WCC', label: 'Hb, MCV, reticulocytes & WCC reviewed (WCC >100 leukostasis check)', why: 'Transfusing with WCC >100 risks fatal leukostasis.' },
+        { id: 'an_sam', domain: 'SAM Trap', label: 'SAM status verified — elemental iron WITHHELD in stabilisation phase', why: 'Free iron worsens infection & mortality in SAM.' },
+        { id: 'an_tx', domain: 'Tx / Diet', label: 'PRBC threshold vs elemental iron (3–6 mg/kg/d) + deworming checked', why: 'Corrects root cause & avoids unnecessary transfusion.' }
+,
+        { id: 'an_diet', domain: 'Diet / Deworming', label: 'Cow’s milk <500 mL/d, Vit C pairing & deworming (≥1y) reviewed', why: 'Prevents relapse after iron course completes.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'FBC, peripheral smear, reticulocyte count, ferritin/iron studies (as indicated)', question: 'Differentiate IDA, haemolysis, and marrow failure.', indication: 'SA STG Ch 3 Sec 3.1 / 3.2 / 3.4' }],
+        avoidRoutine: ['Avoid routine transfusion in stable asymptomatic IDA where oral iron works.']
+      },
+      escalationTriggers: ['Symptomatic Hb <7 g/dL (general) or <4 g/dL (SAM)', 'Tachycardia/CCF/hypoxia', 'WCC >100 ×10⁹/L or blasts on smear'],
+      dischargeCriteria: ['Haemodynamically stable (post-transfusion Hb/obs checked if transfused)', 'Elemental iron dispensed with syringe teach-back', 'Dietary/deworming plan done', '2–4 week FBC/retic follow-up booked (continue iron 3 months after Hb normalises)'],
+      managementConsiderations: ['Limit cow’s milk <500 mL/d and pair iron with Vitamin C.', 'General symptomatic <7 g/dL: PRBC 10–15 mL/kg over 3–4h. SAM <4 g/dL: cautious 10 mL/kg slowly + Furosemide 1 mg/kg.'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 3 Sec 3.4 — Anaemia, iron deficiency', 'Primary SA authority'), { sectionId: 'stg-3-4' }),
+        Object.assign(stgRef('SA STG Ch 3 Sec 3.2 — Anaemia, haemolytic', 'Subtype authority'), { sectionId: 'stg-3-2' }),
+        Object.assign(stgRef('SA STG Ch 3 Sec 3.2.2 — Anaemia, sickle cell', 'Subtype authority'), { sectionId: 'stg-3-2-2' })
+      ],
+      linkedTools: [
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' },
+        { view: 'stg-eml', tab: '', label: 'SA STG Explorer', requiredInputs: 'Sec 3.4', units: 'guideline' }
+      ]
+    },
+    {
+      id: 'kawasaki-disease',
+      name: 'Kawasaki Disease',
+      aliases: ['kawasaki', 'kawasaki disease', 'mucocutaneous lymph node', 'kd', 'incomplete kawasaki'],
+      baselineTier: 'AMBER',
+      baselineRank: 76,
+      baselineReason: 'Delayed IVIG increases risk of coronary artery aneurysms; live vaccines (Measles/MMR) must be deferred 11 months post-IVIG.',
+      whatMattersToday: {
+        keyRisks: 'Coronary artery aneurysm formation, refractory fever >36h post-IVIG, missed incomplete Kawasaki in infants.',
+        reviewPriorities: 'IVIG 2 g/kg over 10–12h + Aspirin dosing, baseline Echo, 2w & 6w Echo booking, 11-month live-vaccine deferral on RtHB.'
+      },
+      checklist: [
+        { id: 'kd_crit', domain: 'Criteria', label: 'Fever ≥5d + clinical/incomplete criteria documented', why: 'Earlier treatment prevents coronary aneurysms.' },
+        { id: 'kd_ivig', domain: 'IVIG / Aspirin', label: 'IVIG 2 g/kg (over 10–12h) & Aspirin tier (high vs low) verified', why: 'Step down to 3–5 mg/kg/d once afebrile ≥48h.' },
+        { id: 'kd_echo', domain: 'Echo / RtHB', label: 'Baseline + 2w/6w Echo planned; 11-mo live-vaccine deferral noted', why: 'IVIG neutralises live Measles/MR vaccines.' }
+,
+        { id: 'kd_ref', domain: 'Refractory Check', label: 'Fever >36h post-IVIG excluded (2nd IVIG / steroid / Cardiology plan)', why: 'Reduces coronary aneurysm progression.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'FBC (platelets), CRP, ESR, Albumin, ALT, urine dipstick/microscopy, Echocardiogram', question: 'Confirm incomplete KD & coronary z-scores.', indication: 'SA STG Ch 12 Sec 12.3' }],
+        avoidRoutine: ['Do NOT delay IVIG while waiting for baseline Echo.']
+      },
+      escalationTriggers: ['Persistent/recurrent fever >36h after completing IVIG (refractory KD → 2nd IVIG / Methylprednisolone + Cardiology)', 'Coronary aneurysm or shock (KDSS)'],
+      dischargeCriteria: ['Afebrile ≥48h post-IVIG', 'Stepped down to low-dose Aspirin (3–5 mg/kg/d)', 'Baseline Echo done', '2-week & 6-week Echo booked', 'Live-vaccine deferral documented on RtHB'],
+      managementConsiderations: ['Defer live vaccines (Measles/MR/MMR/varicella) for 11 months post-IVIG.', 'Avoid live flu vaccine while on Aspirin (Reye risk).'],
+      references: [
+        Object.assign(stgRef('SA STG Ch 12 Sec 12.3 — Kawasaki disease', 'Primary SA authority'), { sectionId: 'stg-12-3' })
+      ],
+      linkedTools: [
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' },
+        { view: 'road-to-health', tab: '', label: 'Road to Health (RtHB Note)', requiredInputs: 'Vaccine deferral', units: 'date' }
+      ]
+    },
+    {
+      id: 'scan-social',
+      name: 'Social Case / Child Protection (SCAN)',
+      aliases: ['scan', 'nai', 'non-accidental injury', 'child abuse', 'sexual assault', 'neglect', 'abandonment', 'social case', 'form 22', 'j88'],
+      baselineTier: 'RED',
+      baselineRank: 95,
+      baselineReason: 'Hard legal & child-safety lock: NEVER discharge until safe place, Form 22 (Sec 110), J88 (if assault), and PEP/DSD plan are complete.',
+      whatMattersToday: {
+        keyRisks: 'Re-injury/fatality if discharged to unsafe environment; missed SAECK/HIV PEP (<72h) windows; legal duty under Children’s Act Sec 110.',
+        reviewPriorities: 'Safe placement check, TEN-4-FACESp / SCIRDUB bodygram, Form 22, J88, SAECK window, HIV/STI PEP, Social Worker/DSD/TCC.'
+      },
+      checklist: [
+        { id: 'sc_safe', domain: 'Safety Lock', label: 'Safe home / Place of Safety court order confirmed by SW/DSD', why: 'HARD DISCHARGE BLOCKER — never discharge to unsafe care.' },
+        { id: 'sc_f22', domain: 'Legal (Form 22)', label: 'Form 22 (Children’s Act Sec 110) completed & submitted', why: 'Mandatory reporting — omitting is a criminal offence.' },
+        { id: 'sc_pep', domain: 'PEP / SAECK', label: 'SAECK windows, HIV PEP (<72h) & STI PEP/EC checked (if assault)', why: 'Time-critical forensic & medical prophylaxis.' },
+        { id: 'sc_nai', domain: 'Forensic / Workup', label: 'SCIRDUB/TEN-4-FACESp bodygram; skeletal survey/CT/fundoscopy if <2y', why: 'Detects occult fractures & abusive head trauma.' }
+      ],
+      investigations: {
+        indicated: [{ test: 'Skeletal survey (<2y NAI), CT head & fundoscopy (if AHT suspected), coag screen, HIV/Hep B/syphilis baseline', question: 'Document occult injury & PEP baseline.', indication: 'Tertiary / Educational Interpretation — Verify in SA STG Explorer' }],
+        avoidRoutine: ['Avoid delaying Form 22 or safety hold for pending social investigation.']
+      },
+      escalationTriggers: ['Any imminent risk of harm or unsafe caregiver attempting removal (involve SAPS / hospital security / DSD immediately)', 'Assult <72h without HIV PEP started'],
+      dischargeCriteria: ['Safe home / Place of Safety court order confirmed by Social Worker/DSD', 'Form 22 submitted (criminal offence to omit)', 'J88 completed if assault', 'Full 28-day HIV PEP + STI PEP + psychology/TCC follow-up arranged'],
+      managementConsiderations: ['Tertiary / Educational Interpretation — no single SA STG chapter covers SA statutory SCAN law; follow Children’s Act Sec 110 & Thuthuzela Care Centre (TCC) protocol.', 'STI PEP: Ceftriaxone 125 mg (<45 kg) / 250 mg (≥45 kg) IM + Azithromycin 20 mg/kg (max 1 g) PO + Metronidazole.'],
+      references: [
+        stgRef('Tertiary / Educational Interpretation — Verify in SA STG Explorer', 'Educational / statutory child-protection guidance')
+      ],
+      linkedTools: [
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator', requiredInputs: 'Weight (kg)', units: 'kg' },
+        { view: 'stg-eml', tab: '', label: 'SA STG Explorer', requiredInputs: 'Search PEP / STI', units: 'guideline' }
+      ]
+    }
+  ];
+
+  // Append extra conditions safely (idempotent)
+  EXTRA_CONDITIONS.forEach(ec => {
+    if (!CONDITIONS.some(c => c.id === ec.id)) CONDITIONS.push(ec);
+  });
+
+  // Enrich heart-failure-chd aliases so all 6 cardiac lesions match seamlessly
+  const cardiacCond = CONDITIONS.find(c => c.id === 'heart-failure-chd');
+  if (cardiacCond) {
+    const extraCardiacAliases = ['vsd', 'avsd', 'pda', 'tof', 'tet', 'tetralogy', 'fallot', 'tet spell', 'cyanotic', 'duct', 'duct-dependent', 'coa', 'hlhs', 'tga', 'pulmonary atresia', 'myocarditis', 'cardiomyopathy', 'rhd', 'arf', 'rheumatic fever', 'svt', 'vt', 'arrhythmia', 'dysrhythmia', 'l->r shunt'];
+    cardiacCond.aliases = Array.from(new Set([...(cardiacCond.aliases || []), ...extraCardiacAliases]));
+  }
+
+  // Attach verified dynamicSchema metadata (subtypes, primary STG sectionId, variance badge, hard discharge lock)
+  const DYNAMIC_SCHEMAS = {
+    'pneumonia-lrti': {
+      stgBadge: 'SA STG Ch 15 Sec 15.1.1', sectionId: 'stg-15-1-1',
+      subtypes: [
+        { id: 'cap', label: 'CAP (Uncomplicated)' },
+        { id: 'severe', label: 'Severe Pneumonia' },
+        { id: 'empyema', label: 'Suspected Empyema', sectionId: 'stg-15-2-1', stgBadge: 'SA STG Ch 15 Sec 15.2.1' },
+        { id: 'pcp', label: 'HIV-Exposed / Suspected PCP', sectionId: 'stg-8-17', stgBadge: 'SA STG Ch 8 Sec 8.17' }
+      ],
+      fields: ['spo2', 'rr', 'temp', 'o2Mode', 'fio2', 'currentAbx', 'abxHours', 'hivStatus', 'asymmetry']
+    },
+    'bronchiolitis': {
+      stgBadge: 'SA STG Ch 15 Sec 15.1.2', sectionId: 'stg-15-1-2',
+      fields: ['spo2', 'rr', 'apnoeas', 'o2Mode', 'fio2', 'feedIntake', 'unnecessaryMeds']
+    },
+    'acute-asthma': {
+      stgBadge: 'SA STG Ch 15 Sec 15.4.1', sectionId: 'stg-15-4-1',
+      fields: ['spo2', 'rr', 'speechWob', 'o2Mode', 'sabaSpacing', 'ipratropium', 'steroidMode', 'mgso4Given', 'potassium']
+    },
+    'neonatal-jaundice': {
+      stgBadge: 'SA STG Ch 19 Sec 19.2.1', sectionId: 'stg-19-2-1',
+      fields: ['gaWks', 'pnaHours', 'tsb', 'priorTsb', 'conjPct', 'photoLevel', 'wtLossPct', 'bindSigns', 'paleStools']
+    },
+    'psbi-neonatal-sepsis': {
+      stgBadge: 'SA STG Ch 19 Sec 19.5.2', sectionId: 'stg-19-5-2',
+      subtypes: [
+        { id: 'eos', label: 'Early-Onset (<72h)' },
+        { id: 'los', label: 'Late-Onset (≥72h)' },
+        { id: 'neo-meningitis', label: 'Suspected Neonatal Meningitis', sectionId: 'stg-19-5-1', stgBadge: 'SA STG Ch 19 Sec 19.5.1' }
+      ],
+      fields: ['gaWks', 'pnaHours', 'temp', 'hgt', 'crt', 'apnoeas', 'currentAbx', 'abxHours', 'cultureStatus']
+    },
+    'acute-diarrhoea-age': {
+      stgBadge: 'SA STG Ch 2 Sec 2.2.4', sectionId: 'stg-2-2-4',
+      fields: ['dehydration', 'samPresent', 'sodium', 'potassium', 'hgt', 'currentFluid', 'bloodyStool', 'zincGiven']
+    },
+    'sam': {
+      stgBadge: 'SA STG Ch 2 Sec 2.4.1', sectionId: 'stg-2-4-1',
+      varianceNote: 'CHBAH uses half-strength Hydrol when ReSoMal is out of stock (primary: SA STG ReSoMal).',
+      fields: ['oedema', 'muac', 'hgt', 'temp', 'hb', 'samPhase', 'hydrationMode', 'hrRrRising', 'onIron', 'hivTbStatus']
+    },
+    'palf': {
+      stgBadge: 'SA STG Ch 2 Sec 2.3.9', sectionId: 'stg-2-3-9',
+      fields: ['inr', 'heGrade', 'hgt', 'fluidPct', 'activeBleeding', 'wdgmcContacted', 'currentMedsText']
+    },
+    'heart-failure-chd': {
+      stgBadge: 'SA STG Ch 4 Sec 4.9', sectionId: 'stg-4-9',
+      subtypes: [
+        { id: 'lr-shunt', label: 'A. L→R Shunt / CCF (VSD/AVSD/PDA)', sectionId: 'stg-4-9', stgBadge: 'SA STG Ch 4 Sec 4.9' },
+        { id: 'tof', label: 'B. Cyanotic CHD / TOF (Tet Spells)', sectionId: 'stg-4-2-2', stgBadge: 'SA STG Ch 4 Sec 4.2.2' },
+        { id: 'duct-dep', label: 'C. Duct-Dependent Neonate', sectionId: 'stg-19-4-2', stgBadge: 'SA STG Ch 19 Sec 19.4.2' },
+        { id: 'myocarditis', label: 'D. Acute Myocarditis / CMP', sectionId: 'stg-4-5', stgBadge: 'SA STG Ch 4 Sec 4.5' },
+        { id: 'rhd', label: 'E. ARF / Rheumatic Heart Disease', sectionId: 'stg-4-4', stgBadge: 'SA STG Ch 4 Sec 4.4' },
+        { id: 'svt', label: 'F. Arrhythmia (SVT / VT)', sectionId: 'stg-4-1', stgBadge: 'SA STG Ch 4 Sec 4.1' }
+      ],
+      fields: ['spo2', 'hr', 'rr', 'bp', 'hb', 'potassium', 'liverSpan', 'fluidPct', 'currentMedsText']
+    },
+    'aki-renal': {
+      stgBadge: 'SA STG Ch 6 Sec 6.4', sectionId: 'stg-6-4',
+      subtypes: [
+        { id: 'aki', label: 'AKI (Oliguric / Non-Oliguric)', sectionId: 'stg-6-4', stgBadge: 'SA STG Ch 6 Sec 6.4' },
+        { id: 'nephrotic', label: 'Nephrotic Syndrome', sectionId: 'stg-6-3', stgBadge: 'SA STG Ch 6 Sec 6.3' },
+        { id: 'ckd', label: 'Chronic Kidney Disease (CKD)', sectionId: 'stg-6-5', stgBadge: 'SA STG Ch 6 Sec 6.5' }
+      ],
+      fields: ['scr', 'baselineScr', 'heightCm', 'uop', 'bp', 'potassium', 'albumin', 'volumeStatus', 'currentMedsText']
+    },
+    'uti': {
+      stgBadge: 'SA STG Ch 6 Sec 6.2', sectionId: 'stg-6-2',
+      fields: ['specimenMethod', 'temp', 'toxicVomiting', 'currentAbx', 'abxHours', 'cultureStatus']
+    },
+    'measles': {
+      stgBadge: 'SA STG Ch 8 Sec 8.10', sectionId: 'stg-8-10',
+      fields: ['rashDay', 'spo2', 'rr', 'stridor', 'eyeSigns', 'vitADoses', 'nmcDone']
+    },
+    'tb-hiv-complication': {
+      stgBadge: 'SA STG Ch 9 Sec 9.2', sectionId: 'stg-9-2',
+      fields: ['hivStatus', 'tbRegimen', 'onDtg', 'altVal', 'currentMedsText', 'nmcDone']
+    },
+    'meningitis': {
+      stgBadge: 'SA STG Ch 8 Sec 8.11', sectionId: 'stg-8-11',
+      subtypes: [
+        { id: 'bacterial', label: 'Acute Bacterial Meningitis', sectionId: 'stg-8-11', stgBadge: 'SA STG Ch 8 Sec 8.11' },
+        { id: 'tbm', label: 'Tuberculous Meningitis (TBM)', sectionId: 'stg-10-4', stgBadge: 'SA STG Ch 10 Sec 10.4' }
+      ],
+      fields: ['gcs', 'temp', 'sodium', 'hgt', 'currentAbx', 'abxHours', 'cultureStatus']
+    },
+    'dka': {
+      stgBadge: 'SA STG Ch 7 Sec 7.5.2.2', sectionId: 'stg-7-5-2-2',
+      varianceNote: 'SA STG hypoglycaemia: 2 mL/kg 10% DW vs APLS 3 mL/kg; cerebral oedema: 3% or 5% hypertonic saline per unit stock.',
+      fields: ['hgt', 'sodium', 'potassium', 'ph', 'ketones', 'gcs', 'currentFluid']
+    },
+    't1dm-non-dka': {
+      stgBadge: 'SA STG Ch 7 Sec 7.5.1', sectionId: 'stg-7-5-1',
+      fields: ['hgt', 'ketones', 'tddPerKg', 'hypoEpisodes', 'illnessPresent']
+    },
+    'seizures-status-epilepticus': {
+      stgBadge: 'SA STG Ch 13 Sec 13.2.1', sectionId: 'stg-13-2-1',
+      varianceNote: 'Verify 2nd-line AED stock (Phenytoin vs Levetiracetam/Phenobarbitone) in pharmacy.',
+      fields: ['gcs', 'hgt', 'temp', 'benzoCount', 'currentMedsText', 'hivTbStatus']
+    },
+    'cerebral-palsy': {
+      stgBadge: 'SA STG Ch 13 Sec 13.13', sectionId: 'stg-13-13',
+      fields: ['gmfcs', 'cpTrigger', 'swallowSafety', 'cdgActive', 'currentMedsText']
+    },
+    'trisomy-21': {
+      stgBadge: 'Tertiary / Educational Interpretation — Verify in SA STG Explorer', sectionId: null,
+      fields: ['t21Reason', 'echoDone', 'tshDone', 'fbcDone', 'spo2']
+    },
+    'anaemia-ida': {
+      stgBadge: 'SA STG Ch 3 Sec 3.4', sectionId: 'stg-3-4',
+      subtypes: [
+        { id: 'ida', label: 'Iron Deficiency Anaemia (IDA)', sectionId: 'stg-3-4', stgBadge: 'SA STG Ch 3 Sec 3.4' },
+        { id: 'acute-haem', label: 'Acute Severe / Haemolytic', sectionId: 'stg-3-2', stgBadge: 'SA STG Ch 3 Sec 3.2' },
+        { id: 'sickle-malig', label: 'Sickle Cell / Aplastic / Screen', sectionId: 'stg-3-2-2', stgBadge: 'SA STG Ch 3 Sec 3.2.2' }
+      ],
+      fields: ['hb', 'mcv', 'wcc', 'anaemiaSymptoms', 'samPresent', 'ironDose', 'cowsMilk']
+    },
+    'kawasaki-disease': {
+      stgBadge: 'SA STG Ch 12 Sec 12.3', sectionId: 'stg-12-3',
+      fields: ['feverDays', 'kdCriteria', 'ivigStatus', 'aspirinMode', 'echoDone']
+    },
+    'scan-social': {
+      stgBadge: 'Tertiary / Educational Interpretation — Verify in SA STG Explorer', sectionId: null,
+      hardDischargeLock: true,
+      subtypes: [
+        { id: 'nai', label: 'Physical Abuse / NAI' },
+        { id: 'sexual', label: 'Sexual Assault (SAECK / PEP)' },
+        { id: 'neglect', label: 'Severe Neglect / Abandonment' },
+        { id: 'social', label: 'Social / Caregiver Vulnerability' }
+      ],
+      fields: ['safePlaceConfirmed', 'hoursSinceAssault', 'hivPepStarted', 'form22Done', 'j88Done', 'swInvolved']
+    },
+    'burns': {
+      stgBadge: 'SA STG Ch 1 Sec 1.2.1', sectionId: 'stg-1-2-1',
+      varianceNote: 'SA STG Parkland: 4 mL × kg × %TBSA vs Mersey/some units 3 mL/kg/%.',
+      fields: ['tbsaPct', 'hoursSinceBurn', 'uop', 'bp', 'form22Done', 'currentMedsText']
+    }
+  };
+
+  CONDITIONS.forEach(c => {
+    if (DYNAMIC_SCHEMAS[c.id]) {
+      c.dynamicSchema = DYNAMIC_SCHEMAS[c.id];
+    }
+    if (c.whatMattersToday && !c.whatMattersToday.mainProblem) {
+      c.whatMattersToday = {
+        mainProblem: c.baselineReason || c.name,
+        severityIndicators: c.whatMattersToday.keyRisks || (c.escalationTriggers || []).join(' '),
+        activeRisks: c.whatMattersToday.keyRisks || c.baselineReason || '',
+        improvementVsDeterioration: c.whatMattersToday.reviewPriorities || (c.dischargeCriteria || []).join('; ')
+      };
+    }
+  });
+  GENERAL_ABCDE_TEMPLATE.dynamicSchema = {
+    stgBadge: 'Tertiary / Educational Interpretation — Verify in SA STG Explorer',
+    sectionId: null,
+    subtypes: [
+      { id: 'respiratory', label: 'Respiratory' },
+      { id: 'cardiovascular', label: 'Cardiovascular' },
+      { id: 'neurology', label: 'Neurology' },
+      { id: 'renal', label: 'Renal / Fluids' },
+      { id: 'infection', label: 'Infection' },
+      { id: 'gi-liver', label: 'GI / Liver' },
+      { id: 'neonatal', label: 'Neonatal' },
+      { id: 'social', label: 'Social' }
+    ],
+    fields: ['spo2', 'rr', 'hr', 'temp', 'hgt', 'crt', 'gcs', 'bp', 'currentMedsText']
+  };
+
   function matchCondition(diagnosisText) {
     const q = String(diagnosisText || '').trim().toLowerCase();
     if (!q) return null;
@@ -761,7 +1282,14 @@
       if (c.name.toLowerCase() === q || c.id === q) return c;
     }
     for (const c of CONDITIONS) {
-      if ((c.aliases || []).some(a => q.includes(a) || a.includes(q))) return c;
+      if ((c.aliases || []).some(a => {
+        const al = String(a || '').toLowerCase();
+        if (!al) return false;
+        if (al.length <= 3) {
+          return new RegExp('(^|[^a-z0-9])' + al.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)', 'i').test(q);
+        }
+        return q.includes(al) || (q.length >= 4 && al.includes(q));
+      })) return c;
       if (q.includes(c.name.toLowerCase())) return c;
     }
     return GENERAL_ABCDE_TEMPLATE;
