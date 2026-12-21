@@ -36,7 +36,7 @@
 
   const RED_FLAG_CHIPS = [
     { id: 'airway_apnoea',   label: 'Airway / Apnoea',                     severity: 'RED' },
-    { id: 'severe_resp',     label: 'Severe Resp Distress / SpO₂ <92%',    severity: 'RED' },
+    { id: 'severe_resp',     label: 'Severe Resp Distress / SpO₂ <92%',    severity: 'RED', helper: 'Preterm neonate target 90–95%; cyanotic CHD per baseline' },
     { id: 'shock_perfusion', label: 'Shock / Poor Perfusion',              severity: 'RED' },
     { id: 'convulsing_gcs',  label: 'Convulsing / Reduced GCS',            severity: 'RED' },
     { id: 'hypoglycaemia',   label: 'Hypoglycaemia (<2.6 / <3.0 mmol/L)',  severity: 'RED' },
@@ -94,7 +94,7 @@
         'Maintain euglycaemia (2.6–6.8 mmol/L), normothermia, and careful fluid balance.'
       ],
       references: [
-        stgRef('Ch 19, Sec 19.5 (Infections) & Sec 19.5.1 (Meningitis bacterial, neonatal)', 'Directly stated in SA STG'),
+        stgRef('Ch 19, Sec 19.5 (Infections) & Sec 19.5.1 (Meningitis bacterial, neonatal)', 'Directly stated in SA STG', 'SA STG lists national empiric regimens (Ampicillin + Gentamicin for EONS; Cefotaxime/Pip-Tazo + Amikacin for LONS), whereas tertiary NICUs (e.g. CHBAH/CMJAH) often escalate LONS earlier to Meropenem ± Vancomycin for local ESBL Klebsiella/Acinetobacter — check unit antibiogram.'),
         protoRef('SA NDoH Integrated Management of Childhood Illness (IMCI) & CHBAH Neonatal Protocols', 'SA NDoH / Wits CHBAH', 'Current SA Edition', 'PSBI / Neonatal Sepsis', 'SA national protocol / WHO guidance')
       ],
       linkedTools: [
@@ -150,7 +150,7 @@
         'Always verify weight-based mg/kg doses in Dosing Calculator — never guess AED loading doses.'
       ],
       references: [
-        stgRef('Ch 13, Sec 13.2 / 13.2.1 (Status epilepticus in children <13) & Sec 13.3 (Febrile seizures)', 'Directly stated in SA STG')
+        stgRef('Ch 13, Sec 13.2 / 13.2.1 (Status epilepticus in children <13) & Sec 13.3 (Febrile seizures)', 'Directly stated in SA STG', 'SA STG lists Phenobarbitone / Phenytoin as 2nd-line IV AEDs, whereas tertiary SA centres increasingly use IV Levetiracetam (40–60 mg/kg) or Sodium Valproate depending on ward stock and age (<2 yrs avoid valproate if metabolic disorder suspected).')
       ],
       linkedTools: [
         { view: 'crash-card', tab: '', label: 'Crash Card & Status Doses', requiredInputs: 'Weight (kg)', units: 'kg' },
@@ -202,7 +202,7 @@
         'Keep 3% NaCl or mannitol immediately available at bedside for cerebral oedema.'
       ],
       references: [
-        stgRef('Ch 7, Sec 7.5.2.2 (Diabetic ketoacidosis) & Sec 7.5.2.1 (Cerebral oedema in DKA)', 'Directly stated in SA STG'),
+        stgRef('Ch 7, Sec 7.5.2.2 (Diabetic ketoacidosis) & Sec 7.5.2.1 (Cerebral oedema in DKA)', 'Directly stated in SA STG', 'For DKA cerebral oedema, SA STG Ch. 7 / PICU Ch. 23 cites 5% NaCl (3 mL/kg) or Mannitol (0.5–1 g/kg), while several tertiary units stock 3% NaCl (3–5 mL/kg over 10–15 min) — verify the hypertonic saline concentration on the ward bag before administration.'),
         stgRef('Ch 23, Sec 23.6.8 (PICU — Diabetic ketoacidosis)', 'Directly stated in SA STG')
       ],
       linkedTools: [
@@ -362,6 +362,7 @@
       linkedTools: [
         { view: 'growth-bp', tab: 'growth', label: 'WHO Z-Score & MUAC', requiredInputs: 'Sex, Age, Weight, Height, MUAC', units: 'kg, cm' },
         { view: 'fluids-dka', tab: '', label: 'SAM Fluid Hard-Lock Calc', requiredInputs: 'Weight (kg) + SAM flag', units: 'kg' },
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator (SAM Abx)', requiredInputs: 'Weight (kg)', units: 'kg' },
         { view: 'hiv-tb', tab: '', label: 'SA HIV / TB Workbench', requiredInputs: 'Weight (kg)', units: 'kg' }
       ]
     },
@@ -507,6 +508,7 @@
       ],
       linkedTools: [
         { view: 'fluids-dka', tab: '', label: 'Fluids & HyperNa⁺ Engine', requiredInputs: 'Weight (kg), Na⁺', units: 'kg, mmol/L' },
+        { view: 'dosing-calculator', tab: '', label: 'Dosing Calculator (Zinc / Abx)', requiredInputs: 'Weight (kg)', units: 'kg' },
         { view: 'bedside-scores', tab: 'resp-dehyd', label: 'WHO/SA Dehydration Scorer', requiredInputs: 'Weight (kg), clinical signs', units: 'kg' },
         { view: 'blood-gas', tab: '', label: 'Blood Gas / Acidosis', requiredInputs: 'pH, HCO₃, K⁺', units: 'mmol/L' }
       ]
@@ -765,8 +767,16 @@
     return GENERAL_ABCDE_TEMPLATE;
   }
 
+  const safetyRules = {
+    units: 'SA Clinical SI (mmol/L, µmol/L, g/dL, kPa/mmHg, kg, °C)',
+    weightBoundsKg: { min: 0.4, max: 130, noSilentDefault: true },
+    popiaSafe: true,
+    zeroInventionNotes: true
+  };
+
   window.HUB_ROUNDING_CONDITIONS = {
     STG_META,
+    safetyRules,
     RED_FLAG_CHIPS,
     CONDITIONS,
     GENERAL_ABCDE_TEMPLATE,

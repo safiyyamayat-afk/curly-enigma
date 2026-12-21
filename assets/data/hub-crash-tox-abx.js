@@ -31,7 +31,8 @@
         ratePerMlHr: 0.1,
         rangeText: '0.05–1.0 mcg/kg/min (0.5–10 mL/h)',
         formulaType: 'mcg_kg_min',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Central line preferred (dilute peripheral short-term only in shock while gaining central access).',
         source: 'SA Paediatric STG Ch. 23 & APLS 7e'
       },
@@ -55,7 +56,8 @@
         ratePerMlHr: 1.0,
         rangeText: '2–20 mcg/kg/min (2–20 mL/h)',
         formulaType: 'mcg_kg_min',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Peripheral or central line; monitor for tachycardia & hypotension.',
         source: 'SA Paediatric STG Ch. 23'
       },
@@ -67,7 +69,8 @@
         ratePerMlHr: 1.0,
         rangeText: '5–20 mcg/kg/min (5–20 mL/h)',
         formulaType: 'mcg_kg_min',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Adrenaline/noradrenaline now preferred over dopamine in paediatric septic shock (SA STG / APLS 7e).',
         source: 'SA Paediatric STG Ch. 23 & APLS 7e'
       },
@@ -79,7 +82,8 @@
         ratePerMlHr: 0.1,
         rangeText: '0.25–0.75 mcg/kg/min (2.5–7.5 mL/h)',
         formulaType: 'mcg_kg_min',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Watch for hypotension (avoid loading bolus if borderline BP); renally cleared.',
         source: 'SA PICU Formulary'
       },
@@ -91,7 +95,8 @@
         ratePerMlHr: 0.01,
         rangeText: '0.01–0.05 mcg/kg/min (1–5 mL/h; up to 0.1)',
         formulaType: 'mcg_kg_min',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (note: total dose in mcg = mg × 1000)',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe; total mcg = mg × 1000)',
         lineNote: 'CRITICAL: Prepare for apnoea (have intubation equipment at bedside), hypotension, and fever.',
         source: 'SA Paediatric STG Ch. 19 & APLS 7e'
       },
@@ -103,7 +108,8 @@
         ratePerMlHr: 20,
         rangeText: '20–80 mcg/kg/h (1–4 mL/h)',
         formulaType: 'mcg_kg_hr',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Titrate to COMFORT-B / RASS every 4–8 h. Avoid in severe asthma (use fentanyl + ketamine).',
         source: 'SA Paediatric STG Ch. 23.2 (2023)'
       },
@@ -115,7 +121,8 @@
         ratePerMlHr: 1,
         rangeText: '1–4 mcg/kg/h (1–4 mL/h)',
         formulaType: 'mcg_kg_hr',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (convert mg × 1000 = mcg)',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe; convert mg × 1000 = mcg)',
         lineNote: 'Haemodynamically stable analgesia; preferred in shock and status asthmaticus.',
         source: 'SA Paediatric STG Ch. 23.2 (2023)'
       },
@@ -127,7 +134,8 @@
         ratePerMlHr: 50,
         rangeText: '50–200 mcg/kg/h (1–4 mL/h)',
         formulaType: 'mcg_kg_hr',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Combine with opioid analgesia when ventilated; daily sedation vacation when stable.',
         source: 'SA Paediatric STG Ch. 23.2 (2023)'
       },
@@ -139,7 +147,8 @@
         ratePerMlHr: 5,
         rangeText: '5–40 mcg/kg/min (1–8 mL/h)',
         formulaType: 'mcg_kg_min',
-        diluent: '0.9% NaCl or 5% Dextrose to 50 mL',
+        dilutionStandard: '50 mL Weight-Based Syringe',
+        diluent: '0.9% NaCl or 5% Dextrose to 50 mL (50 mL Weight-Based Syringe)',
         lineNote: 'Ideal in status asthmaticus and haemodynamic instability.',
         source: 'SA Paediatric STG Ch. 23.2 (2023)'
       }
@@ -183,7 +192,7 @@
       paracetamol: {
         title: 'Paracetamol (Acetaminophen) Overdose — SA STG Ch. 18 20-Hour 2-Bag IV NAC (200 mg/kg over 4h + 100 mg/kg over 16h)',
         threshold: 'Plot serum paracetamol at ≥ 4 hours post single acute ingestion on the Rumack-Matthew nomogram (treatment line: 150 mcg/mL = 1,000 µmol/L at 4 h). Start NAC empirically if > 150 mg/kg ingested and 4h level will be delayed beyond 8 hours, or in staggered overdose / elevated ALT.',
-        source: 'SA Paediatric STG Ch. 20 (Poisoning)'
+        source: 'SA Paediatric STG Ch. 18 (Poisoning, March 2026)'
       },
       paraffinAndCaustics: {
         title: 'Paraffin (Hydrocarbon) & Caustic Ingestions',
@@ -192,7 +201,7 @@
           'Paraffin: Observe minimum 6 hours with SpO₂ and respiratory rate. If asymptomatic with normal SpO₂ and clear chest at 6 h → safe to discharge. If tachypnoea, cough, fever, or hypoxia → admit, O₂, supportive care; routine antibiotics & steroids are NOT indicated unless secondary bacterial infection develops.',
           'Caustics (bleach/drain cleaner/battery acid): Keep NPO, check airway/stridor, IV fluids & analgesia, urgent paediatric surgical/GI consult for endoscopy within 12–24 h if symptomatic or strong alkali/acid ingested. Button battery in oesophagus = TRUE SURGICAL EMERGENCY (< 2 h).'
         ],
-        source: 'SA Paediatric STG Ch. 20'
+        source: 'SA Paediatric STG Ch. 18 (Poisoning, March 2026)'
       },
       envenomation: {
         title: 'SA Snakebite & Scorpion Envenomation',
@@ -203,7 +212,7 @@
           { type: 'Scorpion Sting (Parabuthus — thick tail, small pincers)', signs: 'Severe local pain, hypersalivation, dysphagia, autonomic storm, hypertension/arrhythmias, respiratory failure.', action: 'Analgesia, airway support, benzodiazepines for agitation; SAIMR Scorpion Antivenom for systemic neurotoxicity/bulbar signs.' }
         ],
         helpline: 'SA National Poisons Information Helpline (24/7): 0861 555 777',
-        source: 'SA Paediatric STG Ch. 20 & African Snakebite Institute / SAIMR'
+        source: 'SA Paediatric STG Ch. 18 (Poisoning / Envenomation, March 2026) & African Snakebite Institute / SAIMR'
       }
     },
 

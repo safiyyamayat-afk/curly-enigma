@@ -444,8 +444,12 @@
       const recipes = data.infusions.map(inf => calcInfusionRecipe(inf, state.weightKg));
       tabBody = `
         <div class="space-y-3">
-          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-            <strong>50 mL Syringe-Driver Standard (${c.weightKg} kg):</strong> Every recipe below calculates the exact drug amount to make up to <strong>50 mL total volume</strong> so the bedside pump rate (mL/h) maps cleanly to mcg/kg/min or mcg/kg/h. Double-check with a second clinician before starting.
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full bg-indigo-900 text-indigo-100 text-[10px] font-extrabold">DILUTION STANDARD: 50 mL Weight-Based Syringe</span>
+              <strong class="text-slate-900">Weight-Based Syringe-Driver Standard (${c.weightKg} kg)</strong>
+            </div>
+            <div>Every recipe below calculates the exact patient-weight drug amount to make up to <strong>50 mL total volume</strong> so 1 mL/h maps cleanly to mcg/kg/min or mcg/kg/h. <strong>Do not confuse</strong> with <strong>SA STG Ch. 23 50 mL Fixed Concentration</strong> or <strong>CHBAH 200 mL / 160 mL Bags</strong>. Double-check with a second clinician before starting.</div>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             ${recipes.map(r => `

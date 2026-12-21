@@ -513,7 +513,11 @@
                     <div>
                       <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 mb-1.5">Clinical Protocol &amp; Exact Dosing</div>
                       <ul class="space-y-1.5 list-disc pl-5">
-                        ${item.key_rules.map(r => `<li class="leading-relaxed">${linkCite(r)}</li>`).join('')}
+                        ${item.key_rules.map(r => {
+                          const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)/i.test(r);
+                          const badge = isChbahOnly ? '<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] align-middle" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : '';
+                          return `<li class="leading-relaxed">${badge}${linkCite(r)}</li>`;
+                        }).join('')}
                       </ul>
                     </div>
                     ${item.red_flags && item.red_flags.length ? `
@@ -523,7 +527,10 @@
                       </div>` : ''}
                     ${item.wits_tertiary_note ? `
                       <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">🏥 Wits / CHBAH Tertiary Escalation Note</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">🏥 Wits / CHBAH Tertiary Escalation Note</div>
+                          ${/ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|CHBAH-specific/i.test(item.wits_tertiary_note || '') ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px]" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : ''}
+                        </div>
                         <div class="text-xs text-indigo-950 mt-0.5">${esc(item.wits_tertiary_note)}</div>
                       </div>` : ''}
                     ${renderFooter([{ ref: item.source_tag, pages: item.source_tag }], 'Source Document(s) for This Protocol')}

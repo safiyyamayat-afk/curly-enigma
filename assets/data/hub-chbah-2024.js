@@ -1154,7 +1154,7 @@
         "Phoenix Sepsis Criteria (2024): Sepsis = suspected/confirmed infection + Phoenix Sepsis Score ≥2 (Respiratory, Cardiovascular, Coagulation, Neurological); Septic Shock = Sepsis with CV subscore ≥1 [CHBAH | 2024 | Sepsis | p. 222].",
         "Fluid resuscitation: Isotonic crystalloid 10–20 mL/kg (up to 40–60 mL/kg in 1st hour ONLY if PICU/ventilator access available; stop immediately if hepatomegaly/crepitations) [CHBAH | 2024 | Sepsis | p. 223].",
         "First-line vasoactive: Noradrenaline OR Adrenaline 0.05–1 mcg/kg/min (can start peripherally/IO while securing central access). DOPAMINE IS NOT RECOMMENDED IN SEPTIC SHOCK (increased mortality) [CHBAH | 2024 | Sepsis | p. 224].",
-        "CHBAH Standard Dilution Table (p. 228): Epinephrine SS 5 / DS 10 / QS 20 mg in 200 mL (÷25 / 50 / 100); Norepinephrine SS 4 / DS 8 / QS 16 mg in 160 mL (÷20 / 40 / 80); Dobutamine SS 250 / DS 500 mg in 200 mL (÷1250 / 2500) [CHBAH | 2024 | Sepsis | p. 228].",
+        "[DILUTION STANDARD: CHBAH 200 mL / 160 mL Bag — NOT 50 mL Syringe-Driver] CHBAH Standard Dilution Table (p. 228): Epinephrine SS 5 / DS 10 / QS 20 mg in 200 mL (÷25 / 50 / 100); Norepinephrine SS 4 / DS 8 / QS 16 mg in 160 mL (÷20 / 40 / 80); Dobutamine SS 250 / DS 500 mg in 200 mL (÷1250 / 2500) [CHBAH | 2024 | Sepsis | p. 228].",
         "Refractory shock steroids: IV Hydrocortisone 50 mg/m²/d or 0.5–1 mg/kg q6h (max 200 mg/d) if requiring ≥0.25 mcg/kg/min Epi or Norepi [CHBAH | 2024 | Sepsis | p. 225].",
         "Resuscitation targets: pH >7.25, Lactate <2 mmol/L, iCa >1.0 mmol/L, Glucose 4–10 mmol/L, ScvO2 70–85%, UOP ≥1 mL/kg/h [CHBAH | 2024 | Sepsis | p. 226]."
       ],

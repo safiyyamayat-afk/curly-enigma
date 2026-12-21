@@ -1,4 +1,4 @@
-/* Mayat Study Hub v31.0 — Clinical Cockpit UX
+/* Mayat Study Hub v35.0 — Clinical Cockpit UX
  * 1-Tap Emergency/Resus Mode, Pinned/Recent Sidebar Strip, Collapsible Sidebar Folders,
  * Personal Ward Pearls, Weak Spots/Ward Review Queue, 1-Click JSON Backup/Restore,
  * and Clinical Governance / Flag Discrepancy QA Tool.
@@ -461,7 +461,7 @@
       }
       const payload = {
         app: 'Mayat Study Hub',
-        version: 'v31.0',
+        version: 'v' + ((window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0'),
         exportedAt: new Date().toISOString(),
         data: dump
       };
@@ -523,7 +523,7 @@
         </div>
         <div class="p-4 space-y-3 text-xs">
           <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-950">
-            <strong>Active Clinical Baseline:</strong> SA Paediatric Hospital Level STGs &amp; EML (5th Ed., Updated March 2026) • App <strong>v31.0</strong> • Always verify paediatric doses independently at the bedside.
+            <strong>Active Clinical Baseline:</strong> SA Paediatric Hospital Level STGs &amp; EML (5th Ed., Updated March 2026) • App <strong>v${esc((window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0')}</strong> • Always verify paediatric doses independently at the bedside.
           </div>
           <form onsubmit="COCKPIT_UX.submitQaFlag(event)" class="space-y-2">
             <div class="text-[11px] font-bold text-slate-700">Active View: <span class="text-teal-800">${esc(getViewLabel(_currentView))} (${esc(_currentView)})</span></div>
@@ -543,13 +543,13 @@
     if (ev && ev.preventDefault) ev.preventDefault();
     const note = (document.getElementById('qaFlagNote')?.value || '').trim();
     if (!note) return;
-    const entry = { id: 'qa-' + Date.now(), view: _currentView, label: getViewLabel(_currentView), version: 'v31.0', note, at: new Date().toISOString() };
+    const entry = { id: 'qa-' + Date.now(), view: _currentView, label: getViewLabel(_currentView), version: 'v' + ((window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0'), note, at: new Date().toISOString() };
     const flags = readJson(KEYS.QA_FLAGS, []);
     flags.unshift(entry);
     writeJson(KEYS.QA_FLAGS, flags.slice(0, 50));
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(`[Mayat Hub v31.0 QA Flag] View: ${entry.label} (${entry.view}) | ${entry.note}`);
+        navigator.clipboard.writeText(`[Mayat Hub v${(window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0'} QA Flag] View: ${entry.label} (${entry.view}) | ${entry.note}`);
       }
     } catch (e) {}
     openFlagModal();

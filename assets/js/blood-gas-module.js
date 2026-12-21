@@ -54,6 +54,7 @@
       sampleType: 'arterial',
       altitude: 'highveld',
       patientType: 'paediatric',
+      gasUnit: 'mmHg',
       fio2: 21,
       ph: null,
       pco2: null,
@@ -82,10 +83,16 @@
     const patientType = ['preterm', 'term', 'paediatric'].includes(inp.patientType) ? inp.patientType : 'paediatric';
     const hco3Type = inp.hco3Type === 'standard' ? 'standard' : 'actual';
 
+    const KPA_TO_MMHG = 7.50062;
+    const gasUnit = inp.gasUnit === 'kPa' ? 'kPa' : 'mmHg';
     const fio2 = parseNum(inp.fio2);
     const ph = parseNum(inp.ph);
-    const pco2 = parseNum(inp.pco2);
-    const po2 = parseNum(inp.po2);
+    const rawPco2 = parseNum(inp.pco2);
+    const rawPo2 = parseNum(inp.po2);
+    const pco2 = rawPco2 === null ? null : (gasUnit === 'kPa' ? round1(rawPco2 * KPA_TO_MMHG) : rawPco2);
+    const po2 = rawPo2 === null ? null : (gasUnit === 'kPa' ? round1(rawPo2 * KPA_TO_MMHG) : rawPo2);
+    const pco2Kpa = pco2 === null ? null : round2(pco2 / KPA_TO_MMHG);
+    const po2Kpa = po2 === null ? null : round2(po2 / KPA_TO_MMHG);
     const hco3Entered = parseNum(inp.hco3);
     const sbe = parseNum(inp.sbe);
     const na = parseNum(inp.na);
@@ -598,7 +605,7 @@
         step: 4,
         title: 'Primary Disorder (Boston + Copenhagen SBE)',
         status: primaryType === 'normal' ? 'ok' : 'warn',
-        summary: `${primaryDisorder}. Key drivers: pCO2 ${pco2} mmHg (baseline ~${targetCO2}), Actual HCO3− ${actualHco3} mmol/L (normal 22–26)${sbe !== null ? `, SBE ${sbe > 0 ? '+' : ''}${sbe} mmol/L (normal −3 to +3)` : ''}.`
+        summary: `${primaryDisorder}. Key drivers: pCO2 ${pco2} mmHg (${pco2Kpa} kPa; baseline ~${targetCO2} mmHg / ${round2(targetCO2 / KPA_TO_MMHG)} kPa), Actual HCO3− ${actualHco3} mmol/L (normal 22–26)${sbe !== null ? `, SBE ${sbe > 0 ? '+' : ''}${sbe} mmol/L (normal −3 to +3)` : ''}.`
       },
       {
         step: 5,
@@ -627,7 +634,7 @@
       flags,
       metrics: {
         patm, normPaO2, normPaCO2, targetCO2,
-        actualHco3, hhHco3, hco3Source,
+        gasUnit, pco2MmHg: pco2, pco2Kpa, po2MmHg: po2, po2Kpa, actualHco3, hhHco3, hco3Source,
         measuredAG, correctedAG, effectiveAG,
         sid, deltaRatio, deltaClass,
         pfRatio, aaGradient,
@@ -782,11 +789,17 @@
 
             <!-- Acid-Base & Gases -->
             <div>
-              <div class="text-[11px] font-extrabold uppercase text-teal-800 mb-1.5">Acid–Base &amp; Blood Gases</div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div class="text-[11px] font-extrabold uppercase text-teal-800">Acid–Base &amp; Blood Gases</div>
+                <div class="inline-flex items-center rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-[10px] font-extrabold" role="group" aria-label="Blood gas pressure unit">
+                  <button type="button" onclick="BLOOD_GAS_MODULE.setGasUnit('mmHg')" class="px-2 py-0.5 rounded-md transition ${(f.gasUnit || 'mmHg') === 'mmHg' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">mmHg</button>
+                  <button type="button" onclick="BLOOD_GAS_MODULE.setGasUnit('kPa')" class="px-2 py-0.5 rounded-md transition ${f.gasUnit === 'kPa' ? 'bg-teal-700 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}">kPa (ABL SI)</button>
+                </div>
+              </div>
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                 ${numField('ph', 'pH', f.ph, '0.001', '7.35–7.45')}
-                ${numField('pco2', 'pCO2 (mmHg)', f.pco2, '0.1', f.altitude === 'highveld' ? '~35' : '~40')}
-                ${numField('po2', 'pO2 (mmHg)', f.po2, '0.1', f.altitude === 'highveld' ? '~77' : '~100')}
+                ${numField('pco2', `pCO2 (${f.gasUnit === 'kPa' ? 'kPa' : 'mmHg'})${res.metrics && res.metrics.pco2MmHg != null ? ` • ${f.gasUnit === 'kPa' ? res.metrics.pco2MmHg + ' mmHg' : res.metrics.pco2Kpa + ' kPa'}` : ''}`, f.pco2, f.gasUnit === 'kPa' ? '0.01' : '0.1', f.gasUnit === 'kPa' ? (f.altitude === 'highveld' ? '~4.7' : '~5.3') : (f.altitude === 'highveld' ? '~35' : '~40'))}
+                ${numField('po2', `pO2 (${f.gasUnit === 'kPa' ? 'kPa' : 'mmHg'})${res.metrics && res.metrics.po2MmHg != null ? ` • ${f.gasUnit === 'kPa' ? res.metrics.po2MmHg + ' mmHg' : res.metrics.po2Kpa + ' kPa'}` : ''}`, f.po2, f.gasUnit === 'kPa' ? '0.01' : '0.1', f.gasUnit === 'kPa' ? (f.altitude === 'highveld' ? '~10.3' : '~13.3') : (f.altitude === 'highveld' ? '~77' : '~100'))}
                 ${numField('hco3', 'HCO3− (mmol/L)', f.hco3, '0.1', '22–26')}
                 <label class="block">
                   <span class="font-bold text-slate-600 block mb-1">HCO3− Type</span>
@@ -1510,6 +1523,20 @@
     setField(key, val) {
       const f = ensureForm();
       f[key] = val;
+      rerender();
+    },
+    setGasUnit(unit) {
+      const f = ensureForm();
+      const target = unit === 'kPa' ? 'kPa' : 'mmHg';
+      const prev = f.gasUnit === 'kPa' ? 'kPa' : 'mmHg';
+      if (target !== prev) {
+        const factor = target === 'kPa' ? (1 / 7.50062) : 7.50062;
+        const pco2N = parseNum(f.pco2);
+        const po2N = parseNum(f.po2);
+        if (pco2N !== null) f.pco2 = target === 'kPa' ? round2(pco2N * factor) : round1(pco2N * factor);
+        if (po2N !== null) f.po2 = target === 'kPa' ? round2(po2N * factor) : round1(po2N * factor);
+        f.gasUnit = target;
+      }
       rerender();
     },
     loadPreset(caseId, switchToAnalyser) {

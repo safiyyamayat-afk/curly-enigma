@@ -109,11 +109,22 @@
     return setActiveBed(null);
   }
 
+  function validateWeightKg(raw) {
+    if (raw === null || raw === undefined || String(raw).trim() === '') return null;
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      const res = window.HUB_CALC.requireWeight(raw, 0.4, 130);
+      return res && res.valid ? Math.round(res.weightKg * 100) / 100 : null;
+    }
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) return null;
+    return Math.round(n * 100) / 100;
+  }
+
   function upsertBed(bedInput) {
     const st = getStore();
     const now = new Date().toISOString();
     const flags = Array.isArray(bedInput.flags) ? bedInput.flags.filter(Boolean) : [];
-    const weightKg = parseFloat(bedInput.weightKg);
+    const validatedWeightKg = validateWeightKg(bedInput.weightKg);
     const heightCm = parseFloat(bedInput.heightCm);
     const ageVal = parseFloat(bedInput.ageVal);
 
@@ -127,7 +138,7 @@
       initials: String(bedInput.initials || 'Pt').trim(),
       ageVal: Number.isFinite(ageVal) && ageVal >= 0 ? ageVal : 1,
       ageUnit: ['days', 'months', 'years'].includes(bedInput.ageUnit) ? bedInput.ageUnit : 'years',
-      weightKg: Number.isFinite(weightKg) && weightKg > 0 ? Math.round(weightKg * 100) / 100 : 10,
+      weightKg: validatedWeightKg,
       heightCm: Number.isFinite(heightCm) && heightCm > 0 ? Math.round(heightCm * 10) / 10 : null,
       dx: String(bedInput.dx || '').trim(),
       flags,
@@ -164,7 +175,7 @@
       target = upsertBed({
         bed: 'Active Pt',
         initials: 'Scan Pt',
-        weightKg: (payload && payload.weightKg) || 10,
+        weightKg: (payload && payload.weightKg !== undefined) ? payload.weightKg : null,
         ageVal: 2,
         ageUnit: 'years',
         dx: 'Pinned from Snap & Analyze',
@@ -225,7 +236,7 @@
       alerts.push(
         '<div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2">' +
         '<span class="px-1.5 py-0.5 rounded bg-amber-600 text-white font-extrabold text-[10px] shrink-0">RENAL ADJUST</span>' +
-        '<span><strong>Renal Impairment / AKI Flag:</strong> Verify Schwartz eGFR (0.413 × Ht / Cr). Adjust renally cleared antimicrobials (gentamicin/vancomycin/meropenem), avoid NSAIDs, and restrict fluids to 400 mL/m²/day + output if oliguric.</span>' +
+        '<span><strong>Renal Impairment / AKI Flag:</strong> Verify Schwartz eGFR (36.5 × Ht [cm] / SCr [µmol/L] — SI units; do not use US 0.413 constant). Adjust renally cleared antimicrobials (gentamicin/vancomycin/meropenem), avoid NSAIDs, and restrict fluids to 400 mL/m²/day + output if oliguric.</span>' +
         '</div>'
       );
     }
@@ -341,7 +352,7 @@
       const flagsStr = b.flags && b.flags.length ? ` [${b.flags.join(', ')}]` : '';
       const t1Str = b.pinnedT1 ? ` | Pinned T1: ${b.pinnedT1.label}` : '';
       lines.push(
-        `${idx + 1}. ${b.bed} — ${b.initials} (${b.ageVal} ${b.ageUnit}, ${b.weightKg} kg${b.heightCm ? ', ' + b.heightCm + ' cm' : ''})${flagsStr}\n` +
+        `${idx + 1}. ${b.bed} — ${b.initials} (${b.ageVal} ${b.ageUnit}, ${b.weightKg != null ? b.weightKg + ' kg' : 'Wt needed'}${b.heightCm ? ', ' + b.heightCm + ' cm' : ''})${flagsStr}\n` +
         `   Dx: ${b.dx || '—'}\n` +
         `   Plan/Notes: ${b.notes || '—'}${t1Str}`
       );
@@ -378,13 +389,18 @@
     ['SAM', 'Renal', 'Cyanotic CHD', 'DKA'].forEach(f => {
       if (formEl.querySelector(`input[name="flag_${f.replace(/\s+/g, '_')}"]`)?.checked) flags.push(f);
     });
+    const validWt = validateWeightKg(fd.get('weightKg'));
+    if (validWt === null) {
+      toast('Enter a valid patient weight between 0.4 and 130 kg (no silent default).');
+      return;
+    }
     upsertBed({
       id: editingId || undefined,
       bed: fd.get('bed'),
       initials: fd.get('initials'),
       ageVal: fd.get('ageVal'),
       ageUnit: fd.get('ageUnit'),
-      weightKg: fd.get('weightKg'),
+      weightKg: validWt,
       heightCm: fd.get('heightCm'),
       dx: fd.get('dx'),
       notes: fd.get('notes'),
@@ -399,7 +415,7 @@
   function renderBedFormModal() {
     if (!formOpen) return '';
     const existing = editingId ? getBeds().find(b => b.id === editingId) : null;
-    const f = existing || { bed: '', initials: '', ageVal: 2, ageUnit: 'years', weightKg: 12, heightCm: '', dx: '', notes: '', flags: [] };
+    const f = existing || { bed: '', initials: '', ageVal: 2, ageUnit: 'years', weightKg: '', heightCm: '', dx: '', notes: '', flags: [] };
     const flagBoxes = ['SAM', 'Renal', 'Cyanotic CHD', 'DKA'].map(fl => {
       const checked = (f.flags || []).includes(fl) ? 'checked' : '';
       const nm = 'flag_' + fl.replace(/\s+/g, '_');
@@ -416,7 +432,7 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div><label class="block font-semibold text-slate-600 mb-1">Bed / Ward</label><input name="bed" required value="${esc(f.bed)}" placeholder="e.g. PICU-2" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Initials (POPIA)</label><input name="initials" required value="${esc(f.initials)}" placeholder="e.g. T.M." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
-            <div><label class="block font-semibold text-slate-600 mb-1">Weight (kg)</label><input name="weightKg" type="number" step="0.01" min="0.4" max="150" required value="${esc(f.weightKg)}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-teal-800" /></div>
+            <div><label class="block font-semibold text-slate-600 mb-1">Weight (kg)</label><input name="weightKg" type="number" step="0.01" min="0.4" max="130" required value="${f.weightKg != null ? esc(f.weightKg) : ''}" placeholder="0.4–130" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold text-teal-800" /></div>
             <div><label class="block font-semibold text-slate-600 mb-1">Height (cm, opt)</label><input name="heightCm" type="number" step="0.1" min="30" max="200" value="${esc(f.heightCm || '')}" placeholder="e.g. 88" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" /></div>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -473,13 +489,13 @@
       const cls = isAct
         ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
         : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400';
-      return `<button type="button" onclick="WARD_BEDS_MODULE.setActiveBed('${esc(b.id)}')" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${cls}"><span>${esc(b.bed)}</span><span class="opacity-80 font-normal">${esc(b.initials)} • ${b.weightKg}kg</span></button>`;
+      return `<button type="button" onclick="WARD_BEDS_MODULE.setActiveBed('${esc(b.id)}')" class="px-2.5 py-1 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 ${cls}"><span>${esc(b.bed)}</span><span class="opacity-80 font-normal">${esc(b.initials)} • ${b.weightKg != null ? b.weightKg + 'kg' : 'Wt needed'}</span></button>`;
     }).join('');
 
     const activeSummary = active
       ? `<div class="flex flex-wrap items-center gap-2 text-xs text-slate-700">
            <span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 font-extrabold">LOCKED: ${esc(active.bed)} (${esc(active.initials)})</span>
-           <span class="font-bold text-slate-900">${active.weightKg} kg</span>
+           <span class="font-bold text-slate-900">${active.weightKg != null ? active.weightKg + ' kg' : 'Wt needed'}</span>
            <span>• ${active.ageVal} ${active.ageUnit}${active.heightCm ? ' • ' + active.heightCm + ' cm' : ''}</span>
            ${active.dx ? `<span class="text-slate-500 truncate max-w-xs">• ${esc(active.dx)}</span>` : ''}
            ${active.pinnedT1 ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-900 font-bold">T1 Pinned (${esc(active.pinnedT1.label)})</span>` : ''}
@@ -531,7 +547,7 @@
                     <span class="text-xs font-semibold text-slate-600">${esc(b.initials)}</span>
                     ${isAct ? '<span class="px-2 py-0.5 rounded-full bg-teal-700 text-white text-[10px] font-bold">ACTIVE</span>' : ''}
                   </div>
-                  <div class="text-xs font-bold text-teal-800 mt-0.5">${b.weightKg} kg • ${b.ageVal} ${b.ageUnit}${b.heightCm ? ' • ' + b.heightCm + ' cm' : ''}</div>
+                  <div class="text-xs font-bold text-teal-800 mt-0.5">${b.weightKg != null ? b.weightKg + ' kg' : 'Wt needed'} • ${b.ageVal} ${b.ageUnit}${b.heightCm ? ' • ' + b.heightCm + ' cm' : ''}</div>
                 </div>
                 <div class="flex items-center gap-1">
                   ${!isAct ? `<button type="button" onclick="WARD_BEDS_MODULE.setActiveBed('${esc(b.id)}')" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold">Lock Bed</button>` : ''}

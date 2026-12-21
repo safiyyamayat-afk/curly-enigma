@@ -716,7 +716,11 @@
       if (sb.weightKg) target.weightKg = String(sb.weightKg);
       if (sb.ageVal) {
         target.age = String(sb.ageVal);
-        target.ageUnit = sb.ageUnit === 'yrs' ? 'y' : (sb.ageUnit === 'mos' ? 'm' : (sb.ageUnit === 'wks' ? 'w' : 'd'));
+        const rawUnit = String(sb.ageUnit || '').trim().toLowerCase();
+        target.ageUnit = (rawUnit === 'years' || rawUnit === 'yrs' || rawUnit === 'y') ? 'y'
+          : (rawUnit === 'months' || rawUnit === 'mos' || rawUnit === 'm') ? 'm'
+          : (rawUnit === 'weeks' || rawUnit === 'wks' || rawUnit === 'w') ? 'w'
+          : 'd';
       }
       if (sb.notes) target.details.background = sb.notes;
     });
@@ -789,6 +793,9 @@
           if (view === 'crash-card' && global.CRASH_CARD_MODULE && typeof global.CRASH_CARD_MODULE.setTab === 'function') global.CRASH_CARD_MODULE.setTab(tab);
           if (view === 'paed-protocols' && global.PAED_PROTOCOLS_MODULE && typeof global.PAED_PROTOCOLS_MODULE.setTab === 'function') global.PAED_PROTOCOLS_MODULE.setTab(tab);
           if (view === 'neonatal-workbench' && global.NEONATAL_MODULE && typeof global.NEONATAL_MODULE.setTab === 'function') global.NEONATAL_MODULE.setTab(tab);
+          if (view === 'bedside-scores' && global.BEDSIDE_SCORES_MODULE && typeof global.BEDSIDE_SCORES_MODULE.setTab === 'function') global.BEDSIDE_SCORES_MODULE.setTab(tab);
+          if (view === 'growth-bp' && global.GROWTH_BP_MODULE && typeof global.GROWTH_BP_MODULE.setTab === 'function') global.GROWTH_BP_MODULE.setTab(tab);
+          if (view === 'sound-lab' && global.SOUND_LAB_MODULE && typeof global.SOUND_LAB_MODULE.setTab === 'function') global.SOUND_LAB_MODULE.setTab(tab);
         }, 60);
       }
     }
@@ -1042,8 +1049,9 @@
                 ${(data.RED_FLAG_CHIPS || []).map(chip => {
                   const active = flags.includes(chip.id);
                   return `<button type="button" onclick="WARD_ROUND_MODULE.toggleRedFlag('${esc(bed.id)}', '${esc(chip.id)}')"
-                    class="px-2.5 py-1 rounded-full border text-[11px] font-bold transition ${active ? 'bg-rose-600 text-white border-rose-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50'}">
-                    ${active ? '● ' : ''}${esc(chip.label)}
+                    ${chip.helper ? `title="${esc(chip.helper)}"` : ''}
+                    class="px-2.5 py-1 rounded-full border text-[11px] font-bold transition text-left ${active ? 'bg-rose-600 text-white border-rose-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-rose-300 hover:bg-rose-50'}">
+                    <span>${active ? '● ' : ''}${esc(chip.label)}</span>${chip.helper ? `<span class="block text-[9.5px] font-medium ${active ? 'text-rose-100' : 'text-slate-500'}">${esc(chip.helper)}</span>` : ''}
                   </button>`;
                 }).join('')}
               </div>
@@ -1206,6 +1214,7 @@
                 <div class="font-bold text-white">${esc(ref.sourceTitle)}</div>
                 <div class="text-slate-300">${esc(ref.issuingBody)} • ${esc(ref.edition)}</div>
                 <div class="text-teal-300 font-semibold">Section: ${esc(ref.section)} <span class="ml-1.5 px-2 py-0.5 rounded bg-teal-900/80 text-teal-200 text-[10px]">${esc(ref.statementType)}</span></div>
+                ${ref.conflictNote ? `<div class="mt-1 px-2.5 py-1.5 rounded-xl bg-amber-900/40 border border-amber-500/40 text-amber-200 text-[11px]"><strong>Tertiary / Local Protocol Variance:</strong> ${esc(ref.conflictNote)}</div>` : ''}
                 ${ref.url ? `<a href="${esc(ref.url)}" target="_blank" rel="noopener noreferrer" class="inline-block text-[11px] text-sky-300 hover:underline mt-0.5">Open SA NDoH STG &amp; EML Portal ↗</a>` : ''}
               </div>
             `).join('')}

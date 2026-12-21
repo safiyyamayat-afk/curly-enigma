@@ -435,6 +435,12 @@
     setQuizMode(v) { state.quizMode = !!v; rerender(); },
     selectMurmur(id) { selectedMurmurId = id; rerender(); },
     setMode(m) { if (m === 'murmur') { state.quizMode = false; showMurmurMap = true; } rerender(); },
+    setTab(tab) {
+      if (tab === 'murmur') { state.quizMode = false; showMurmurMap = true; }
+      else if (tab === 'quiz') { state.quizMode = true; showMurmurMap = false; }
+      else { state.quizMode = false; showMurmurMap = false; }
+      rerender();
+    },
     getSounds() { return SOUNDS; }
   };
 })();

@@ -47,7 +47,7 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '28.3'"), 'HUB_CONFIG version 26.0 present in index.html');
+assert(indexHtml.includes("version: '35.0'"), 'HUB_CONFIG version 35.0 present in index.html');
 assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v35.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v35.0');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');

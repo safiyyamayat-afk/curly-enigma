@@ -9810,7 +9810,13 @@ create policy "Users manage own progress only"
           const rate = (w > 0 && d > 0) ? ((d * w * 60) / conc).toFixed(2) : '0.00';
           return `
             <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 space-y-3">
-              <div class="text-xs font-extrabold uppercase tracking-wider text-sky-900">${esc(b.heading)}</div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-900">${esc(b.heading)}</div>
+                <span class="px-2 py-0.5 rounded-full bg-sky-900 text-sky-100 text-[10px] font-extrabold">DILUTION STANDARD: SA STG Ch. 23 50 mL Fixed</span>
+              </div>
+              <div class="text-[11px] font-semibold text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                ⚠ Verify dilution standard before setting pump: this uses <strong>SA STG Ch. 23 50 mL Fixed Concentration</strong> (distinct from <strong>CHBAH 200 mL / 160 mL Bags</strong> and <strong>50 mL Weight-Based Syringes</strong>).
+              </div>
               <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
                 <label class="text-xs font-semibold text-slate-700">Agent
                   <select id="cgInoDrug" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900">
