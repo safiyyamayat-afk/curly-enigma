@@ -53,7 +53,7 @@
             </li>
             <li><strong>Topic Selection:</strong> Take a <em>Project on Offer</em> from your HOD/consultants, OR propose a <em>Self-initiated Project</em> (verify no duplication with your Research Coordinator; clinical trials are <strong>not recommended</strong> due to insurance costs; requires unit head permission).</li>
             <li><strong>Supervisors:</strong> Two supervisors advised (not compulsory); at least one field expert; all supervisors must hold at least an equivalent <strong>Masters-level degree</strong>.</li>
-            <li><strong>5 Acceptable Study Types (Faculty PG Booklet):</strong> (a) Clinical Audit, (b) Comprehensive/Systematic/Scoping Literature Review (<a href="http://www.cochrane.org/resources/handbook/" target="_blank" rel="noopener">Cochrane</a> / <a href="https://jbi.global/" target="_blank" rel="noopener">JBI</a>), (c) Research Study (most common), (d) Contract Research (sponsor permission required), (e) Case Study (exceptional circumstances only).</li>
+            <li><strong>5 Acceptable Study Types (Faculty PG Booklet):</strong> (a) Clinical Audit, (b) Comprehensive/Systematic/Scoping Literature Review (<a href="https://www.cochrane.org/resources/handbook/" target="_blank" rel="noopener">Cochrane</a> / <a href="https://jbi.global/" target="_blank" rel="noopener">JBI</a>), (c) Research Study (most common), (d) Contract Research (sponsor permission required), (e) Case Study (exceptional circumstances only).</li>
           </ul>`
       },
       {

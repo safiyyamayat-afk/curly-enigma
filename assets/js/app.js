@@ -420,7 +420,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       return [...DB.questions, ...(state.customMcqs || [])];
     }
     function isExamPrepMcq(q) {
-      return !!(q && (q.question_tier === 'exam_prep' || q.origin === 'fc-paed-part2-intense-v35.5'));
+      return !!(q && (q.question_tier === 'exam_prep' || q.origin === 'fc-paed-part2-intense-v35.5' || q.origin === 'fc-paed-part2-visual-300-v35.6'));
     }
     function filterMcqsByTier(list, tier) {
       if (!tier || tier === 'all') return list;
@@ -2561,7 +2561,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <span class="font-bold text-slate-300">Quiz Pool:</span>
                 ${[
                   ['practice', 'Practice Questions (Current Bank)'],
-                  ['exam_prep', 'Exam Prep (580 FC Paed II Intense)'],
+                  ['exam_prep', 'Exam Prep (880 FC Paed II + 300 Visuals)'],
                   ['all', 'All Mixed (Randomised)']
                 ].map(([tId, tLbl]) => `
                   <button type="button" onclick="HUB.setQuizTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.quizTier || 'practice') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">${tLbl}</button>
@@ -2682,7 +2682,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="flex flex-wrap items-center gap-2 text-xs pb-1">
                 <span class="font-bold text-slate-300">Exam Question Bank:</span>
                 ${[
-                  ['exam_prep', 'Exam Prep • 580 FC Paed II Intense (Default)'],
+                  ['exam_prep', 'Exam Prep • 880 FC Paed II + Visuals (Default)'],
                   ['all', 'All Mixed (Exam Prep + Practice Randomised)'],
                   ['practice', 'Practice Questions (Current Bank)']
                 ].map(([tId, tLbl]) => `

@@ -97,7 +97,7 @@
     }
     // Tag existing/current questions as Practice Questions
     window.HUB_DB.questions.forEach(q => {
-      if (!q.question_tier) q.question_tier = (q.origin === 'fc-paed-part2-intense-v35.5') ? 'exam_prep' : 'practice';
+      if (!q.question_tier) q.question_tier = (q.origin === 'fc-paed-part2-intense-v35.5' || q.origin === 'fc-paed-part2-visual-300-v35.6') ? 'exam_prep' : 'practice';
     });
     if (window.HUB_FC_PAED_PART2_INTENSE && Array.isArray(window.HUB_FC_PAED_PART2_INTENSE.mcqs)) {
       window.HUB_FC_PAED_PART2_INTENSE.mcqs.forEach(q => {
@@ -106,6 +106,14 @@
         window.HUB_DB.questions.push(q);
         existing.add(q.id);
         added++;
+      });
+    }
+    if (window.HUB_STUDY_NOTES_V356 && Array.isArray(window.HUB_STUDY_NOTES_V356) && Array.isArray(window.HUB_DB.study_notes)) {
+      const existingNotes = new Set(window.HUB_DB.study_notes.map(n => n.id));
+      window.HUB_STUDY_NOTES_V356.forEach(n => {
+        if (existingNotes.has(n.id)) return;
+        window.HUB_DB.study_notes.push(n);
+        existingNotes.add(n.id);
       });
     }
     // Fisher-Yates randomise merged questions so new Exam Prep and current Practice questions are interleaved
