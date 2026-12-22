@@ -523,7 +523,7 @@
         </div>
         <div class="p-4 space-y-3 text-xs">
           <div class="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-950">
-            <strong>Active Clinical Baseline:</strong> SA Paediatric Hospital Level STGs &amp; EML (5th Ed., Updated March 2026) • App <strong>v${esc((window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0')}</strong> • Always verify paediatric doses independently at the bedside.
+            <strong>Active Clinical Baseline:</strong> SA Paediatric Hospital Level STGs &amp; EML (5th Ed., Updated July 2026) • App <strong>v${esc((window.HUB_CONFIG && window.HUB_CONFIG.version) || '35.0')}</strong> • Always verify paediatric doses independently at the bedside.
           </div>
           <form onsubmit="COCKPIT_UX.submitQaFlag(event)" class="space-y-2">
             <div class="text-[11px] font-bold text-slate-700">Active View: <span class="text-teal-800">${esc(getViewLabel(_currentView))} (${esc(_currentView)})</span></div>

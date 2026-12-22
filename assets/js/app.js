@@ -496,23 +496,23 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     // Utilities
     // Verifiable primary clinical guidelines (chapter-specific SA NDoH STGs + official clinical societies)
     // CMSA is strictly limited to exam-structure/carousel items, NEVER clinical content!
-    const STG_URL = 'https://www.health.gov.za/wp-content/uploads/2026/03/Paediatric-STGs-and-EML-2025-2029-Review-Cycle_Updated-March-2026.pdf';
+    const STG_URL = 'https://www.health.gov.za/wp-content/uploads/2026/03/Paediatric-STGs-and-EML-2025-2029-Cycle-Updated-July-2026.pdf';
     const VERIFIED_REFS = {
-      stg_ch1:   { label: 'SA NDoH Paediatric STGs Ch 1: Emergencies & Shock (Mar 2026)', url: STG_URL },
-      stg_ch2:   { label: 'SA NDoH Paediatric STGs Ch 2: GI, Liver & SAM (Mar 2026)', url: STG_URL },
-      stg_ch3:   { label: 'SA NDoH Paediatric STGs Ch 3: Haematology & Blood (Mar 2026)', url: STG_URL },
-      stg_ch4:   { label: 'SA NDoH Paediatric STGs Ch 4: Cardiology & RHD (Mar 2026)', url: STG_URL },
-      stg_ch5:   { label: 'SA NDoH Paediatric STGs Ch 5: Dermatology (Mar 2026)', url: STG_URL },
-      stg_ch6:   { label: 'SA NDoH Paediatric STGs Ch 6: Renal & Electrolytes (Mar 2026)', url: STG_URL },
-      stg_ch7:   { label: 'SA NDoH Paediatric STGs Ch 7: Endocrinology (Mar 2026)', url: STG_URL },
-      stg_ch10:  { label: 'SA NDoH Paediatric STGs Ch 10: Tuberculosis (Mar 2026)', url: STG_URL },
-      stg_ch12:  { label: 'SA NDoH Paediatric STGs Ch 12: Rheumatology & MSK (Mar 2026)', url: STG_URL },
-      stg_ch13:  { label: 'SA NDoH Paediatric STGs Ch 13: Neurology & Development (Mar 2026)', url: STG_URL },
-      stg_ch15:  { label: 'SA NDoH Paediatric STGs Ch 15: Respiratory (Mar 2026)', url: STG_URL },
-      stg_ch16:  { label: 'SA NDoH Paediatric STGs Ch 16: ENT (Mar 2026)', url: STG_URL },
-      stg_ch18:  { label: 'SA NDoH Paediatric STGs Ch 18: Poisoning (Mar 2026)', url: STG_URL },
-      stg_ch19:  { label: 'SA NDoH Paediatric STGs Ch 19: Neonatology (Mar 2026)', url: STG_URL },
-      stg_all:   { label: 'SA NDoH Paediatric Hospital STGs & EML (Mar 2026)', url: STG_URL },
+      stg_ch1:   { label: 'SA NDoH Paediatric STGs Ch 1: Emergencies & Shock (Jul 2026)', url: STG_URL },
+      stg_ch2:   { label: 'SA NDoH Paediatric STGs Ch 2: GI, Liver & SAM (Jul 2026)', url: STG_URL },
+      stg_ch3:   { label: 'SA NDoH Paediatric STGs Ch 3: Haematology & Blood (Jul 2026)', url: STG_URL },
+      stg_ch4:   { label: 'SA NDoH Paediatric STGs Ch 4: Cardiology & RHD (Jul 2026)', url: STG_URL },
+      stg_ch5:   { label: 'SA NDoH Paediatric STGs Ch 5: Dermatology (Jul 2026)', url: STG_URL },
+      stg_ch6:   { label: 'SA NDoH Paediatric STGs Ch 6: Renal & Electrolytes (Jul 2026)', url: STG_URL },
+      stg_ch7:   { label: 'SA NDoH Paediatric STGs Ch 7: Endocrinology (Jul 2026)', url: STG_URL },
+      stg_ch10:  { label: 'SA NDoH Paediatric STGs Ch 10: Tuberculosis (Jul 2026)', url: STG_URL },
+      stg_ch12:  { label: 'SA NDoH Paediatric STGs Ch 12: Rheumatology & MSK (Jul 2026)', url: STG_URL },
+      stg_ch13:  { label: 'SA NDoH Paediatric STGs Ch 13: Neurology & Development (Jul 2026)', url: STG_URL },
+      stg_ch15:  { label: 'SA NDoH Paediatric STGs Ch 15: Respiratory (Jul 2026)', url: STG_URL },
+      stg_ch16:  { label: 'SA NDoH Paediatric STGs Ch 16: ENT (Jul 2026)', url: STG_URL },
+      stg_ch18:  { label: 'SA NDoH Paediatric STGs Ch 18: Poisoning (Jul 2026)', url: STG_URL },
+      stg_ch19:  { label: 'SA NDoH Paediatric STGs Ch 19: Neonatology (Jul 2026)', url: STG_URL },
+      stg_all:   { label: 'SA NDoH Paediatric Hospital STGs & EML (Jul 2026)', url: STG_URL },
       art_2023:  { label: 'SA NDoH 2023 ART & VTP Clinical Guidelines', url: 'https://knowledgehub.health.gov.za/system/files/elibdownloads/2023-07/National%20ART%20Clinical%20Guideline%20AR%204.5%2020230713%20Version%204%20WEB.pdf' },
       sahcs_pep: { label: 'SAHCS 2023 Post-Exposure Prophylaxis (PEP) Guidelines', url: 'https://sahivsoc.org/Files/SAHCS%202023%20PEP%20guidelines.pdf' },
       sti_sa:    { label: 'SA NDoH STI Syndromic Management Guidelines', url: 'https://www.health.gov.za/wp-content/uploads/2020/11/sti-guidelines-27-08-19.pdf' },
@@ -7853,7 +7853,7 @@ create policy "Users manage own progress only"
             showToast('Consulting Gemini Clinical Tutor...');
             const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(v10Ui.tutorApiKey)}`, {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ parts: [{ text: `You are a South African Paediatric Consultant Tutor. Depth: ${depth === 'simple' ? 'Clear, simplified clinical overview' : 'Postgraduate registrar-to-fellowship deep dive citing current SA NDoH STGs (Mar 2026), SA 2023 VTP/ART, EPI-SA 2024, ISPAD 2024, GINA 2026'}. Question: ${qText}` }] }] })
+              body: JSON.stringify({ contents: [{ parts: [{ text: `You are a South African Paediatric Consultant Tutor. Depth: ${depth === 'simple' ? 'Clear, simplified clinical overview' : 'Postgraduate registrar-to-fellowship deep dive citing current SA NDoH STGs (Jul 2026), SA 2023 VTP/ART, EPI-SA 2024, ISPAD 2024, GINA 2026'}. Question: ${qText}` }] }] })
             });
             const data = await resp.json();
             const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -9027,7 +9027,7 @@ create policy "Users manage own progress only"
               <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-300">
                   <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/30">LET’S STUDY • REGISTRAR TO FELLOWSHIP</span>
-                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">SA NDoH STGs (Mar 2026) Prioritised</span>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">SA NDoH STGs (Jul 2026) Prioritised</span>
                 </div>
                 <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Essential Revision Notes in Paediatrics — Integrated Study Hub</h2>
                 <p class="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">${esc(meta.adaptation_note || '')}</p>

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Step 4: Automated Broken-Link & Completeness Audit — Mayat Study Hub v35.0 */
+/* Step 4: Automated Broken-Link & Completeness Audit — Mayat Study Hub v36.0 */
 'use strict';
 
 const fs = require('fs');
@@ -20,14 +20,17 @@ eval(fs.readFileSync(path.join(ROOT, 'assets/js/reference-library-module.js'), '
 const lib = window.HUB_REF_LIBRARY;
 const REF = window.REF_LIB;
 
-console.log('=== MAYAT STUDY HUB v35.0 — REFERENCE LINK & COMPLETENESS AUDIT ===');
+console.log('=== MAYAT STUDY HUB v36.0 — REFERENCE LINK & COMPLETENESS AUDIT ===');
 
 // 1. Verify 100% of uploaded reference docs are in HUB_REF_LIBRARY
 const uploadedDocs = fs.readdirSync(UPLOAD_DIR)
   .filter(f => /\.(pdf|pptx|docx|doc)$/i.test(f))
   .sort();
 const libFilenames = new Set(lib.entries.map(e => e.filename));
-const missingFromLib = uploadedDocs.filter(f => !libFilenames.has(f));
+const SUPERSEDED_MAP = {
+  'Paediatric-STGs-and-EML-2025-2029-Review-Cycle_Updated-March-2026.pdf': 'Paediatric-STGs-and-EML-2025-2029-Cycle-Updated-July-2026.pdf'
+};
+const missingFromLib = uploadedDocs.filter(f => !libFilenames.has(f) && !(SUPERSEDED_MAP[f] && libFilenames.has(SUPERSEDED_MAP[f])));
 assert.strictEqual(missingFromLib.length, 0, `Missing from Master Reference Library: ${missingFromLib.join(', ')}`);
 console.log(`  PASS [1/5]: 100% of uploaded reference files cataloged (${uploadedDocs.length}/${uploadedDocs.length})`);
 

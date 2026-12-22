@@ -6,7 +6,7 @@
   const STG_META = {
     sourceTitle: 'Standard Treatment Guidelines and Essential Medicines List for South Africa — Paediatric Hospital Level',
     issuingBody: 'South African National Department of Health (NDoH / NEMLC)',
-    edition: '5th Edition (2023) — NEMLC 2025–2029 Review Cycle (Updated March 2026)',
+    edition: '5th Edition (2023) — NEMLC 2025–2029 Review Cycle (Updated July 2026)',
     url: STG_URL
   };
 
@@ -728,7 +728,7 @@
     ],
     investigations: {
       indicated: [
-        { test: 'Targeted investigations driven by working diagnosis & clinical question', question: 'Confirm diagnosis, severity, or response to therapy.', indication: 'SA NDoH Paediatric Hospital Level STGs & EML (March 2026) — verify specific chapter in STG Explorer.' }
+        { test: 'Targeted investigations driven by working diagnosis & clinical question', question: 'Confirm diagnosis, severity, or response to therapy.', indication: 'SA NDoH Paediatric Hospital Level STGs & EML (July 2026) — verify specific chapter in STG Explorer.' }
       ],
       avoidRoutine: [
         'Avoid untargeted daily "routine bloods" unless the result will change today’s management.'
@@ -741,7 +741,7 @@
       'Clinically stable with normalising vitals, tolerating oral feeds/meds, afebrile, caregiver counselled, and follow-up/SA RtHB updated.'
     ],
     managementConsiderations: [
-      'Reference-check required: Verify exact disease-specific chapter in SA NDoH Paediatric Hospital Level STGs & EML (March 2026) via the STG Explorer before prescribing.'
+      'Reference-check required: Verify exact disease-specific chapter in SA NDoH Paediatric Hospital Level STGs & EML (July 2026) via the STG Explorer before prescribing.'
     ],
     references: [
       stgRef('Verify disease-specific chapter in SA NDoH Paediatric Hospital Level STGs & EML (Reference-check required)', 'Educational clinical interpretation')

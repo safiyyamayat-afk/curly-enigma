@@ -15,8 +15,8 @@ window.HUB_BLOOD_GAS = {
     reviewFlags: [
       {
         severity: "info",
-        title: "Reconciled with Official NDoH Paediatric STG & EML (March 2026)",
-        detail: "All linked clinical thresholds and section references have been reconciled against the official March 2026 SA Paediatric STG & EML (NEMLC 2025–2029 Review Cycle): Shock (1.1.8), Acute Diarrhoea & Acidosis (2.2.4), SAM Transfusion (2.4.1), Anaemia (Ch. 3 / 3.2), DKA (7.5.2.2), Hypoglycaemia (7.6 / 19.7.2), Hyperkalaemia (7.9), Hypokalaemia (7.10), Neonatal Jaundice (19.2.1), and Neonatal Respiratory Distress (19.2.2)."
+        title: "Reconciled with Official NDoH Paediatric STG & EML (July 2026)",
+        detail: "All linked clinical thresholds and section references have been reconciled against the official July 2026 SA Paediatric STG & EML (NEMLC 2025–2029 Review Cycle): Shock (1.1.8), Acute Diarrhoea & Acidosis (2.2.4), SAM Transfusion (2.4.1), Anaemia (Ch. 3 / 3.2), DKA (7.5.2.2), Hypoglycaemia (7.6 / 19.7.2), Hyperkalaemia (7.9), Hypokalaemia (7.10), Neonatal Jaundice (19.2.1), and Neonatal Respiratory Distress (19.2.2)."
       },
       {
         severity: "warning",

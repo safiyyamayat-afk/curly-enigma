@@ -3,12 +3,12 @@
   window.HUB_REF_LIBRARY = {
   "meta": {
     "version": "32.1",
-    "total_files": 128,
-    "integrated_count": 118,
+    "total_files": 133,
+    "integrated_count": 4,
     "pending_extraction_count": 10,
     "total_size_mb": 452.5,
     "default_base_path": "./assets/refs/",
-    "last_audit": "2026-12-18"
+    "last_audit": "2026-12-22"
   },
   "chbah_page_parts": [
     {
@@ -826,7 +826,7 @@
     {
       "id": "HIV-NDOH-2026",
       "filename": "HIV National Consolidated Guidelines 04-03-2026.pdf",
-      "title": "SA National Consolidated HIV Guidelines (Updated 4 March 2026)",
+      "title": "SA National Consolidated HIV Guidelines (Updated 4 July 2026)",
       "author": "National Department of Health (NDoH) South Africa",
       "status": "Integrated",
       "size_mb": 22.55,
@@ -1445,7 +1445,7 @@
     {
       "id": "STG-CH19-2022",
       "filename": "PaedChp 19_Neonatal Chapter_N_November 2022 - final update3.pdf",
-      "title": "SA Paediatric Hospital Level STG Ch. 19 Neonatology (Nov 2022 Draft — Audited vs Mar 2026)",
+      "title": "SA Paediatric Hospital Level STG Ch. 19 Neonatology (Nov 2022 Draft — Audited vs Jul 2026)",
       "author": "National Department of Health (NDoH) South Africa",
       "status": "Integrated",
       "size_mb": 1.59,
@@ -1514,12 +1514,12 @@
     },
     {
       "id": "STG-2026",
-      "filename": "Paediatric-STGs-and-EML-2025-2029-Review-Cycle_Updated-March-2026.pdf",
-      "title": "SA Paediatric Hospital Level STGs & EML (5th Ed., Updated March 2026)",
+      "filename": "Paediatric-STGs-and-EML-2025-2029-Cycle-Updated-July-2026.pdf",
+      "title": "SA Paediatric Hospital Level STGs & EML (5th Ed., Updated July 2026)",
       "author": "National Department of Health (NDoH) South Africa",
       "status": "Integrated",
       "size_mb": 17.77,
-      "rel_path": "./assets/refs/Paediatric-STGs-and-EML-2025-2029-Review-Cycle_Updated-March-2026.pdf",
+      "rel_path": "./assets/refs/Paediatric-STGs-and-EML-2025-2029-Cycle-Updated-July-2026.pdf",
       "topics": [
         {
           "label": "SA STG & EML",
@@ -2128,6 +2128,54 @@
           "view": "fluids-dka"
         }
       ]
+    },
+    {
+      "id": "PHC-APP1-2026",
+      "title": "SA NDoH PHC Appendix I: Asthma Monitoring (v1.2 — 29 Sep 2026)",
+      "shortTitle": "PHC App I: Asthma PEF & ACT (2026)",
+      "category": "South African NDoH STG & EML",
+      "filename": "Appendix-I-Asthma-Monitoring-2025-9-Review-Version-1.2-29-September-2026.pdf",
+      "pages": 5,
+      "year": 2026,
+      "status": "integrated",
+      "url": "https://www.health.gov.za/nhi-edp-stgs-eml/",
+      "summary": "Paediatric predicted PEF reference tables (100–180 cm, Caucasian & African*), adult Nunn-Gregg PEF nomogram, % predicted, bronchodilator responsiveness (>20%), diurnal PEF variability (>12% child / >10% adult), and Asthma Control Test (≥19)."
+    },
+    {
+      "id": "PHC-APP2-2026",
+      "title": "SA NDoH PHC Appendix II: Devices for Respiratory Conditions (v1.3 — 10 Dec 2026)",
+      "shortTitle": "PHC App II: Inhalers & Nebulisers (2026)",
+      "category": "South African NDoH STG & EML",
+      "filename": "Appendix-II-Devices-for-Respiratory-Conditions-2025-9-Review-Version-1.3-10-December-2026.pdf",
+      "pages": 5,
+      "year": 2026,
+      "status": "integrated",
+      "url": "https://www.health.gov.za/nhi-edp-stgs-eml/",
+      "summary": "Age-stratified spacer specifications, 5 step-by-step MDI/spacer/facemask/DPI inhalation checklists, and jet nebuliser protocol (≥4 mL fill, 2–3 mL dead space, 6–8 L/min O₂, T-piece mouthpiece)."
+    },
+    {
+      "id": "PHC-APP4-2026",
+      "title": "SA NDoH PHC Appendix IV: Standard Paediatric Dosing Tables & Annexure A ARV Chart (18 Aug 2026)",
+      "shortTitle": "PHC App IV: Weight-Band Dosing & ARVs (2026)",
+      "category": "South African NDoH STG & EML",
+      "filename": "Appendix-IV-Standard-Paediatric-Dosing-Tables-2025-9-Review-18-August-2026.pdf",
+      "pages": 16,
+      "year": 2026,
+      "status": "integrated",
+      "url": "https://www.health.gov.za/nhi-edp-stgs-eml/",
+      "summary": "31 standardised weight-band paediatric dosing tables (antibiotics, emergency drugs, analgesics, anticonvulsants) plus Annexure A Paediatric Antiretroviral Drug Dosing Chart (3 to ≥40 kg)."
+    },
+    {
+      "id": "PHC-APP5-2026",
+      "title": "SA NDoH PHC Appendix V: Comparative Dose Tables — Statins & ICS ≥12 yr (v1.0 — 14 Aug 2026)",
+      "shortTitle": "PHC App V: ICS (≥12y) & Statins (2026)",
+      "category": "South African NDoH STG & EML",
+      "filename": "Appendix-V-Comparative-Dose-Tables-2025-9-Review-Version-1.0-14-August-2026.pdf",
+      "pages": 2,
+      "year": 2026,
+      "status": "integrated",
+      "url": "https://www.health.gov.za/nhi-edp-stgs-eml/",
+      "summary": "NEMLC comparative statin intensity & PI-ARV/amlodipine interaction table plus ≥12-year Inhaled Corticosteroid (ICS) low/medium/high daily dose table."
     }
   ]
 };

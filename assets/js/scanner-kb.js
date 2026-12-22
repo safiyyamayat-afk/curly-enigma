@@ -1,6 +1,6 @@
 /**
  * MAYAT STUDY HUB v23.0 — STRICT SOUTH AFRICAN CLINICAL KNOWLEDGE ENGINE (ALLOWED_REFERENCES LOCK)
- * Tier 1: SA Paediatric Hospital Level STG & EML (5th Ed, Mar 2026) — Primary Authority
+ * Tier 1: SA Paediatric Hospital Level STG & EML (5th Ed, Jul 2026) — Primary Authority
  * Tier 2: Verified SA Paediatric Emergency / APLS 7e / CHBAH (Bara) PICU Protocols & Formulary
  * Tier 3: Verified Local Specialist Guidance (SA Compendia, KPC, ECG/Imaging, User Library)
  * Tier 4: Nelson Essentials of Pediatrics 7e (Pathophysiology / Differentials Only — Never Overrides SA STG)
@@ -257,7 +257,7 @@
     const tokens = tokenize(fullQuery);
     const primaryQuery = String(queryText || '').trim();
 
-    // TIER 1: SA PAEDIATRIC HOSPITAL LEVEL STG & EML (5th Ed, Mar 2026)
+    // TIER 1: SA PAEDIATRIC HOSPITAL LEVEL STG & EML (5th Ed, Jul 2026)
     const saStgMatches = [];
     const stg = window.HUB_STG_EML;
     if (stg && Array.isArray(stg.sections)) {
@@ -265,7 +265,7 @@
         const blob = `${sec.sectionNum || ''} ${sec.title || ''} ${sec.chapterTitle || ''} ${sec.summary || ''} ${(sec.keyPoints || []).join(' ')}`;
         const sc = scoreText(blob, tokens, primaryQuery);
         if (sc > 0) {
-          const refStr = `SA Paediatric STG & EML (5th Ed, Mar 2026) — Sec ${sec.sectionNum}${sec.stgPageStart ? ` (p. ${sec.stgPageStart})` : ''}: ${sec.title}`;
+          const refStr = `SA Paediatric STG & EML (5th Ed, Jul 2026) — Sec ${sec.sectionNum}${sec.stgPageStart ? ` (p. ${sec.stgPageStart})` : ''}: ${sec.title}`;
           saStgMatches.push({
             type: 'stg-section',
             tier: 1,
@@ -275,7 +275,7 @@
             ref: refStr,
             stgSection: sec.sectionNum ? `Sec ${sec.sectionNum}` : '',
             title: `Sec ${sec.sectionNum}: ${sec.title}`,
-            source: 'SA Paediatric Hospital Level STG & EML (5th Ed, Mar 2026)',
+            source: 'SA Paediatric Hospital Level STG & EML (5th Ed, Jul 2026)',
             pageRef: sec.stgPageStart ? `p. ${sec.stgPageStart}` : null,
             snippet: (sec.summary || (sec.keyPoints && sec.keyPoints[0]) || '').slice(0, 220),
             action: `STG_MODULE.openDrawer('section','${sec.id}')`,
@@ -299,7 +299,7 @@
             ref: refStr,
             stgSection: pw.stgSection ? `Sec ${pw.stgSection}` : '',
             title: `Pathway (Sec ${pw.stgSection || 'STG'}): ${pw.title}`,
-            source: 'SA Paediatric STG & EML Treatment Pathway (Mar 2026)',
+            source: 'SA Paediatric STG & EML Treatment Pathway (Jul 2026)',
             pageRef: null,
             snippet: (pw.summary || '').slice(0, 220),
             action: `STG_MODULE.openDrawer('pathway','${pw.id}')`,

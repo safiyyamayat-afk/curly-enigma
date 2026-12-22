@@ -984,7 +984,7 @@
     { id: 'fluids-dka', title: 'IV Fluids, Holliday-Segar & RMMCH/SA DKA Calculator', sub: 'Maintenance, deficit, shock bolus & DKA insulin/potassium engine', keys: ['fluids calculator', 'dka calculator', 'holliday', 'maintenance fluids', 'dka'], action: "HUB.navigate('fluids-dka'); SMART_SEARCH.close();" },
     { id: 'blood-gas', title: 'SA Blood Gas Interpreter (kPa & mmHg)', sub: 'Acid-base, Winters, anion gap, delta ratio & neonatal gas', keys: ['blood gas', 'abg', 'vbg', 'anion gap', 'acidosis'], action: "HUB.navigate('blood-gas'); SMART_SEARCH.close();" },
     { id: 'ventilators', title: 'Paediatric & Neonatal Ventilator Workbench', sub: 'Initial settings, tidal volume, OI & troubleshooting', keys: ['ventilator', 'ventilation', 'cpap', 'peep', 'pip'], action: "HUB.navigate('ventilators'); SMART_SEARCH.close();" },
-    { id: 'stg-eml', title: 'SA Paediatric STG & EML (Mar 2026) Browser', sub: 'Full South African Hospital Level Standard Treatment Guidelines', keys: ['stg', 'eml', 'sa stg', 'standard treatment'], action: "HUB.navigate('stg-eml'); SMART_SEARCH.close();" },
+    { id: 'stg-eml', title: 'SA Paediatric STG & EML (Jul 2026) Browser', sub: 'Full South African Hospital Level Standard Treatment Guidelines', keys: ['stg', 'eml', 'sa stg', 'standard treatment'], action: "HUB.navigate('stg-eml'); SMART_SEARCH.close();" },
     { id: 'growth-bp', title: 'Growth Percentiles & Paediatric BP Calculator', sub: 'WHO Z-scores, mid-parental height & BP centiles', keys: ['growth chart', 'bp calculator', 'blood pressure', 'z score', 'centile'], action: "HUB.navigate('growth-bp'); SMART_SEARCH.close();" }
   ];
 
@@ -1237,7 +1237,7 @@
     // SHELF 1: SA Paediatric STG & EML + Blood Gas Lab (ALWAYS #1 for conditions)
     if (showCat('guidelines') && (stg.sections.length || stg.pathways.length || bg.length)) {
       html += `<div class="rounded-xl border border-teal-200 bg-teal-50/40 p-2">
-        <div class="text-[10px] font-extrabold uppercase text-teal-900 mb-1">1. SA Paediatric STG &amp; EML (Mar 2026) + Blood Gas Lab</div>
+        <div class="text-[10px] font-extrabold uppercase text-teal-900 mb-1">1. SA Paediatric STG &amp; EML (Jul 2026) + Blood Gas Lab</div>
         <div class="space-y-1">`;
       stg.sections.forEach(s => {
         const sSnip = s.summary ? `<div class="text-[11px] text-slate-600 line-clamp-2 mt-0.5">${esc(String(s.summary).slice(0, 160))}</div>` : '';
@@ -1576,7 +1576,7 @@
           </div>
           <div id="labCardInDepthPanel" class="hidden"></div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-            <span class="text-[10px] text-slate-500">Ref: ${esc(card.ref || 'SA NDoH Paediatric STGs (Mar 2026)')}</span>
+            <span class="text-[10px] text-slate-500">Ref: ${esc(card.ref || 'SA NDoH Paediatric STGs (Jul 2026)')}</span>
             <div class="flex flex-wrap gap-2">
               <button type="button" onclick="SMART_SEARCH.toggleCardInDepth('labCardInDepthPanel','${safeTitle}','${safeSpec}','lab-${esc(card.id)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ More In-Depth</button>
               ${topDest ? `<button type="button" onclick="document.getElementById('smartSearchLabModal')?.remove();SMART_SEARCH.close();${topDest.action}" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Go to ${esc(topDest.badge)} →</button>` : ''}
@@ -1632,7 +1632,7 @@
           <div id="universalCardInDepthPanel" class="hidden"></div>
         </div>
         <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
-          <span class="text-[10px] font-semibold text-slate-500">SA Paediatric STG &amp; EML (Mar 2026) First • Direct Card View</span>
+          <span class="text-[10px] font-semibold text-slate-500">SA Paediatric STG &amp; EML (Jul 2026) First • Direct Card View</span>
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="SMART_SEARCH.toggleCardInDepth('universalCardInDepthPanel','${safeTitle}','','${safeId}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shadow-sm">⚡ More In-Depth</button>
             ${doc.action ? `<button type="button" onclick="document.getElementById('smartSearchUniversalModal')?.remove();SMART_SEARCH.close();${doc.action}" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Go to Exact Place →</button>` : ''}

@@ -184,7 +184,7 @@
           'Airway & Oxygen BEFORE Atropine: Suction copious secretions; give 100% O₂ (atropine in severe hypoxia risks VF).',
           'Atropine Doubling Protocol: Start 0.02–0.05 mg/kg IV (min 0.1 mg, max 2 mg initial). Reassess every 5 minutes — if secretions/wheeze/bradycardia persist, DOUBLE the previous dose until full atropinisation.',
           'Endpoints of Atropinisation (Target ALL 3): Clear chest on auscultation (dry lungs), HR > 100–120 bpm, systolic BP adequate. (Pupil size is NOT an endpoint!)',
-          'Maintenance Infusion: Once atropinised, start continuous IV atropine infusion at 10–20% of the total loading dose per hour, titrating to keep lungs dry.',
+          'Maintenance Infusion (SA STG Sec 18.1.9, Jul 2026): Once atropinised (double q3–5 min with NO max dose, e.g. 10 kg: 0.5→1→2→4→8 mg), start undiluted IV atropine infusion (0.5 mg/mL, or 1 mg/mL if high dose) via syringe driver at 10–20% of total loading dose/hr. Wean over ≥24 hours (never stop abruptly). Tachycardia & dilated pupils are NOT contraindications in acute resuscitation.',
           'Oximes (Pralidoxime / Obidoxime): Discuss with Poison Information Helpline (0861 555 777) for confirmed organophosphate with nicotinic weakness; avoid suxamethonium during RSI (prolonged paralysis).'
         ],
         source: 'SA Paediatric STG & Western Cape / Red Cross Poison Information Centre'
@@ -192,7 +192,7 @@
       paracetamol: {
         title: 'Paracetamol (Acetaminophen) Overdose — SA STG Ch. 18 20-Hour 2-Bag IV NAC (200 mg/kg over 4h + 100 mg/kg over 16h)',
         threshold: 'Plot serum paracetamol at ≥ 4 hours post single acute ingestion on the Rumack-Matthew nomogram (treatment line: 150 mcg/mL = 1,000 µmol/L at 4 h). Start NAC empirically if > 150 mg/kg ingested and 4h level will be delayed beyond 8 hours, or in staggered overdose / elevated ALT.',
-        source: 'SA Paediatric STG Ch. 18 (Poisoning, March 2026)'
+        source: 'SA Paediatric STG Ch. 18 (Poisoning, July 2026)'
       },
       paraffinAndCaustics: {
         title: 'Paraffin (Hydrocarbon) & Caustic Ingestions',
@@ -201,7 +201,7 @@
           'Paraffin: Observe minimum 6 hours with SpO₂ and respiratory rate. If asymptomatic with normal SpO₂ and clear chest at 6 h → safe to discharge. If tachypnoea, cough, fever, or hypoxia → admit, O₂, supportive care; routine antibiotics & steroids are NOT indicated unless secondary bacterial infection develops.',
           'Caustics (bleach/drain cleaner/battery acid): Keep NPO, check airway/stridor, IV fluids & analgesia, urgent paediatric surgical/GI consult for endoscopy within 12–24 h if symptomatic or strong alkali/acid ingested. Button battery in oesophagus = TRUE SURGICAL EMERGENCY (< 2 h).'
         ],
-        source: 'SA Paediatric STG Ch. 18 (Poisoning, March 2026)'
+        source: 'SA Paediatric STG Ch. 18 (Poisoning, July 2026)'
       },
       envenomation: {
         title: 'SA Snakebite & Scorpion Envenomation',
@@ -212,7 +212,7 @@
           { type: 'Scorpion Sting (Parabuthus — thick tail, small pincers)', signs: 'Severe local pain, hypersalivation, dysphagia, autonomic storm, hypertension/arrhythmias, respiratory failure.', action: 'Analgesia, airway support, benzodiazepines for agitation; SAIMR Scorpion Antivenom for systemic neurotoxicity/bulbar signs.' }
         ],
         helpline: 'SA National Poisons Information Helpline (24/7): 0861 555 777',
-        source: 'SA Paediatric STG Ch. 18 (Poisoning / Envenomation, March 2026) & African Snakebite Institute / SAIMR'
+        source: 'SA Paediatric STG Ch. 18 (Poisoning / Envenomation, July 2026) & African Snakebite Institute / SAIMR'
       }
     },
 

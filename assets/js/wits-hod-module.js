@@ -482,7 +482,7 @@
             <div>
               <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/30">FC Paed(SA) Part II • Oral Exam Survival</span>
               <h3 class="text-lg sm:text-xl font-extrabold mt-1">Core Registrar Viva Traps (6 Topics × 5 High-Stakes Traps)</h3>
-              <p class="text-xs text-slate-300 mt-0.5">Say your registrar answer out loud before clicking reveal — grounded in SA NDoH STG (March 2026) &amp; Wits/CHBAH 2024 standards.</p>
+              <p class="text-xs text-slate-300 mt-0.5">Say your registrar answer out loud before clicking reveal — grounded in SA NDoH STG (July 2026) &amp; Wits/CHBAH 2024 standards.</p>
             </div>
           </div>
           <div class="flex flex-wrap gap-1.5">

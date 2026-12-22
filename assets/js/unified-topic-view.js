@@ -124,7 +124,7 @@
       let html = '';
       if ((data.stg.sections || []).length) {
         html += `<div class="space-y-2 mb-4">
-          <div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-800">SA Paediatric Hospital Level STG &amp; EML (Mar 2026)</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-800">SA Paediatric Hospital Level STG &amp; EML (Jul 2026)</div>
           ${data.stg.sections.map(s => `
             <div class="p-3 rounded-xl border border-teal-200 bg-teal-50/50 flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
@@ -339,7 +339,7 @@
             <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-teal-300">
               <span>Unified Clinical Topic View</span>
               <span>•</span>
-              <span class="px-1.5 py-0.5 rounded bg-teal-800/80 text-teal-200">SA STG Mar 2026 Verified</span>
+              <span class="px-1.5 py-0.5 rounded bg-teal-800/80 text-teal-200">SA STG Jul 2026 Verified</span>
             </div>
             <h2 class="text-lg sm:text-xl font-extrabold text-white mt-1 truncate">${esc(topic)}</h2>
           </div>

@@ -1,6 +1,6 @@
 /* ============================================================================
  * MAYAT STUDY HUB v28.1 — SINGLE-SCREEN MOBILE PAEDIATRIC DOSING CALCULATOR
- * Preserves ALL 210 drugs & 533 indications (SA STG Mar 2026 + CHBAH Bara PICU
+ * Preserves ALL 210 drugs & 533 indications (SA STG Jul 2026 + CHBAH Bara PICU
  * + Epilepsy/Neuro Clinic + APLS 7e) in a sharp, single-screen ward workflow:
  *   1. Compact Patient Bar (Weight + Age with days | mos | yrs toggle)
  *   2. Smart Searchable Drug Picker with SA Brand Aliases & Category Groups
@@ -525,6 +525,13 @@
             <div class="text-[10px] text-slate-500 font-semibold">Min MAP: <b class="text-slate-800">${minMap}</b></div>
           </div>
         ` : ''}
+        <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-extrabold uppercase text-slate-500 mr-1">PHC 2026 Appendices:</span>
+          <button type="button" onclick="window.STG_MODULE && STG_MODULE.openPhcAppendix('phc_app4_paed_dosing', { weightKg: '${esc(ui.weightKg)}' })" class="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[10px] font-bold text-emerald-900">App IV: 31 Weight-Band Tables + ARVs</button>
+          <button type="button" onclick="window.STG_MODULE && STG_MODULE.openPhcAppendix('phc_app1_asthma_pef', { heightCm: '${esc(ui.heightCm)}' })" class="px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[10px] font-bold text-sky-900">App I: Asthma PEF</button>
+          <button type="button" onclick="window.STG_MODULE && STG_MODULE.openPhcAppendix('phc_app2_resp_devices')" class="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[10px] font-bold text-indigo-900">App II: Inhalers &amp; Spacers</button>
+          <button type="button" onclick="window.STG_MODULE && STG_MODULE.openPhcAppendix('phc_app5_comparative_doses')" class="px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[10px] font-bold text-amber-900">App V: ICS &amp; Statins</button>
+        </div>
       </div>
     `;
   }
@@ -789,10 +796,10 @@
 
         ${activeDrug && activeDrug.name.toLowerCase().includes('methylphenidate') && F.methylphenidateConversion ? `
           <details class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
-            <summary class="text-xs font-black text-slate-900 cursor-pointer">Methylphenidate SA → PR (Concerta) Conversion ▾</summary>
+            <summary class="text-xs font-black text-slate-900 cursor-pointer">Methylphenidate SA → Modified-Release (SA STG Jul 2026 EML) ▾</summary>
             <table class="w-full text-xs border-collapse mt-2">
               <thead class="bg-slate-900 text-white">
-                <tr><th class="p-2 text-left">Short-Acting Dose</th><th class="p-2 text-left">Equivalent PR Tablet</th></tr>
+                <tr><th class="p-2 text-left">Short-Acting Dose</th><th class="p-2 text-left">Modified-Release Dose (EML)</th></tr>
               </thead>
               <tbody class="divide-y divide-slate-200">
                 ${F.methylphenidateConversion.map(r => `<tr><td class="p-2 font-semibold">${esc(r.sa)}</td><td class="p-2 font-extrabold text-teal-900">${esc(r.pr)}</td></tr>`).join('')}

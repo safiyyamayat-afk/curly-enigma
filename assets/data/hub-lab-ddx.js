@@ -1,5 +1,5 @@
 /* Mayat Study Hub v28.3 — Comprehensive Paediatric Lab Abnormalities & Clinical Differential Quick-Reference Database
- * Grounded in SA Paediatric Hospital Level STG & EML (5th Ed, Mar 2026), CHBAH NICU/PICU, Nelson Essentials/22e, and CMSA FCPaed(SA) Part II.
+ * Grounded in SA Paediatric Hospital Level STG & EML (5th Ed, Jul 2026), CHBAH NICU/PICU, Nelson Essentials/22e, and CMSA FCPaed(SA) Part II.
  */
 window.HUB_LAB_DDX = [
   {
@@ -17,7 +17,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Conjugated hyperbilirubinaemia + pale stools in infant <60d (Biliary Atresia); hypocalcaemic seizures/tetany in severe rickets; bone pain + cytopenias (malignancy); fractures of differing ages (NAI — Form 22).',
     relatedView: 'library',
     relatedSpec: 'endocrinology',
-    ref: 'SA NDoH Paediatric STG (Mar 2026) & Nelson Textbook of Pediatrics 22e'
+    ref: 'SA NDoH Paediatric STG (Jul 2026) & Nelson Textbook of Pediatrics 22e'
   },
   {
     id: 'lab-low-alp',
@@ -49,7 +49,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Pale clay-coloured stools (inspect nappy yourself!), coagulopathy (give IV Vitamin K immediately!), hypoglycaemia, or sepsis.',
     relatedView: 'palf-guide',
     relatedSpec: 'gastroenterology',
-    ref: 'SA NDoH Paediatric STG Sec 2.3.2 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Sec 2.3.2 (Jul 2026)'
   },
   {
     id: 'lab-raised-ast-alt',
@@ -66,7 +66,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'INR ≥1.5 with encephalopathy OR INR ≥2.0 (uncorrected by Vitamin K) = Paediatric Acute Liver Failure (PALF) — urgent PICU/hepatology referral & 2-bag IV NAC.',
     relatedView: 'palf-guide',
     relatedSpec: 'gastroenterology',
-    ref: 'SA NDoH Paediatric STG Sec 2.3.9 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Sec 2.3.9 (Jul 2026)'
   },
   {
     id: 'lab-hyponatraemia',
@@ -83,7 +83,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Na⁺ <125 mmol/L with seizures or coma → IV **3% NaCl 3–5 mL/kg over 15–30 min** (SA ward mix: 445 mL 0.9% NaCl + 55 mL 20% NaCl).',
     relatedView: 'fluids-dka',
     relatedSpec: 'nephrology',
-    ref: 'SA NDoH Paediatric STG Ch. 6 & Ch. 10 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 6 & Ch. 10 (Jul 2026)'
   },
   {
     id: 'lab-hypernatraemia',
@@ -99,7 +99,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Na⁺ >160 mmol/L, doughy skin, seizures during rehydration (cerebral oedema from dropping Na⁺ too fast — give 3% NaCl rescue!).',
     relatedView: 'fluids-dka',
     relatedSpec: 'nephrology',
-    ref: 'SA NDoH Paediatric STG Ch. 2 & Ch. 6 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 2 & Ch. 6 (Jul 2026)'
   },
   {
     id: 'lab-hyperkalaemia',
@@ -116,7 +116,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'K⁺ >6.5 mmol/L or ANY ECG change → **5-Step Rescue**: (1) **10% Calcium Gluconate 0.5 mL/kg IV** over 5–10 min (cardioprotection!), (2) Nebulised Salbutamol, (3) IV Dextrose + Insulin (0.1 U/kg + 2–5 mL/kg 10% Dex), (4) IV NaHCO₃ if acidotic, (5) Furosemide / Kayexalate / Urgent Dialysis.',
     relatedView: 'fluids-dka',
     relatedSpec: 'nephrology',
-    ref: 'SA NDoH Paediatric STG Ch. 6 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 6 (Jul 2026)'
   },
   {
     id: 'lab-hypokalaemia',
@@ -133,7 +133,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'K⁺ <2.5 mmol/L, muscle weakness/ileus, or arrhythmias → Peripheral IV KCl **NEVER >40 mmol/L** and **NEVER >0.5 mmol/kg/hr** (ECG monitor!). NEVER give IV KCl as a bolus!',
     relatedView: 'fluids-dka',
     relatedSpec: 'nephrology',
-    ref: 'SA NDoH Paediatric STG Ch. 2, Ch. 6 & Ch. 7 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 2, Ch. 6 & Ch. 7 (Jul 2026)'
   },
   {
     id: 'lab-hypocalcaemia',
@@ -149,7 +149,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Seizures, laryngospasm, tetany, or QTc prolongation → **10% Calcium Gluconate 0.5 mL/kg (max 10 mL) diluted 1:1 IV slowly over 10 min with ECG monitoring** (watch for bradycardia & extravasation necrosis!).',
     relatedView: 'specialty-emergencies',
     relatedSpec: 'endocrinology',
-    ref: 'SA NDoH Paediatric STG Ch. 7 & Ch. 19 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 7 & Ch. 19 (Jul 2026)'
   },
   {
     id: 'lab-hypercalcaemia',
@@ -197,7 +197,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'pH <7.10, rising lactate, Kussmaul breathing, shock, or neonatal ketonuria → Resuscitate ABCs, treat underlying cause (avoid routine NaHCO₃ in DKA or lactic acidosis!).',
     relatedView: 'blood-gas',
     relatedSpec: 'picu',
-    ref: 'SA Highveld Blood Gas Guide & SA Paediatric STG (Mar 2026)'
+    ref: 'SA Highveld Blood Gas Guide & SA Paediatric STG (Jul 2026)'
   },
   {
     id: 'lab-nagma',
@@ -213,7 +213,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'In DKA, do NOT keep running high-dose IV insulin solely for hyperchloraemic NAGMA once β-OHB <1.0 and AG is normal!',
     relatedView: 'blood-gas',
     relatedSpec: 'nephrology',
-    ref: 'SA Paediatric STG Ch. 6 & Ch. 7 (Mar 2026)'
+    ref: 'SA Paediatric STG Ch. 6 & Ch. 7 (Jul 2026)'
   },
   {
     id: 'lab-metabolic-alkalosis',
@@ -245,7 +245,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'GIR >10–12 mg/kg/min needed to maintain euglycaemia = Hyperinsulinism (urgent endocrine consult; Diazoxide / Glucagon). Never give Intralipid until FAOD excluded.',
     relatedView: 'specialty-emergencies',
     relatedSpec: 'endocrinology',
-    ref: 'SA NDoH Paediatric STG Ch. 7 & Ch. 19 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 7 & Ch. 19 (Jul 2026)'
   },
   {
     id: 'lab-hyperammonaemia',
@@ -276,7 +276,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Hb <5–6 g/dL with cardiac failure/shock (in SAM: transfuse 10 mL/kg PRBC slowly over 3–4h + Furosemide ONLY if Hb <4 g/dL or <6 with distress!).',
     relatedView: 'library',
     relatedSpec: 'haematology-oncology',
-    ref: 'SA NDoH Paediatric STG Ch. 3 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 3 (Jul 2026)'
   },
   {
     id: 'lab-haemolytic-anaemia',
@@ -292,7 +292,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Schistocytes + thrombocytopenia + AKI = STEC-HUS (AVOID antibiotics & avoid routine platelet transfusions!). Rapid splenic enlargement + shock in HbSS = Splenic Sequestration.',
     relatedView: 'tox-blood',
     relatedSpec: 'haematology-oncology',
-    ref: 'SA NDoH Paediatric STG Ch. 3 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 3 (Jul 2026)'
   },
   {
     id: 'lab-thrombocytopenia',
@@ -309,7 +309,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'NEVER give steroids for presumed ITP if blasts, bone pain, hepatosplenomegaly, or lymphadenopathy exist (masks ALL!). Wet purpura / mucosal bleeding / ICH → IVIG + Methylprednisolone + Platelets.',
     relatedView: 'specialty-emergencies',
     relatedSpec: 'haematology-oncology',
-    ref: 'SA NDoH Paediatric STG Ch. 3 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 3 (Jul 2026)'
   },
   {
     id: 'lab-coagulopathy',
@@ -325,7 +325,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Give **IV Vitamin K** early in cholestasis/suspected VKDB; avoid prophylactic FFP in non-bleeding PALF (masks INR trend); avoid IM injections & NSAIDs in haemophilia.',
     relatedView: 'tox-blood',
     relatedSpec: 'haematology-oncology',
-    ref: 'SA NDoH Paediatric STG Ch. 3 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 3 (Jul 2026)'
   },
   {
     id: 'lab-pancytopenia',
@@ -342,7 +342,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Fever ≥38.0°C + ANC <0.5 = **Febrile Neutropenia** → IV antipseudomonal β-lactam (Pip-Tazo/Cefepime/Meropenem) **WITHIN 60 MINUTES**! Screen for TLS & mediastinal mass before any sedation.',
     relatedView: 'specialty-emergencies',
     relatedSpec: 'haematology-oncology',
-    ref: 'SA NDoH Paediatric STG Ch. 3 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 3 (Jul 2026)'
   },
   {
     id: 'lab-lymphopenia-neutropenia',
@@ -407,7 +407,7 @@ window.HUB_LAB_DDX = [
     redFlags: '**AEIOU Dialysis**: Refractory **A**cidosis (pH <7.15), **E**lectrolytes (K⁺ >6.5 / ECG changes), **I**ntoxication, Fluid **O**verload (pulmonary oedema/HTN), **U**raemia (encephalopathy/pericarditis). Adjust renally cleared drugs immediately!',
     relatedView: 'growth-bp',
     relatedSpec: 'nephrology',
-    ref: 'SA NDoH Paediatric STG Ch. 6 (Mar 2026) & KDIGO'
+    ref: 'SA NDoH Paediatric STG Ch. 6 (Jul 2026) & KDIGO'
   },
   {
     id: 'lab-haematuria',
@@ -423,7 +423,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Hypertensive emergency (PRES/seizures), acute pulmonary oedema, oliguria/AKI, or persistent low C3 >8 weeks (biopsy!).',
     relatedView: 'growth-bp',
     relatedSpec: 'nephrology',
-    ref: 'SA NDoH Paediatric STG Ch. 6 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 6 (Jul 2026)'
   },
   {
     id: 'lab-proteinuria',
@@ -489,7 +489,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Supraclavicular node, hard/fixed/matted >2 cm, B-symptoms (weight loss, night sweats), hepatosplenomegaly, cytopenias, or mediastinal mass (AVOID general anaesthesia/supine!).',
     relatedView: 'library',
     relatedSpec: 'haematology-oncology',
-    ref: 'SA NDoH Paediatric STG Ch. 3 & Ch. 10 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 3 & Ch. 10 (Jul 2026)'
   },
   {
     id: 'clin-stridor',
@@ -505,7 +505,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Stridor at rest with severe indrawing, silent chest/exhaustion, cyanosis, drooling/tripod posture → Call senior Anaesthetics/ENT immediately.',
     relatedView: 'bedside-scores',
     relatedSpec: 'pulmonology',
-    ref: 'SA NDoH Paediatric STG Sec 15.5.2 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Sec 15.5.2 (Jul 2026)'
   },
   {
     id: 'clin-chronic-cough',
@@ -521,7 +521,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Digital clubbing, failure to thrive, haemoptysis, hypoxia, cor pulmonale (loud P2/RV heave), or unilateral wheeze (foreign body!).',
     relatedView: 'ddx-framework',
     relatedSpec: 'pulmonology',
-    ref: 'SA NDoH Paediatric STG Ch. 10 & Ch. 15 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 10 & Ch. 15 (Jul 2026)'
   },
   {
     id: 'clin-short-stature',
@@ -555,7 +555,7 @@ window.HUB_LAB_DDX = [
     redFlags: 'Complicated SAM (oedema +++, failed appetite test, shock, hypoglycaemia, hypothermia, severe anaemia) → Immediate inpatient admission (WHO 10 Steps: F-75, broad-spectrum Abx, NO iron, NO furosemide!).',
     relatedView: 'fluids-dka',
     relatedSpec: 'gastroenterology',
-    ref: 'SA NDoH Paediatric STG Ch. 2 (Mar 2026)'
+    ref: 'SA NDoH Paediatric STG Ch. 2 (Jul 2026)'
   },
   {
     id: 'clin-floppy-infant',
@@ -701,7 +701,7 @@ window.HUB_LAB_DDX = [
     "redFlags": "Cardiogenic shock (cold extremities, weak pulses, lactate ↑, hepatomegaly) — AVOID large 20 mL/kg fluid boluses (use cautious 5–10 mL/kg + early inotropes/furosemide).",
     "relatedView": "crash-card",
     "relatedSpec": "cardiology",
-    "ref": "SA Paediatric STG Ch. 4 (Mar 2026)"
+    "ref": "SA Paediatric STG Ch. 4 (Jul 2026)"
   },
   {
     "id": "clin-hypertension",
@@ -1356,7 +1356,7 @@ window.HUB_LAB_DDX = [
     "redFlags": "Weight loss / SAM (manage under SA SAM protocol + Zinc + Vit A!), nocturnal diarrhoea, blood/mucus, perianal fistula/tags, or hypokalaemic shock.",
     "relatedView": "fluids-dka",
     "relatedSpec": "gastroenterology",
-    "ref": "SA Paediatric STG Ch. 2 (Mar 2026)"
+    "ref": "SA Paediatric STG Ch. 2 (Jul 2026)"
   },
   {
     "id": "clin-gi-bleed",
@@ -1701,7 +1701,7 @@ window.HUB_LAB_DDX = [
     "redFlags": "Thyroid storm (fever, extreme tachycardia, delirium, CCF — Propranolol + Carbimazole + Lugol's iodine + Hydrocortisone!), or starting Thyroxine in central hypothyroidism before excluding adrenal insufficiency.",
     "relatedView": "specialty-emergencies",
     "relatedSpec": "endocrinology",
-    "ref": "SA Paediatric STG Ch. 7 (Mar 2026)"
+    "ref": "SA Paediatric STG Ch. 7 (Jul 2026)"
   },
   {
     "id": "lab-raised-lactate",
@@ -2236,7 +2236,7 @@ window.HUB_LAB_DDX = [
     "redFlags": "Mucosal ulceration/eye involvement (SJS/TEN — urgent ophthalmology to prevent blindness!), periorbital vesicles (HSV keratitis), hypotension/secondary sepsis, or neonate with vesicles (start IV Aciclovir!).",
     "relatedView": "paed-protocols",
     "relatedSpec": "dermatology",
-    "ref": "SA Paediatric STG Ch. 5 (Mar 2026)"
+    "ref": "SA Paediatric STG Ch. 5 (Jul 2026)"
   },
   {
     "id": "clin-erythematous-rash",

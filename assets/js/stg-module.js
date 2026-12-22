@@ -2,7 +2,7 @@
  * Mayat Study Hub v14.0 — Official SA Paediatric STG & EML Interactive Module
  * Source: Standard Treatment Guidelines & Essential Medicines List (South Africa)
  *         Paediatric Hospital Level — Fifth Edition (2023), NEMLC 2025–2029,
- *         Updated March 2026 (National Department of Health).
+ *         Updated July 2026 (National Department of Health).
  *
  * Educational Reference Module: Not a substitute for clinical judgement,
  * institutional protocols, or independent clinician/pharmacist verification.
@@ -67,7 +67,19 @@
     pathwayChecks: {},
     drawerOpen: false,
     drawerType: null,         // 'section' | 'drug' | 'pathway'
-    drawerId: null
+    drawerId: null,
+    phcWeightKg: '',
+    phcDrugQuery: '',
+    phcShowRaw: false,
+    phcApp4View: 'all',       // 'all' | 'drugs' | 'arv'
+    phcPefCm: '130',
+    phcPefPop: 'afrM',        // 'afrM' | 'afrF' | 'caucM' | 'caucF'
+    phcPefObs: '',
+    phcPefPostBd: '',
+    phcPefHigh: '',
+    phcPefLow: '',
+    phcSpacerAge: '1-5',
+    phcTechId: 'C'
   };
 
   function getData() {
@@ -634,6 +646,425 @@
     `;
   }
 
+
+  function renderSpecialPageView(key, spPage) {
+    const isPhc = /^phc_app[1245]_/.test(key || '');
+    const phc = window.HUB_PHC_APPENDICES_2026 || null;
+    const titleLabel = (spPage && spPage.title) ? spPage.title : String(key || '').replace(/_/g, ' ').toUpperCase();
+    const badgeLabel = isPhc
+      ? 'SA NDoH PHC 2025–2029 Review Appendix • Interactive Reference'
+      : `Original Document Front/Back Matter • PDF p. ${spPage.pdfPage}`;
+
+    let bodyHtml = `<pre class="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-4 max-h-[540px] overflow-y-auto">${esc(spPage.text)}</pre>`;
+    if (isPhc && phc && !ui.phcShowRaw) {
+      if (key === 'phc_app4_paed_dosing') bodyHtml = renderPhcApp4Interactive(phc);
+      else if (key === 'phc_app1_asthma_pef') bodyHtml = renderPhcApp1Interactive(phc);
+      else if (key === 'phc_app2_resp_devices') bodyHtml = renderPhcApp2Interactive(phc);
+      else if (key === 'phc_app5_comparative_doses') bodyHtml = renderPhcApp5Interactive(phc);
+    }
+
+    return `
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+        <div>
+          <span class="px-2 py-0.5 rounded ${isPhc ? 'bg-teal-800' : 'bg-slate-900'} text-white text-[10px] font-extrabold uppercase">${esc(badgeLabel)}</span>
+          <h3 class="text-base font-extrabold text-slate-900 mt-1">${esc(titleLabel)}</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${isPhc ? `<button type="button" onclick="STG_MODULE.togglePhcRaw()" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold ${ui.phcShowRaw ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${ui.phcShowRaw ? 'Interactive View' : 'Verbatim PDF Text'}</button>` : ''}
+          <button type="button" onclick="STG_MODULE.closeSpecialPage()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Back to Clinical Section</button>
+        </div>
+      </div>
+      ${bodyHtml}
+    `;
+  }
+
+  function matchWeightBand(w, minKg, maxKg) {
+    if (!(w > 0)) return false;
+    const lo = Number(minKg);
+    const hi = Number(maxKg);
+    if (!isFinite(lo) || !isFinite(hi)) return false;
+    return w >= lo && w <= hi;
+  }
+
+  function renderPhcApp4Interactive(phc) {
+    const app4 = phc.appendix4_paediatric_dosing || {};
+    const drugs = app4.drugs || [];
+    const arv = app4.annexureA_arvChart || { bands: [], criticalWarnings: [] };
+    const wVal = parseFloat(ui.phcWeightKg);
+    const hasW = isFinite(wVal) && wVal > 0;
+    const q = (ui.phcDrugQuery || '').trim().toLowerCase();
+    const filteredDrugs = drugs.filter(d => !q || (d.name + ' ' + (d.indications || '') + ' ' + (d.regimen || '')).toLowerCase().includes(q));
+
+    return `
+      <div class="space-y-4">
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-emerald-900 mb-1">Child Weight (kg) — Auto-Highlights Band</label>
+              <input id="phcApp4Weight" type="number" inputmode="decimal" step="0.1" min="1" max="120" value="${esc(ui.phcWeightKg)}"
+                oninput="STG_MODULE.setPhcField('phcWeightKg', this.value, 'phcApp4Weight')"
+                placeholder="e.g. 12.5" class="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-sm font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-emerald-900 mb-1">Filter 31 Standardised Drugs</label>
+              <input id="phcApp4Search" type="search" value="${esc(ui.phcDrugQuery)}"
+                oninput="STG_MODULE.setPhcField('phcDrugQuery', this.value, 'phcApp4Search')"
+                placeholder="e.g. Amoxicillin, Atropine, Diazepam..." class="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            </div>
+            <div class="flex gap-1">
+              ${[['all', 'All (31 + ARV)'], ['drugs', '31 Drugs'], ['arv', 'Annexure A ARVs']].map(([k, lbl]) => `
+                <button type="button" onclick="STG_MODULE.setPhcField('phcApp4View','${k}')"
+                  class="flex-1 px-2 py-1.5 rounded-lg text-[11px] font-bold border transition ${ui.phcApp4View === k ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-100'}">${lbl}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="text-[11px] text-emerald-900">
+            ${hasW ? `Highlighting exact NDoH weight band for <b>${esc(String(wVal))} kg</b> across ${filteredDrugs.length} drugs and Annexure A ARVs.` : `Enter a child's weight (kg) to highlight the exact NDoH weight-band row across all 31 standardised tables and Annexure A ARVs.`}
+          </div>
+        </div>
+
+        ${(ui.phcApp4View === 'all' || ui.phcApp4View === 'arv') ? `
+          <div class="border border-rose-200 rounded-xl overflow-hidden">
+            <div class="bg-rose-50 px-3.5 py-2.5 border-b border-rose-200">
+              <div class="text-xs font-extrabold text-rose-950">${esc(arv.title || 'Annexure A: Antiretroviral Drug Dosing Chart for Children')}</div>
+              <ul class="mt-1.5 space-y-0.5 text-[11px] text-rose-900 list-disc pl-4">
+                ${(arv.criticalWarnings || []).map(w => `<li>${esc(w)}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[11px] text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]">
+                  <tr>
+                    <th class="px-2.5 py-2 font-extrabold">Weight</th>
+                    <th class="px-2.5 py-2 font-extrabold">ABC/3TC</th>
+                    <th class="px-2.5 py-2 font-extrabold">DTG (Std)</th>
+                    <th class="px-2.5 py-2 font-extrabold">DTG + Rifampicin</th>
+                    <th class="px-2.5 py-2 font-extrabold">LPV/r (Std)</th>
+                    <th class="px-2.5 py-2 font-extrabold">LPV/r + Rifampicin</th>
+                    <th class="px-2.5 py-2 font-extrabold">AZT</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  ${(arv.bands || []).map(b => {
+                    const hit = hasW && matchWeightBand(wVal, b.minKg, b.maxKg);
+                    return `
+                      <tr class="${hit ? 'bg-emerald-100/90 font-bold text-emerald-950' : 'bg-white text-slate-800'}">
+                        <td class="px-2.5 py-2 whitespace-nowrap font-extrabold">${hit ? '▶ ' : ''}${esc(b.band)}</td>
+                        <td class="px-2.5 py-2">${esc(b.abc3tc)}</td>
+                        <td class="px-2.5 py-2">${esc(b.dtg)}</td>
+                        <td class="px-2.5 py-2 text-rose-900">${esc(b.dtgRif)}</td>
+                        <td class="px-2.5 py-2">${esc(b.lpvr)}</td>
+                        <td class="px-2.5 py-2 text-rose-900">${esc(b.lpvrRif)}</td>
+                        <td class="px-2.5 py-2">${esc(b.azt)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ` : ''}
+
+        ${(ui.phcApp4View === 'all' || ui.phcApp4View === 'drugs') ? `
+          <div class="space-y-3 max-h-[620px] overflow-y-auto pr-1">
+            ${filteredDrugs.map(dr => `
+              <div class="border border-slate-200 rounded-xl overflow-hidden">
+                <div class="bg-slate-50 px-3.5 py-2 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div class="text-xs font-extrabold text-slate-900">${esc(dr.name)}</div>
+                    <div class="text-[11px] text-slate-600">${esc(dr.regimen || '')}${dr.indications ? ' • ' + esc(dr.indications) : ''}</div>
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-[11px] text-left border-collapse">
+                    <thead class="bg-white text-slate-600 border-b border-slate-200 text-[10px] uppercase">
+                      <tr>${(dr.cols || []).map(c => `<th class="px-2.5 py-1.5 font-extrabold whitespace-nowrap">${esc(c)}</th>`).join('')}</tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${(dr.rows || []).map(r => {
+                        const hit = hasW && matchWeightBand(wVal, r.minKg, r.maxKg);
+                        return `
+                          <tr class="${hit ? 'bg-emerald-100/90 font-bold text-emerald-950' : 'bg-white text-slate-800'}">
+                            ${(r.cells || []).map((cell, ci) => `<td class="px-2.5 py-1.5 whitespace-nowrap">${hit && ci === 0 ? '▶ ' : ''}${esc(cell)}</td>`).join('')}
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `).join('') || '<div class="text-xs text-slate-500 p-4 text-center">No matching drugs in Appendix IV.</div>'}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function renderPhcApp1Interactive(phc) {
+    const app1 = phc.appendix1_asthma_monitoring || {};
+    const rows = app1.pefTable || [];
+    const cmInt = Math.max(100, Math.min(180, Math.round(parseFloat(ui.phcPefCm) || 130)));
+    const activeRow = rows.find(r => r.cm === cmInt) || rows[30] || rows[0];
+    const popKey = ['afrM', 'afrF', 'caucM', 'caucF'].includes(ui.phcPefPop) ? ui.phcPefPop : 'afrM';
+    const predPef = activeRow ? activeRow[popKey] : null;
+    const obsPef = parseFloat(ui.phcPefObs);
+    const pctPred = (predPef && isFinite(obsPef) && obsPef > 0) ? (obsPef / predPef) * 100 : null;
+    const postBd = parseFloat(ui.phcPefPostBd);
+    const bdrPct = (isFinite(obsPef) && obsPef > 0 && isFinite(postBd) && postBd > 0) ? ((postBd - obsPef) / obsPef) * 100 : null;
+    const hiPef = parseFloat(ui.phcPefHigh);
+    const loPef = parseFloat(ui.phcPefLow);
+    const diurnalPct = (isFinite(hiPef) && isFinite(loPef) && hiPef >= loPef && (hiPef + loPef) > 0)
+      ? ((hiPef - loPef) / ((hiPef + loPef) / 2)) * 100
+      : null;
+
+    return `
+      <div class="space-y-4">
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-4 space-y-3">
+          <div class="text-xs font-extrabold text-sky-950">Interactive Paediatric Predicted PEF, Reversibility &amp; Diurnal Variability Calculator</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-sky-900 mb-1">Height (100–180 cm)</label>
+              <input id="phcPefCmInput" type="number" inputmode="numeric" min="100" max="180" step="1" value="${esc(ui.phcPefCm)}"
+                oninput="STG_MODULE.setPhcField('phcPefCm', this.value, 'phcPefCmInput')"
+                class="w-full px-3 py-1.5 rounded-lg border border-sky-300 bg-white text-sm font-bold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-sky-900 mb-1">Reference Group &amp; Sex</label>
+              <select onchange="STG_MODULE.setPhcField('phcPefPop', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-sky-300 bg-white text-xs font-bold text-slate-900">
+                <option value="afrM" ${popKey === 'afrM' ? 'selected' : ''}>African* Male</option>
+                <option value="afrF" ${popKey === 'afrF' ? 'selected' : ''}>African* Female</option>
+                <option value="caucM" ${popKey === 'caucM' ? 'selected' : ''}>Caucasian Male</option>
+                <option value="caucF" ${popKey === 'caucF' ? 'selected' : ''}>Caucasian Female</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-sky-900 mb-1">Best Observed PEF (L/min)</label>
+              <input id="phcPefObsInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefObs)}"
+                oninput="STG_MODULE.setPhcField('phcPefObs', this.value, 'phcPefObsInput')"
+                placeholder="Pre-BD best of 3" class="w-full px-3 py-1.5 rounded-lg border border-sky-300 bg-white text-sm font-bold text-slate-900">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Post-BD PEF (15 min post 400 µg salbutamol)</label>
+              <input id="phcPefPostBdInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefPostBd)}"
+                oninput="STG_MODULE.setPhcField('phcPefPostBd', this.value, 'phcPefPostBdInput')"
+                placeholder="Optional (L/min)" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Diurnal Highest PEF (L/min)</label>
+              <input id="phcPefHighInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefHigh)}"
+                oninput="STG_MODULE.setPhcField('phcPefHigh', this.value, 'phcPefHighInput')"
+                placeholder="Optional" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900">
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Diurnal Lowest PEF (L/min)</label>
+              <input id="phcPefLowInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefLow)}"
+                oninput="STG_MODULE.setPhcField('phcPefLow', this.value, 'phcPefLowInput')"
+                placeholder="Optional" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+            <div class="bg-white rounded-xl border border-sky-200 p-3">
+              <div class="text-[10px] font-extrabold uppercase text-slate-500">Predicted PEF (${cmInt} cm)</div>
+              <div class="text-xl font-black text-sky-900">${predPef != null ? predPef + ' L/min' : '—'}</div>
+              ${pctPred != null ? `<div class="mt-1 text-xs font-extrabold ${pctPred >= 80 ? 'text-emerald-700' : 'text-rose-700'}">${fmtNum(pctPred, 1)}% predicted — ${pctPred >= 80 ? 'Optimal control (≥80%)' : 'Suboptimal (<80%)'}</div>` : `<div class="text-[11px] text-slate-500 mt-1">80% target: <b>${predPef ? Math.round(predPef * 0.8) : '—'} L/min</b></div>`}
+            </div>
+            <div class="bg-white rounded-xl border border-sky-200 p-3">
+              <div class="text-[10px] font-extrabold uppercase text-slate-500">Bronchodilator Response</div>
+              <div class="text-xl font-black ${bdrPct != null && bdrPct > 20 ? 'text-rose-700' : 'text-slate-900'}">${bdrPct != null ? (bdrPct >= 0 ? '+' : '') + fmtNum(bdrPct, 1) + '%' : '—'}</div>
+              <div class="text-[11px] text-slate-600 mt-1">${bdrPct != null ? (bdrPct > 20 ? 'Positive (>20%) — strongly suggests asthma' : '≤20% — below diagnostic threshold') : 'Threshold: >20% improvement'}</div>
+            </div>
+            <div class="bg-white rounded-xl border border-sky-200 p-3">
+              <div class="text-[10px] font-extrabold uppercase text-slate-500">Diurnal PEF Variability</div>
+              <div class="text-xl font-black ${diurnalPct != null && diurnalPct > 12 ? 'text-rose-700' : 'text-slate-900'}">${diurnalPct != null ? fmtNum(diurnalPct, 1) + '%' : '—'}</div>
+              <div class="text-[11px] text-slate-600 mt-1">${diurnalPct != null ? (diurnalPct > 12 ? 'Excessive (>12% child / >10% adult)' : '≤12% (child threshold)') : '4×/day × 2 wk: >12% child, >10% adult'}</div>
+            </div>
+          </div>
+          <div class="text-[11px] text-sky-900">${esc(app1.pefNote || '')}</div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          ${(app1.formulas || []).map(f => `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div class="text-xs font-extrabold text-slate-900">${esc(f.name)}</div>
+              <div class="text-[11px] text-slate-700 mt-1">${esc(f.formula)}</div>
+              <div class="text-[11px] font-bold text-teal-800 mt-1">${esc(f.threshold)}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+          <div class="bg-slate-100 px-3.5 py-2 text-xs font-extrabold text-slate-800">Full NDoH Paediatric Predicted PEF Table (100–180 cm, L/min)</div>
+          <div class="max-h-[300px] overflow-y-auto">
+            <table class="w-full text-[11px] text-left border-collapse">
+              <thead class="bg-white sticky top-0 border-b border-slate-200 text-[10px] uppercase text-slate-600">
+                <tr>
+                  <th class="px-2.5 py-1.5 font-extrabold">Height (cm)</th>
+                  <th class="px-2.5 py-1.5 font-extrabold">Caucasian M</th>
+                  <th class="px-2.5 py-1.5 font-extrabold">Caucasian F</th>
+                  <th class="px-2.5 py-1.5 font-extrabold">African* M</th>
+                  <th class="px-2.5 py-1.5 font-extrabold">African* F</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rows.map(r => {
+                  const hit = r.cm === cmInt;
+                  return `
+                    <tr class="${hit ? 'bg-sky-100 font-bold text-sky-950' : 'bg-white text-slate-800'}">
+                      <td class="px-2.5 py-1 font-extrabold">${hit ? '▶ ' : ''}${r.cm} cm</td>
+                      <td class="px-2.5 py-1">${r.caucM}</td>
+                      <td class="px-2.5 py-1">${r.caucF}</td>
+                      <td class="px-2.5 py-1">${r.afrM}</td>
+                      <td class="px-2.5 py-1">${r.afrF}</td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPhcApp2Interactive(phc) {
+    const app2 = phc.appendix2_respiratory_devices || {};
+    const ages = app2.spacerAges || [];
+    const activeAge = ages.find(a => a.id === ui.phcSpacerAge) || ages[1] || ages[0];
+    const techs = app2.techniques || [];
+    const activeTech = techs.find(t => t.id === ui.phcTechId) || techs[0];
+    const neb = app2.nebuliser || { steps: [], avoid: [] };
+
+    return `
+      <div class="space-y-4">
+        <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 space-y-3">
+          <div class="text-xs font-extrabold text-indigo-950">Interactive Age-Based Spacer &amp; Device Selector</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            ${ages.map(a => `
+              <button type="button" onclick="STG_MODULE.setPhcField('phcSpacerAge','${esc(a.id)}')"
+                class="px-2.5 py-2 rounded-lg text-xs font-extrabold border transition ${activeAge && activeAge.id === a.id ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs' : 'bg-white text-indigo-900 border-indigo-200 hover:bg-indigo-100'}">${esc(a.age)}</button>
+            `).join('')}
+          </div>
+          ${activeAge ? `
+            <div class="bg-white rounded-xl border border-indigo-200 p-3.5 text-xs text-slate-800 leading-relaxed">
+              <div class="font-extrabold text-indigo-900 mb-1">${esc(activeAge.age)}</div>
+              <div>${esc(activeAge.guidance)}</div>
+            </div>
+          ` : ''}
+          <ul class="text-[11px] text-indigo-950 list-disc pl-4 space-y-0.5">
+            ${(app2.educationRules || []).map(r => `<li>${esc(r)}</li>`).join('')}
+          </ul>
+        </div>
+
+        <div class="border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="text-xs font-extrabold text-slate-900">Step-by-Step Inhaler Technique Checklists (A–E)</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${techs.map(t => `
+              <button type="button" onclick="STG_MODULE.setPhcField('phcTechId','${esc(t.id)}')"
+                class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition ${activeTech && activeTech.id === t.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'}">${esc(t.id)}: ${esc(t.name.replace(/^[A-E]\.\s*/, ''))}</button>
+            `).join('')}
+          </div>
+          ${activeTech ? `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs font-extrabold text-teal-900 mb-2">${esc(activeTech.name)}</div>
+              <ol class="list-decimal pl-5 space-y-1.5 text-xs text-slate-800">
+                ${(activeTech.steps || []).map(st => `<li>${esc(st)}</li>`).join('')}
+              </ol>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="bg-teal-50 border border-teal-200 rounded-xl p-3.5">
+            <div class="text-xs font-extrabold text-teal-950 mb-2">Jet Nebuliser Protocol (Optimal Delivery)</div>
+            <ul class="list-disc pl-4 space-y-1 text-xs text-teal-950">
+              ${(neb.steps || []).map(s => `<li>${esc(s)}</li>`).join('')}
+            </ul>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl p-3.5">
+            <div class="text-xs font-extrabold text-rose-950 mb-2">Nebuliser Pitfalls — Strictly Avoid</div>
+            <ul class="list-disc pl-4 space-y-1 text-xs text-rose-950">
+              ${(neb.avoid || []).map(s => `<li>${esc(s)}</li>`).join('')}
+            </ul>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderPhcApp5Interactive(phc) {
+    const app5 = phc.appendix5_comparative_doses || {};
+    const ics = app5.icsAdultsAdolescents || [];
+    const statins = app5.statins || [];
+
+    return `
+      <div class="space-y-4">
+        <div class="border border-amber-200 rounded-xl overflow-hidden">
+          <div class="bg-amber-50 px-3.5 py-2.5 border-b border-amber-200">
+            <div class="text-xs font-extrabold text-amber-950">Inhaled Corticosteroids (Adults &amp; Adolescents ≥12 years) — Total Daily Dose</div>
+            <div class="text-[11px] text-amber-900 mt-0.5">Compare Low / Medium / High daily microgram equivalents when stepping therapy up/down or switching inhalers.</div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 text-[10px] uppercase">
+                <tr>
+                  <th class="px-3 py-2 font-extrabold">Inhaled Corticosteroid</th>
+                  <th class="px-3 py-2 font-extrabold text-emerald-800">Low Daily</th>
+                  <th class="px-3 py-2 font-extrabold text-amber-800">Medium Daily</th>
+                  <th class="px-3 py-2 font-extrabold text-rose-800">High Daily</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${ics.map(r => `
+                  <tr class="bg-white text-slate-800">
+                    <td class="px-3 py-2 font-bold">${esc(r.drug)}</td>
+                    <td class="px-3 py-2 text-emerald-900 font-semibold">${esc(r.low)}</td>
+                    <td class="px-3 py-2 text-amber-900 font-semibold">${esc(r.medium)}</td>
+                    <td class="px-3 py-2 text-rose-900 font-semibold">${esc(r.high)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="border border-rose-200 rounded-xl overflow-hidden">
+          <div class="bg-rose-50 px-3.5 py-2.5 border-b border-rose-200">
+            <div class="text-xs font-extrabold text-rose-950">Comparative Statin Intensity &amp; PI-ARV / Amlodipine Interaction Table</div>
+            <div class="text-[11px] text-rose-900 mt-0.5">Critical for HIV/adolescent &amp; adult patients on Protease Inhibitors (LPV/r, ATV/r) or calcium-channel blockers.</div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 text-[10px] uppercase">
+                <tr>
+                  <th class="px-3 py-2 font-extrabold">Statin</th>
+                  <th class="px-3 py-2 font-extrabold">Low Intensity</th>
+                  <th class="px-3 py-2 font-extrabold">Moderate Intensity</th>
+                  <th class="px-3 py-2 font-extrabold">High Intensity</th>
+                  <th class="px-3 py-2 font-extrabold text-rose-800">ARV / Drug Interaction Guardrail</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200">
+                ${statins.map(r => `
+                  <tr class="bg-white text-slate-800">
+                    <td class="px-3 py-2 font-bold">${esc(r.drug)}</td>
+                    <td class="px-3 py-2">${esc(r.low)}</td>
+                    <td class="px-3 py-2 font-semibold">${esc(r.moderate)}</td>
+                    <td class="px-3 py-2 font-semibold">${esc(r.high)}</td>
+                    <td class="px-3 py-2 text-rose-900 font-semibold">${esc(r.ddi)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderIndexTab() {
     const d = getData();
     const q = (ui.indexQuery || '').trim().toLowerCase();
@@ -659,6 +1090,10 @@
             </select>
             <div class="flex flex-wrap gap-1.5 items-center">
               <button type="button" onclick="STG_MODULE.openSpecialPage('annexure_1_amoxclav')" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-[11px] font-bold text-teal-900">Annexure 1 (Amox/Clav)</button>
+              <button type="button" onclick="STG_MODULE.openPhcAppendix('phc_app4_paed_dosing')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-[11px] font-bold text-emerald-900">PHC App IV: Paed Dosing</button>
+              <button type="button" onclick="STG_MODULE.openPhcAppendix('phc_app1_asthma_pef')" class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 border border-sky-200 text-[11px] font-bold text-sky-900">PHC App I: Asthma PEF</button>
+              <button type="button" onclick="STG_MODULE.openPhcAppendix('phc_app2_resp_devices')" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-bold text-indigo-900">PHC App II: Resp Devices</button>
+              <button type="button" onclick="STG_MODULE.openPhcAppendix('phc_app5_comparative_doses')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-bold text-amber-900">PHC App V: ICS &amp; Statins</button>
               <button type="button" onclick="STG_MODULE.openSpecialPage('copyright_and_disclaimer')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">Copyright / Edition</button>
               <button type="button" onclick="STG_MODULE.openSpecialPage('how_to_use')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">How to Use</button>
             </div>
@@ -681,16 +1116,7 @@
           </div>
 
           <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            ${spPage ? `
-              <div class="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
-                <div>
-                  <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold uppercase">Original Document Front/Back Matter • PDF p. ${spPage.pdfPage}</span>
-                  <h3 class="text-base font-extrabold text-slate-900 mt-1">${esc(ui.specialPageKey.replace(/_/g, ' ').toUpperCase())}</h3>
-                </div>
-                <button type="button" onclick="STG_MODULE.closeSpecialPage()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Back to Clinical Section</button>
-              </div>
-              <pre class="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-800 bg-slate-50 border border-slate-200 rounded-xl p-4 max-h-[540px] overflow-y-auto">${esc(spPage.text)}</pre>
-            ` : (activeSec ? `
+            ${spPage ? renderSpecialPageView(ui.specialPageKey, spPage) : (activeSec ? `
               <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
                 <div class="space-y-1">
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -700,7 +1126,7 @@
                     ${activeSec.icd10 ? `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-mono font-bold">ICD-10: ${esc(activeSec.icd10)}</span>` : ''}
                   </div>
                   <h3 class="text-lg font-extrabold text-slate-900">${esc(activeSec.title)}</h3>
-                  <p class="text-xs text-slate-500">Chapter ${activeSec.chapterNum}: ${esc(activeSec.chapterTitle)} • Official NDoH Paediatric STG &amp; EML (March 2026)</p>
+                  <p class="text-xs text-slate-500">Chapter ${activeSec.chapterNum}: ${esc(activeSec.chapterTitle)} • Official NDoH Paediatric STG &amp; EML (July 2026)</p>
                 </div>
                 <button type="button" onclick="STG_MODULE.toggleBookmark('section','${esc(activeSec.id)}','Sec ${esc(activeSec.sectionNum)}: ${esc(activeSec.title)}','STG p. ${esc(activeSec.stgPageStart)} (PDF p. ${activeSec.pdfPageStart})')" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${bm ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}">
                   ${bm ? '★ Bookmarked' : '☆ Bookmark'}
@@ -1323,7 +1749,7 @@
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-0.5 rounded-full bg-teal-500/20 border border-teal-400/40 text-teal-200 text-[10px] font-extrabold uppercase tracking-wider">South Africa • Paediatric Hospital Level</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold">${esc(m.lastUpdated || 'March 2026')}</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold">${esc(m.lastUpdated || 'July 2026')}</span>
               </div>
               <div class="flex items-center gap-3 mt-1.5">
                 <img loading="lazy" src="assets/img/illustrations/paed-baby-cross.webp" alt="" class="w-11 h-11 object-contain bg-white/95 rounded-xl p-1 shadow-sm shrink-0" />
@@ -1374,7 +1800,7 @@
     }
     let content = '';
     let title = 'Paediatric STG & EML Reference';
-    let badge = 'March 2026';
+    let badge = 'July 2026';
 
     if (ui.drawerType === 'section') {
       const s = findSection(ui.drawerId);
@@ -1467,7 +1893,7 @@
     return `
       <div class="mt-2.5 p-3.5 rounded-xl bg-teal-50/80 border border-teal-300 space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-900">Official SA Paediatric STG &amp; EML Reference (March 2026)</div>
+          <div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-900">Official SA Paediatric STG &amp; EML Reference (July 2026)</div>
           <span class="text-[10px] font-bold text-teal-800">Opens in side panel — quiz session preserved</span>
         </div>
         <div class="flex flex-wrap gap-1.5">
@@ -1556,8 +1982,32 @@
       if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('stg-eml');
       else rerenderIfActive();
     },
-    openSpecialPage(key) { ui.tab = 'index'; ui.specialPageKey = key; rerenderIfActive(); },
-    closeSpecialPage() { ui.specialPageKey = null; rerenderIfActive(); },
+    openSpecialPage(key) { ui.tab = 'index'; ui.specialPageKey = key; ui.phcShowRaw = false; rerenderIfActive(); },
+    openPhcAppendix(key, opts) {
+      ui.tab = 'index';
+      ui.specialPageKey = key;
+      ui.phcShowRaw = false;
+      if (opts && opts.weightKg) ui.phcWeightKg = String(opts.weightKg);
+      if (opts && opts.heightCm) {
+        const cm = parseFloat(opts.heightCm);
+        if (isFinite(cm) && cm >= 100 && cm <= 180) ui.phcPefCm = String(Math.round(cm));
+      }
+      if (window.HUB && typeof window.HUB.navigate === 'function') window.HUB.navigate('stg-eml');
+      else rerenderIfActive();
+    },
+    setPhcField(field, val, focusId) {
+      ui[field] = val;
+      rerenderIfActive();
+      if (focusId) {
+        const el = document.getElementById(focusId);
+        if (el) {
+          el.focus();
+          try { const len = String(el.value || '').length; el.setSelectionRange(len, len); } catch (e) {}
+        }
+      }
+    },
+    togglePhcRaw() { ui.phcShowRaw = !ui.phcShowRaw; rerenderIfActive(); },
+    closeSpecialPage() { ui.specialPageKey = null; ui.phcShowRaw = false; rerenderIfActive(); },
     setDrugQuery(val) { ui.drugQuery = val; rerenderIfActive(); },
     setDrugSpecFilter(val) { ui.drugSpecFilter = val; rerenderIfActive(); },
     openCalculator(drugId, indId) {

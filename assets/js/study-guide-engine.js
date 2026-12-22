@@ -272,7 +272,7 @@
     const mcqPearls = local.mcqs.slice(0, 3).map(m => m.explanation_correct).filter(Boolean);
 
     const overviewText = ddx
-      ? `${title} is a high-yield paediatric condition in ${SPEC_NAMES[specId] || specId}. ${ddx.summary} This Study Guide entry integrates foundational pathophysiology from Easy Paediatrics (2011) with current South African clinical standards (SA Paediatric Hospital Level STG & EML 5th Ed, Mar 2026).`
+      ? `${title} is a high-yield paediatric condition in ${SPEC_NAMES[specId] || specId}. ${ddx.summary} This Study Guide entry integrates foundational pathophysiology from Easy Paediatrics (2011) with current South African clinical standards (SA Paediatric Hospital Level STG & EML 5th Ed, Jul 2026).`
       : `${title} is an important paediatric condition under ${SPEC_NAMES[specId] || specId}. This on-demand Study Guide entry merges foundational pathophysiology extracted from Easy Paediatrics (2011) with up-to-date South African paediatric clinical guidelines, local formulary agents, and FCPaed(SA) exam reasoning.`;
 
     const pathophysText = bookTopic
@@ -290,7 +290,7 @@
     ].filter(Boolean).join('\n\n');
 
     const managementText = [
-      `**Current SA Clinical Management (SA Paediatric Hospital Level STG & EML 5th Ed Mar 2026 / APLS 7e — NEVER 2011 book doses):**\n1) Immediate ABCDE stabilisation (airway, O₂ target ≥94% [90–94% preterm], isotonic 0.9% NaCl / Ringer's 10 mL/kg boluses with reassessment if shocked — NEVER hypotonic maintenance fluids).\n2) Definitive disease-directed therapy grounded in SA STG protocols and weight/eGFR/PMA-checked dosing.\n3) Supportive care, nutritional support, complication monitoring, and clear escalation criteria to HCU/PICU.`,
+      `**Current SA Clinical Management (SA Paediatric Hospital Level STG & EML 5th Ed Jul 2026 / APLS 7e — NEVER 2011 book doses):**\n1) Immediate ABCDE stabilisation (airway, O₂ target ≥94% [90–94% preterm], isotonic 0.9% NaCl / Ringer's 10 mL/kg boluses with reassessment if shocked — NEVER hypotonic maintenance fluids).\n2) Definitive disease-directed therapy grounded in SA STG protocols and weight/eGFR/PMA-checked dosing.\n3) Supportive care, nutritional support, complication monitoring, and clear escalation criteria to HCU/PICU.`,
       drugLines ? `**Relevant Formulary Agents in Hub:**\n${drugLines}` : ''
     ].filter(Boolean).join('\n\n');
 
@@ -354,7 +354,7 @@
       bookSource: bookTopic
         ? `Easy Paediatrics (2011), Ch. ${bookTopic.chapter} ${bookTopic.chapterName}, p. ${bookTopic.page} (Pathophysiology Extract)`
         : 'Synthesised from Hub Pathophysiology & SA Clinical Knowledge Base',
-      guidelineSource: 'SA Paediatric Hospital Level STG & EML 5th Ed (Mar 2026) • APLS 7e • Local SA Formulary',
+      guidelineSource: 'SA Paediatric Hospital Level STG & EML 5th Ed (Jul 2026) • APLS 7e • Local SA Formulary',
       conflicts,
       standard: {
         overview: overviewText,
@@ -408,7 +408,7 @@
     if (statusEl) statusEl.innerHTML = '<span class="text-teal-700 font-bold animate-pulse">Synthesising full fellowship-depth Deep Dive (SA STG 2026)…</span>';
 
     const prompt = `You are a senior South African Paediatric Consultant (FCPaed SA) updating Mayat Study Hub.
-Expand the Study Guide entry for "${entry.title}" into a COMPLETE, UNABRIDGED, FELLOWSHIP-DEPTH JSON object using SA Paediatric Hospital Level STG & EML 5th Ed (Mar 2026), APLS 7e, and current international guidelines. NEVER use outdated 2011 treatments.
+Expand the Study Guide entry for "${entry.title}" into a COMPLETE, UNABRIDGED, FELLOWSHIP-DEPTH JSON object using SA Paediatric Hospital Level STG & EML 5th Ed (Jul 2026), APLS 7e, and current international guidelines. NEVER use outdated 2011 treatments.
 Foundational pathophysiology from Easy Paediatrics (2011) to integrate (flag any superseded concepts cleanly):
 ${entry.standard.pathophysiology}
 
@@ -592,7 +592,7 @@ Do NOT compress or skim. Include 6-8 high-yield flashcards/rapid-recall items.`;
         <!-- Provenance Strip -->
         <div class="flex flex-wrap gap-2 text-[11px]">
           <span class="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-600"><strong>Pathophysiology Base:</strong> ${esc(entry.bookSource || 'Easy Paediatrics (2011)')}</span>
-          <span class="px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-900"><strong>Current Criteria &amp; Rx:</strong> ${esc(entry.guidelineSource || 'SA Paediatric STG & EML (Mar 2026)')}</span>
+          <span class="px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200 text-teal-900"><strong>Current Criteria &amp; Rx:</strong> ${esc(entry.guidelineSource || 'SA Paediatric STG & EML (Jul 2026)')}</span>
         </div>
 
         <!-- Rule 4: Conflict Flags -->
@@ -603,7 +603,7 @@ Do NOT compress or skim. Include 6-8 high-yield flashcards/rapid-recall items.`;
         ${renderSectionBlock(2, 'Pathophysiology & Mechanisms', 'Biological cascades & "why" links to signs/labs (Easy Paediatrics 2011 integrated, outdated concepts updated)', s.pathophysiology, d.pathophysiology, mode, 'bg-indigo-700')}
         ${renderSectionBlock(3, 'Clinical Presentation', 'Typical features, progression, subtypes & atypical variants', s.presentation, d.presentation, mode, 'bg-sky-700')}
         ${renderSectionBlock(4, 'Diagnosis & Workup', 'Current SA STG / international criteria, investigations & differentials (NOT 2011 book)', s.diagnosis, d.diagnosis, mode, 'bg-teal-700')}
-        ${renderSectionBlock(5, 'Management', 'Current stabilisation, definitive therapy, escalation & monitoring (SA STG Mar 2026)', s.management, d.management, mode, 'bg-emerald-700')}
+        ${renderSectionBlock(5, 'Management', 'Current stabilisation, definitive therapy, escalation & monitoring (SA STG Jul 2026)', s.management, d.management, mode, 'bg-emerald-700')}
         ${renderSectionBlock(6, 'Red Flags & Complications', 'Cannot-miss emergencies, acute decompensation triggers & critical actions', s.redFlags, d.redFlags, mode, 'bg-rose-700')}
 
         <!-- Section 7: Quick Guide (Memorize This) -->
@@ -647,7 +647,7 @@ Do NOT compress or skim. Include 6-8 high-yield flashcards/rapid-recall items.`;
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 class="font-extrabold text-sm text-slate-900">Integrated Clinical Study Guide — ${esc(specLabel)} (${entries.length})</h4>
-            <p class="text-[11px] text-slate-500">Fixed 8-section clinical template • Standard &amp; Deep Dive modes • Easy Paediatrics pathophysiology merged with SA STG (Mar 2026)</p>
+            <p class="text-[11px] text-slate-500">Fixed 8-section clinical template • Standard &amp; Deep Dive modes • Easy Paediatrics pathophysiology merged with SA STG (Jul 2026)</p>
           </div>
           <div class="flex items-center gap-1.5">
             <input id="sg-quick-gen-${esc(specId)}" type="text" placeholder="Add/generate any ${esc(specLabel)} condition..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white w-56" onkeydown="if(event.key==='Enter'){STUDY_GUIDE_ENGINE.generateFromInput('sg-quick-gen-${esc(specId)}')}" />

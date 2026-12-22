@@ -136,3 +136,10 @@
 | `DKA-PAEDIATRIC-T1D` | paediatric t1dm dka guide | Paediatric Endocrinology / DKA Resource | `paediatric_t1dm_dka_guide.pdf` (0.08 MB) | Fluids & DKA | Integrated |
 
 | `TOC-EXAM-CH37-38` | Talley & O'Connor's Clinical Examination — Ch 37–38 (Paediatric & Neonatal Exam, SA-Aligned) | `Clinical Exam 2.pdf` | Clinical Examination | Integrated |
+
+
+## SA NDoH PHC 2025–2029 Review Appendices (Integrated v36.1)
+- `PHC-APP1-2026` — Appendix I: Asthma Monitoring (v1.2, 29 Sep 2026, 5 pp)
+- `PHC-APP2-2026` — Appendix II: Devices for Respiratory Conditions (v1.3, 10 Dec 2026, 5 pp)
+- `PHC-APP4-2026` — Appendix IV: Standard Paediatric Dosing Tables & Annexure A ARV Chart (18 Aug 2026, 16 pp)
+- `PHC-APP5-2026` — Appendix V: Comparative Dose Tables — Statins & ICS ≥12 yr (v1.0, 14 Aug 2026, 2 pp)

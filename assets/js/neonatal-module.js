@@ -1,6 +1,6 @@
 /* ============================================================================
  * MAYAT STUDY HUB v30.0 — SOUTH AFRICAN STG-FIRST NEONATOLOGY HUB
- * Tier 1 Authority: SA Paediatric Hospital Level STGs & EML (5th Ed, Mar 2026) Ch. 19
+ * Tier 1 Authority: SA Paediatric Hospital Level STGs & EML (5th Ed, Jul 2026) Ch. 19
  * Tier 2 Depth: Gomella's Neonatology (8th Ed.) — Pathophysiology, Procedures & On-Call
  * Unified 7 Sub-Sections • Standard vs Deep Dive • SI Units First • 7 Calculator Suites
  * ============================================================================ */
@@ -327,7 +327,7 @@
     if (hrs > 6) coolReasons.push('Age >6 hours (cooling window closed)');
     return {
       total, max: 22, stage, severity, action, coolEligible, coolReasons,
-      ref: 'SA Paediatric Hospital Level STG & EML (Mar 2026) Ch. 19.6.1 — Thompson et al., Acta Paediatr 1997;86:757–761'
+      ref: 'SA Paediatric Hospital Level STG & EML (Jul 2026) Ch. 19.6.1 — Thompson et al., Acta Paediatr 1997;86:757–761'
     };
   }
 
@@ -491,7 +491,7 @@
       category: 'On-Demand Neonatal Synthesis',
       keywords: qLow.split(/\s+/),
       overview: {
-        standard: `Structured SA STG-first neonatal clinical framework for "${q}". Always verify specific gestational-age and postnatal-age thresholds in SA Paediatric Hospital Level STGs & EML (Mar 2026) Chapter 19 before prescribing [SA STG].`,
+        standard: `Structured SA STG-first neonatal clinical framework for "${q}". Always verify specific gestational-age and postnatal-age thresholds in SA Paediatric Hospital Level STGs & EML (Jul 2026) Chapter 19 before prescribing [SA STG].`,
         deepDive: `When evaluating a neonate with suspected "${q}", anchor assessment to gestational age (New Ballard Score), postnatal age (hours/days), perinatal/maternal history (HIV, syphilis, GBS, PROM, diabetes, drugs), and transitional physiology [SA STG] [Gomella's].`
       },
       pathophysiology: {
@@ -513,7 +513,7 @@
       dosing: {
         standard: matchedDrug
           ? `[SA STG First] Related SA STG Drug — ${matchedDrug.name}: ${matchedDrug.stratifiedDosing} (${matchedDrug.route}) [SA STG].`
-          : `[SA STG First] Verify exact GA/PNA-stratified dosing in the Neonatal Drug Formulary tab or current SA Paediatric Hospital Level STG & EML (Mar 2026) — never guess neonatal doses.`,
+          : `[SA STG First] Verify exact GA/PNA-stratified dosing in the Neonatal Drug Formulary tab or current SA Paediatric Hospital Level STG & EML (Jul 2026) — never guess neonatal doses.`,
         deepDive: `Always cross-check weight in kg (not grams), mcg vs mg conversions, and renal/hypothermia interval adjustments with a second clinician.`
       },
       redFlags: [
@@ -648,7 +648,7 @@
     return `
       <div class="space-y-3">
         <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3.5 text-xs text-rose-900 font-semibold">
-          Bedside On-Call Troubleshooting — Symptom-driven immediate actions anchored strictly to SA Paediatric STG Ch. 19 (Mar 2026) &amp; Gomella's Section V frameworks.
+          Bedside On-Call Troubleshooting — Symptom-driven immediate actions anchored strictly to SA Paediatric STG Ch. 19 (Jul 2026) &amp; Gomella's Section V frameworks.
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           ${items.map(o => `
@@ -723,7 +723,7 @@
     return `
       <div class="space-y-4">
         <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3.5 text-xs text-amber-950 font-semibold">
-          BED-SIDE SAFETY REMINDER: Always verify weight in <strong>kg (not g)</strong>, check <strong>mcg vs mg</strong>, confirm vial stock concentration, and double-check neonatal doses with a second clinician against current SA Paediatric STG &amp; EML (Mar 2026). Use birthweight in week 1, then working weight once &gt; birthweight.
+          BED-SIDE SAFETY REMINDER: Always verify weight in <strong>kg (not g)</strong>, check <strong>mcg vs mg</strong>, confirm vial stock concentration, and double-check neonatal doses with a second clinician against current SA Paediatric STG &amp; EML (Jul 2026). Use birthweight in week 1, then working weight once &gt; birthweight.
         </div>
 
         <!-- Emergency / Delivery Room Quick-Dose Table -->
@@ -1261,7 +1261,7 @@
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <h2 class="text-xl font-black text-slate-900">Neonatology Hub <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 align-middle">SA STG Ch. 19 First</span></h2>
-              ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 19 (Mar 2026) • Gomella\'s 8e Depth', 'v31.0') : ''}
+              ${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 19 (Jul 2026) • Gomella\'s 8e Depth', 'v31.0') : ''}
             </div>
             <p class="text-xs text-slate-500 mt-0.5">Unified SA STG-First Neonatology Reference • SI Units First (mmol/L, µmol/L, kPa) • Conditions, On-Call, DR/Preterm, Procedures, Formulary &amp; 7 Calculator Suites</p>
           </div>

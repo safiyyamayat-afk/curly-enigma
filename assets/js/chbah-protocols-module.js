@@ -1128,7 +1128,7 @@
         <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs space-y-3">
           <div>
             <h3 class="text-sm sm:text-base font-extrabold text-slate-900">🔄 Version &amp; Conflict Audit ([PROTOCOL UPDATE] Log)</h3>
-            <p class="text-xs text-slate-600">Every clinical conflict between newer SA Paediatric STG Mar 2026 / CHBAH 2024 / NDoH Sono Apr 2024 and older WHO 2013 / Nuttall MIMS 2014 / Nov 2022 drafts.</p>
+            <p class="text-xs text-slate-600">Every clinical conflict between newer SA Paediatric STG Jul 2026 / CHBAH 2024 / NDoH Sono Apr 2024 and older WHO 2013 / Nuttall MIMS 2014 / Nov 2022 drafts.</p>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-xs text-left border-collapse">

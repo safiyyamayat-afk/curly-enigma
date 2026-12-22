@@ -11,7 +11,7 @@ window.HUB_APLS = {
       "category": "Core Resuscitation",
       "edition": "APLS 7e (Sept 2025)",
       "summary": "Official APLS 7e age-banded quick reference (Birth to Adult): guide weights, cuffed ETT sizes & lengths, 4 J/kg energy, 10 mL/kg fluid, adrenaline 1:10 000, lorazepam, 10% glucose, and normal RR/HR/SBP percentiles.",
-      "stgVariance": "SA Paediatric STG (March 2026) Priority: For hypoglycaemia, SA STG gives 2 mL/kg of 10% dextrose IV (vs APLS Aide Memoire 3 mL/kg of 10% glucose, max 100 mL). All other emergency doses (4 J/kg defib, 10 mL/kg fluid, adrenaline 0.1 mL/kg 1:10 000, lorazepam 0.1 mg/kg max 4 mg) align.",
+      "stgVariance": "SA Paediatric STG (July 2026) Priority: For hypoglycaemia, SA STG gives 2 mL/kg of 10% dextrose IV (vs APLS Aide Memoire 3 mL/kg of 10% glucose, max 100 mL). All other emergency doses (4 J/kg defib, 10 mL/kg fluid, adrenaline 0.1 mL/kg 1:10 000, lorazepam 0.1 mg/kg max 4 mg) align.",
       "steps": [
         "Select age band (Birth → Adult) to read estimated guide weight (kg) when actual weight is unknown.",
         "Airway: Confirm cuffed ETT internal diameter (mm) and oral insertion length at teeth/gums (cm); for newborns, uncuffed 2.5–3.0 mm may be used.",

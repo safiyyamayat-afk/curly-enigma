@@ -1,8 +1,8 @@
-/* Mayat Study Hub v30.0 — South African STG Ch. 19 (Mar 2026) First Neonatology Dataset */
+/* Mayat Study Hub v30.0 — South African STG Ch. 19 (Jul 2026) First Neonatology Dataset */
 window.HUB_NEONATOLOGY_V30 = {
   "meta": {
     "version": "v30.0",
-    "authority": "SA Paediatric Hospital Level STGs & EML (5th Ed, Updated March 2026) — Chapter 19: Prematurity and Neonatal Conditions",
+    "authority": "SA Paediatric Hospital Level STGs & EML (5th Ed, Updated July 2026) — Chapter 19: Prematurity and Neonatal Conditions",
     "secondaryRef": "Gomella's Neonatology (8th Ed.) — Pathophysiology, Procedures & On-Call Frameworks (Never overrides SA STG)",
     "unitStandard": "South African SI units first (mmol/L, µmol/L, kPa); US units in parentheses only for textbook cross-reference"
   },

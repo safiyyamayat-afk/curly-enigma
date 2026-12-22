@@ -42,15 +42,15 @@
       "id": "who-2013",
       "title": "WHO Pocket Book of Hospital Care for Children",
       "edition": "2nd Edition, 2013 (ETAT, Charts 2–16, Practical Procedures Annex 1)",
-      "authority": "International LMIC Reference (Superseded where SA STG Mar 2026 / CHBAH 2024 differ)",
+      "authority": "International LMIC Reference (Superseded where SA STG Jul 2026 / CHBAH 2024 differ)",
       "status": "Supplemented — See Conflict Audit"
     },
     {
       "id": "stg-ch19-2022",
       "title": "SA Paediatric Hospital Level STG Ch. 19 Neonatology (Nov 2022 Draft)",
       "edition": "November 2022 Final Update 3 (60 pp.)",
-      "authority": "Audited against live SA Paediatric STG Mar 2026 & NDoH Sono Apr 2024",
-      "status": "Audited — Superseded by Mar 2026 STG"
+      "authority": "Audited against live SA Paediatric STG Jul 2026 & NDoH Sono Apr 2024",
+      "status": "Audited — Superseded by Jul 2026 STG"
     }
   ],
   "protocols": [
@@ -1385,7 +1385,7 @@
         "Giving 10% Neonatalyte to an ELBW (<1000g) neonate risks severe hyperglycaemia & IVH — start 5% DW and monitor HGT closely!",
         "Always double Meropenem to 40 mg/kg q8h when neonatal meningitis or Pseudomonas is suspected."
       ],
-      "wits_tertiary_note": "Aligns directly with SA Paediatric STG Ch. 19 (Mar 2026) and CHBAH Neonatal AMS rounds (Wed 10:00).",
+      "wits_tertiary_note": "Aligns directly with SA Paediatric STG Ch. 19 (Jul 2026) and CHBAH Neonatal AMS rounds (Wed 10:00).",
       "cross_links": [
         "chbah-psbi",
         "chbah-meningitis",
@@ -1432,7 +1432,7 @@
         "Practical Procedures Annex 1 (pp. 333–351): Intraosseous (IO) insertion 1–2 cm below tibial tuberosity anteromedial flat surface (avoid epiphyseal plate); LP L3/L4 or L4/L5 interspace; Chest drain 5th ICS anterior/mid-axillary line above rib; SPA 1–2 cm above symphysis pubis perpendicular; UVC emergency depth 3–5 cm until blood returns [WHO Pocket Book | 2013 | Annex 1 | pp. 333–351]."
       ],
       "red_flags": [
-        "[PROTOCOL UPDATE]: WHO 2013 shock/fluid/ART/TB/sepsis drug charts are SUPERSEDED in SA by SA STG Mar 2026 & CHBAH 2024 (use DTG ART, 4-month SHINE TB, Phoenix sepsis + Adrenaline/Noradrenaline, isotonic maintenance fluids)."
+        "[PROTOCOL UPDATE]: WHO 2013 shock/fluid/ART/TB/sepsis drug charts are SUPERSEDED in SA by SA STG Jul 2026 & CHBAH 2024 (use DTG ART, 4-month SHINE TB, Phoenix sepsis + Adrenaline/Noradrenaline, isotonic maintenance fluids)."
       ],
       "wits_tertiary_note": "Use WHO Annex 1 procedural checklists alongside APLS 7e during emergency ward procedures.",
       "cross_links": [
@@ -1441,7 +1441,7 @@
         "chbah-uti",
         "apls"
       ],
-      "protocol_update": "[PROTOCOL UPDATE] Keep WHO 2013 ETAT triage & Annex 1 procedural anatomy; use CHBAH 2024 / SA STG Mar 2026 for all drug/fluid/ART/TB regimens."
+      "protocol_update": "[PROTOCOL UPDATE] Keep WHO 2013 ETAT triage & Annex 1 procedural anatomy; use CHBAH 2024 / SA STG Jul 2026 for all drug/fluid/ART/TB regimens."
     },
     {
       "id": "wits-tertiary-escalation",
@@ -1501,7 +1501,7 @@
       "topic": "SA EPI Measles Vaccination Schedule",
       "specialty": "Infectious Diseases",
       "old_rule": "Measles vaccine administered at 9 months and 18 months [Nuttall MIMS | 2014 | p. 78].",
-      "new_rule": "SA EPI 2026 gives Measles vaccine at 6 MONTHS and 12 MONTHS [SA Paediatric STG & EPI | Mar 2026].",
+      "new_rule": "SA EPI 2026 gives Measles vaccine at 6 MONTHS and 12 MONTHS [SA Paediatric STG & EPI | Jul 2026].",
       "impact": "Earlier infant protection; check Road-to-Health booklet against 6m/12m schedule."
     },
     {

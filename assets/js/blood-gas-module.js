@@ -2,7 +2,7 @@
  * Mayat Study Hub v15.0 — Interactive Blood Gas Learning Module
  * Primary Source: South_African_Blood_Gas_Interpretation_Guide.pdf (16 pp.)
  * Integrated with: Boston, Copenhagen (SBE) & Stewart (SID) Frameworks,
- * Highveld (1 700 m) Physiology & SA NDoH Paediatric STG & EML (March 2026)
+ * Highveld (1 700 m) Physiology & SA NDoH Paediatric STG & EML (July 2026)
  * ============================================================================ */
 (function () {
   'use strict';
@@ -1430,7 +1430,7 @@
 
         <!-- SA Paediatric STG & EML -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h3 class="text-sm font-extrabold text-slate-900">Linked SA Paediatric STG &amp; EML (March 2026)</h3>
+          <h3 class="text-sm font-extrabold text-slate-900">Linked SA Paediatric STG &amp; EML (July 2026)</h3>
           <div class="space-y-1.5 text-xs">
             <button type="button" onclick="BLOOD_GAS_MODULE.openStgSection('1.1.8')" class="w-full text-left px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 font-bold text-teal-950">Sec 1.1.8 — Shock &amp; Fluid Resuscitation →</button>
             <button type="button" onclick="BLOOD_GAS_MODULE.openStgSection('2.2.4')" class="w-full text-left px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 font-bold text-teal-950">Sec 2.2.4 — Acute Diarrhoea, Dehydration &amp; Acidosis →</button>
