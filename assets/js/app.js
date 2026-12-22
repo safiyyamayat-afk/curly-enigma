@@ -211,6 +211,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       quizCustomDiff: 'all',
       quizCustomSpec: 'all',
       quizUnseenFirst: true,
+      quizTier: 'practice',
+      examTier: 'exam_prep',
       fcRandomize: false,
       genNoteSpec: null,
       genNoteFilter: '',
@@ -417,6 +419,15 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     function getAllQuestions() {
       return [...DB.questions, ...(state.customMcqs || [])];
     }
+    function isExamPrepMcq(q) {
+      return !!(q && (q.question_tier === 'exam_prep' || q.origin === 'fc-paed-part2-intense-v35.5'));
+    }
+    function filterMcqsByTier(list, tier) {
+      if (!tier || tier === 'all') return list;
+      if (tier === 'exam_prep') return list.filter(isExamPrepMcq);
+      if (tier === 'practice') return list.filter(q => !isExamPrepMcq(q));
+      return list;
+    }
     function getAllFlashcards() {
       return [...ALL_FLASHCARDS, ...(state.customFlashcards || [])];
     }
@@ -467,7 +478,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let procBookQuery = '';
     let activeProcSheetId = 'proc-01';
     let activeSpecId = DB.specialties[0].id;
-    let activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', query: '', page: 1, ernChapter: null };
+    let activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', tier: 'all', query: '', page: 1, ernChapter: null };
     let activeLetsStudy = { tab: 'chapters', chNum: 1, query: '', statusFilter: 'all' };
     let activeQuiz = null;    // { title, mode, questions, idx, answers, shuffleMap }
     let activeExam = null;    // { id, scope, questions, idx, answers, flagged, remainingSec, submitted, timerHandle }
@@ -1653,9 +1664,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       printErnChapter(chNum) {
         window.print();
       },
-      startQuiz(mode, specId = 'all') {
-        let pool = DB.questions.slice();
+      startQuiz(mode, specId = 'all', tierOverride = null) {
+        const tier = tierOverride || v9Ui.quizTier || 'practice';
+        let pool = filterMcqsByTier(getAllQuestions(), tier);
         if (specId !== 'all') pool = pool.filter(q => q.specialty_id === specId);
+        if (!pool.length) { showToast('No questions found in this track/specialty.'); return; }
         let title = 'Practice Quiz';
         let count = 20;
 
@@ -1688,8 +1701,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           let weakPool = pool.filter(q => weakIds.has(q.specialty_id) || !state.attempts[q.id]);
           pool = shuffleArr(weakPool.length ? weakPool : pool).slice(0, 20);
         } else if (mode === 'topic') {
-          title = `Topic Practice: ${specName(specId)}`;
-          pool = pool.slice(0, 25);
+          const tierLbl = tier === 'exam_prep' ? 'Exam Prep' : (tier === 'practice' ? 'Practice' : 'Mixed');
+          title = `${tierLbl} Topic Drill: ${specName(specId)}`;
+          pool = shuffleArr(pool).slice(0, 25);
         }
 
         // Pre-shuffle option order per question while preserving per-option explanations
@@ -1698,8 +1712,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         activeQuiz = { title, mode, questions: pool, idx: 0, answers: {}, shuffleMap };
         navigate('quizzes');
       },
-      startMockExam(scope = 'all', mins = 60) {
-        let pool = scope === 'all' ? DB.questions.slice() : DB.questions.filter(q => q.specialty_id === scope);
+      startMockExam(scope = 'all', mins = 60, tierOverride = null) {
+        const tier = tierOverride || v9Ui.examTier || 'exam_prep';
+        let pool = filterMcqsByTier(getAllQuestions(), tier);
+        if (scope !== 'all') pool = pool.filter(q => q.specialty_id === scope);
+        if (!pool.length) { showToast('No questions match that exam pool/scope.'); return; }
         const selected = shuffleArr(pool).slice(0, Math.min(50, pool.length));
         const shuffleMap = {};
         selected.forEach(q => { shuffleMap[q.id] = safeShuffleOptions(q.options); });
@@ -1911,7 +1928,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex flex-wrap items-center gap-2">
                     <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-bold tracking-wide">
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
-                      <span>Mayat Study Hub v35.4 • 100% Offline Ward</span>
+                      <span>Mayat Study Hub v35.5 • 100% Offline Ward</span>
                     </div>
                     <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
@@ -2369,6 +2386,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-semibold border border-teal-100">${esc(specName(q.specialty_id))}</span>
+              <span class="px-2 py-0.5 rounded-full border font-bold ${isExamPrepMcq(q) ? 'bg-rose-100 text-rose-800 border-rose-200' : 'bg-slate-100 text-slate-700 border-slate-200'}">${isExamPrepMcq(q) ? 'Exam Prep • FC Paed II' : 'Practice'}</span>
               <span class="px-2 py-0.5 rounded-full border font-semibold ${diffCls}">${qDiff}</span>
               ${q.subspecialty ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-medium">${esc(q.subspecialty)}</span>` : ''}
               <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${esc(q.section)}</span>
@@ -2408,7 +2426,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <button type="button" onclick="HUB.clearErnMcqFilter()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100">Show All MCQs</button>
           </div>
         </div>` : '';
+      const practiceCount = DB.questions.filter(q => !isExamPrepMcq(q)).length;
+      const examPrepCount = DB.questions.filter(isExamPrepMcq).length;
       let filtered = DB.questions.filter(q => {
+        if (f.tier === 'practice' && isExamPrepMcq(q)) return false;
+        if (f.tier === 'exam_prep' && !isExamPrepMcq(q)) return false;
         if (f.ernChapter && q.ern_chapter !== f.ernChapter) return false;
         if (f.spec !== 'all' && q.specialty_id !== f.spec) return false;
         if (f.spec === 'subspecialties' && f.subspec !== 'all' && q.subspecialty !== f.subspec) return false;
@@ -2466,6 +2488,21 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             `}
           </div>
 
+          <!-- Question Track Switcher (Mixed Randomised vs Practice vs Exam Prep) + Re-shuffle -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="font-bold text-slate-600 mr-1">Question Track:</span>
+              ${[
+                ['all', `All Mixed &amp; Randomised (${DB.questions.length.toLocaleString()})`],
+                ['practice', `Practice Questions (${practiceCount.toLocaleString()})`],
+                ['exam_prep', `Exam Prep • FC Paed II (${examPrepCount.toLocaleString()})`]
+              ].map(([tId, tLbl]) => `
+                <button type="button" onclick="HUB.setMcqBankTier('${tId}')" class="px-3 py-1.5 rounded-full font-bold border transition ${(f.tier || 'all') === tId ? (tId === 'exam_prep' ? 'bg-rose-700 text-white border-rose-700 shadow-sm' : 'bg-teal-700 text-white border-teal-700 shadow-sm') : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${tLbl}</button>
+              `).join('')}
+            </div>
+            <button type="button" onclick="HUB.shuffleMcqBank()" class="px-3 py-1.5 rounded-full font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">🔀 Re-shuffle Order</button>
+          </div>
+
           <!-- 1-Tap MCQ Quick Filter Pills (combinable with Specialty) -->
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="font-bold text-slate-500">Quick Filters:</span>
@@ -2520,7 +2557,22 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </div>
                 <span class="text-xs text-slate-300">${getAllQuestions().length.toLocaleString()} total MCQs available</span>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+              <div class="flex flex-wrap items-center gap-2 text-xs pb-1">
+                <span class="font-bold text-slate-300">Quiz Pool:</span>
+                ${[
+                  ['practice', 'Practice Questions (Current Bank)'],
+                  ['exam_prep', 'Exam Prep (580 FC Paed II Intense)'],
+                  ['all', 'All Mixed (Randomised)']
+                ].map(([tId, tLbl]) => `
+                  <button type="button" onclick="HUB.setQuizTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.quizTier || 'practice') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">${tLbl}</button>
+                `).join('')}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+                <select id="qBuilderTier" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white">
+                  <option value="practice" ${(v9Ui.quizTier || 'practice') === 'practice' ? 'selected' : ''}>Practice Questions</option>
+                  <option value="exam_prep" ${v9Ui.quizTier === 'exam_prep' ? 'selected' : ''}>Exam Prep (FC Paed II)</option>
+                  <option value="all" ${v9Ui.quizTier === 'all' ? 'selected' : ''}>All Mixed (Randomised)</option>
+                </select>
                 <select id="qBuilderSpec" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white">
                   <option value="all" ${v9Ui.quizCustomSpec === 'all' ? 'selected' : ''}>All 19 Specialties (Mixed)</option>
                   ${DB.specialties.map(s => `<option value="${s.id}" ${v9Ui.quizCustomSpec === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
@@ -2626,6 +2678,16 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <h3 class="font-bold text-base">Two-Paper Blueprint Simulator &amp; Custom Timed Exam</h3>
                 </div>
                 <span class="text-xs text-slate-300">Tracks time-per-question &amp; topics losing the most marks</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 text-xs pb-1">
+                <span class="font-bold text-slate-300">Exam Question Bank:</span>
+                ${[
+                  ['exam_prep', 'Exam Prep • 580 FC Paed II Intense (Default)'],
+                  ['all', 'All Mixed (Exam Prep + Practice Randomised)'],
+                  ['practice', 'Practice Questions (Current Bank)']
+                ].map(([tId, tLbl]) => `
+                  <button type="button" onclick="HUB.setExamTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.examTier || 'exam_prep') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">${tLbl}</button>
+                `).join('')}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                 <button type="button" onclick="HUB.startBlueprintExam('paper1', 100, 180)" class="p-3 rounded-xl bg-teal-700 hover:bg-teal-600 text-left font-bold">CMSA Paper 1 (100 Q • 3 Hr)<div class="font-normal text-[11px] text-teal-100 mt-0.5">General, Neonatology, ID, HIV/TB, Community</div></button>
@@ -6866,10 +6928,11 @@ create policy "Users manage own progress only"
       launchCustomQuiz() {
         const spec = document.getElementById('qBuilderSpec')?.value || 'all';
         const diff = document.getElementById('qBuilderDiff')?.value || 'all';
+        const tier = document.getElementById('qBuilderTier')?.value || v9Ui.quizTier || 'practice';
         const cnt = parseInt(document.getElementById('qBuilderCount')?.value || '20', 10);
         const unseen = !!document.getElementById('qBuilderUnseen')?.checked;
-        v9Ui.quizCustomSpec = spec; v9Ui.quizCustomDiff = diff; v9Ui.quizCustomCount = cnt; v9Ui.quizUnseenFirst = unseen;
-        let pool = getAllQuestions();
+        v9Ui.quizCustomSpec = spec; v9Ui.quizCustomDiff = diff; v9Ui.quizTier = tier; v9Ui.quizCustomCount = cnt; v9Ui.quizUnseenFirst = unseen;
+        let pool = filterMcqsByTier(getAllQuestions(), tier);
         if (spec !== 'all') pool = pool.filter(q => q.specialty_id === spec);
         if (diff !== 'all') pool = pool.filter(q => getQuestionDifficulty(q) === diff);
         if (!pool.length) { showToast('No MCQs match that exact filter combination.'); return; }
@@ -7088,6 +7151,29 @@ create policy "Users manage own progress only"
       setMcqQuickMode(mode) {
         activeBankFilters.mode = mode;
         activeBankFilters.page = 1;
+        render();
+      },
+      setMcqBankTier(tier) {
+        activeBankFilters.tier = tier || 'all';
+        activeBankFilters.page = 1;
+        render();
+      },
+      shuffleMcqBank() {
+        const arr = DB.questions;
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+        }
+        activeBankFilters.page = 1;
+        render();
+        showToast('Questions randomised across Practice & Exam Prep');
+      },
+      setQuizTier(tier) {
+        v9Ui.quizTier = tier || 'practice';
+        render();
+      },
+      setExamTier(tier) {
+        v9Ui.examTier = tier || 'exam_prep';
         render();
       },
       renderCurrentView() { render(); },
@@ -7851,9 +7937,10 @@ create policy "Users manage own progress only"
         else state.notes['hl_' + specId] += ' | ' + sel.slice(0, 200);
         saveState(); showToast('Passage highlighted & saved to your Bookmarks/Notes!');
       },
-      startBlueprintExam(kind, count, mins) {
+      startBlueprintExam(kind, count, mins, tierOverride = null) {
         const p1 = new Set(['neonatology', 'cardiology', 'pulmonology', 'picu', 'emergency', 'surgery']);
-        let pool = getAllQuestions();
+        const tier = tierOverride || v9Ui.examTier || 'exam_prep';
+        let pool = filterMcqsByTier(getAllQuestions(), tier);
         if (kind === 'paper1') pool = pool.filter(q => p1.has(q.specialty_id));
         else if (kind === 'paper2') pool = pool.filter(q => !p1.has(q.specialty_id));
         const selected = shuffleArr(pool).slice(0, Math.min(count, pool.length));
@@ -11051,7 +11138,7 @@ create policy "Users manage own progress only"
       const bMode = document.getElementById('bankMode');
       if (bMode) bMode.onchange = (e) => { activeBankFilters.exactId = null; activeBankFilters.mode = e.target.value; activeBankFilters.page = 1; render(); };
       const bClr = document.getElementById('bankClearBtn');
-      if (bClr) bClr.onclick = () => { activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', query: '', exactId: null, page: 1 }; render(); };
+      if (bClr) bClr.onclick = () => { activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', tier: 'all', query: '', exactId: null, page: 1 }; render(); };
       const bPrev = document.getElementById('bankPrev');
       if (bPrev) bPrev.onclick = () => { activeBankFilters.page = Math.max(1, activeBankFilters.page - 1); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
       const bNext = document.getElementById('bankNext');

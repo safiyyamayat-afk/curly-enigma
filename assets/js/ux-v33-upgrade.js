@@ -95,6 +95,30 @@
         added++;
       });
     }
+    // Tag existing/current questions as Practice Questions
+    window.HUB_DB.questions.forEach(q => {
+      if (!q.question_tier) q.question_tier = (q.origin === 'fc-paed-part2-intense-v35.5') ? 'exam_prep' : 'practice';
+    });
+    if (window.HUB_FC_PAED_PART2_INTENSE && Array.isArray(window.HUB_FC_PAED_PART2_INTENSE.mcqs)) {
+      window.HUB_FC_PAED_PART2_INTENSE.mcqs.forEach(q => {
+        q.question_tier = 'exam_prep';
+        if (existing.has(q.id)) return;
+        window.HUB_DB.questions.push(q);
+        existing.add(q.id);
+        added++;
+      });
+    }
+    // Fisher-Yates randomise merged questions so new Exam Prep and current Practice questions are interleaved
+    if (added > 0 && !window.HUB_DB._shuffledV355) {
+      const arr = window.HUB_DB.questions;
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i];
+        arr[i] = arr[j];
+        arr[j] = tmp;
+      }
+      window.HUB_DB._shuffledV355 = true;
+    }
     if (added > 0 && window.HUB_DB.meta) {
       window.HUB_DB.meta.total_mcqs = window.HUB_DB.questions.length;
       window.HUB_DB.meta.total_questions = window.HUB_DB.questions.length;
