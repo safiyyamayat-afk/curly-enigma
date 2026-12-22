@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '35.7'"), 'HUB_CONFIG version 35.7 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v35.7'"), 'sw.js CACHE_VERSION matches mayat-hub-v35.7');
+assert(indexHtml.includes("version: '35.9'"), 'HUB_CONFIG version 35.9 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v35.9'"), 'sw.js CACHE_VERSION matches mayat-hub-v35.9');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -730,8 +730,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=35.7') && idxHtml2.includes('ventilator-module.js?v=35.7'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
-assert(swJs2.includes('mayat-hub-v35.7') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v35.7 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=35.9') && idxHtml2.includes('ventilator-module.js?v=35.9'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
+assert(swJs2.includes('mayat-hub-v35.9') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v35.9 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -844,7 +844,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v35.7') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v35.9') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -1075,25 +1075,25 @@ const fc2Code = fs.readFileSync(path.join(ROOT, 'assets/data/hub-fc-paed-part2-i
 const fc2Ctx = { window: {} };
 vm.runInNewContext(fc2Code, fc2Ctx);
 const fc2Bank = fc2Ctx.window.HUB_FC_PAED_PART2_INTENSE;
-assert(fc2Bank && Array.isArray(fc2Bank.mcqs) && fc2Bank.mcqs.length === 880, 'v35.7 FC Paed Part II Intense + Visual bank loads 880 MCQs (580 text + 300 visual)');
+assert(fc2Bank && Array.isArray(fc2Bank.mcqs) && fc2Bank.mcqs.length === 880, 'v35.9 FC Paed Part II Intense + Visual bank loads 880 MCQs (580 text + 300 visual)');
 const fc2Specs = new Set(fc2Bank.mcqs.map(q => q.specialty_id));
 assert(fc2Specs.size === 19, 'v35.5 FC Paed Part II Intense bank covers all 19 Hub specialties');
 const fc2Bad = fc2Bank.mcqs.filter(q => !q.stem || !Array.isArray(q.options) || q.options.length !== 4 || q.options.filter(o => o.is_correct).length !== 1 || !q.explanation_correct || !q.examiner_pearl);
 assert(fc2Bad.length === 0, 'v35.5 FC Paed Part II Intense bank: zero malformed questions (4 options, 1 correct, rationale + Examiner Pearl)');
-assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=35.7') && swJs.includes('hub-fc-paed-part2-intense.js?v=35.7'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
+assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=35.9') && swJs.includes('hub-fc-paed-part2-intense.js?v=35.9'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
 assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('HUB_FC_PAED_PART2_INTENSE'), 'v35.5 ux-v33-upgrade.js merges HUB_FC_PAED_PART2_INTENSE into HUB_DB.questions');
 assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('_shuffledV355') && fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes("question_tier = 'exam_prep'"), 'v35.5 ux-v33-upgrade.js tags practice vs exam_prep and randomises merged questions');
 assert(appJs2.includes("quizTier: 'practice'") && appJs2.includes("examTier: 'exam_prep'") && appJs2.includes('shuffleMcqBank()'), 'v35.5 app.js separates Practice Questions vs Exam Prep tracks with live randomisation');
 
-// --- v35.7 Consolidated Visual Exam Prep (300 Visuals inside hub-fc-paed-part2-intense.js) + 9 Intense Registrar Study Notes ---
+// --- v35.9 Consolidated Visual Exam Prep (300 Visuals inside hub-fc-paed-part2-intense.js) + 9 Intense Registrar Study Notes ---
 const fc2Visuals = fc2Bank.mcqs.filter(q => Array.isArray(q.images) && q.images.length >= 1);
-assert(fc2Visuals.length >= 300, 'v35.7 Consolidated Exam Prep bank includes 300 visual MCQs');
+assert(fc2Visuals.length >= 300, 'v35.9 Consolidated Exam Prep bank includes 300 visual MCQs');
 const fc2VisSpecs = new Set(fc2Visuals.map(q => q.specialty_id));
-assert(fc2VisSpecs.size === 19, 'v35.7 Visual Exam Prep MCQs cover all 19 Hub specialties');
+assert(fc2VisSpecs.size === 19, 'v35.9 Visual Exam Prep MCQs cover all 19 Hub specialties');
 const fc2VisBadImg = fc2Visuals.filter(q => !W.HUB_IMAGES[q.images[0]]);
-assert(fc2VisBadImg.length === 0, 'v35.7 Visual Exam Prep MCQs: 100% valid HUB_IMAGES references');
+assert(fc2VisBadImg.length === 0, 'v35.9 Visual Exam Prep MCQs: 100% valid HUB_IMAGES references');
 
-// --- v35.7 Anti-Cue Psychometric Guardrail (Exam Prep 880 MCQs) ---
+// --- v35.9 Anti-Cue Psychometric Guardrail (Exam Prep 880 MCQs) ---
 const fc2LenStats = fc2Bank.mcqs.reduce((acc, q) => {
   const cLen = q.options.find(o => o.is_correct).text.length;
   const dLens = q.options.filter(o => !o.is_correct).map(o => o.text.length);
@@ -1104,19 +1104,28 @@ const fc2LenStats = fc2Bank.mcqs.reduce((acc, q) => {
 }, { cSum: 0, dSum: 0, longestC: 0 });
 const fc2LenRatio = fc2LenStats.cSum / fc2LenStats.dSum;
 const fc2LongestPct = (fc2LenStats.longestC / fc2Bank.mcqs.length) * 100;
-assert(fc2LenRatio >= 0.85 && fc2LenRatio <= 1.12, `v35.7 Anti-Cue option length balance (ratio=${fc2LenRatio.toFixed(2)}, target 0.85–1.12)`);
-assert(fc2LongestPct <= 36, `v35.7 Anti-Cue longest-option-is-correct rate <=36% (actual=${fc2LongestPct.toFixed(1)}%)`);
+assert(fc2LenRatio >= 0.85 && fc2LenRatio <= 1.12, `v35.9 Anti-Cue option length balance (ratio=${fc2LenRatio.toFixed(2)}, target 0.85–1.12)`);
+assert(fc2LongestPct <= 26, `v35.9 Anti-Cue longest-option-is-correct rate <=26% (actual=${fc2LongestPct.toFixed(1)}%)`);
+const fc2VisLongestPct = (fc2Visuals.filter(q => q.options.find(o => o.is_correct).text.length >= Math.max(...q.options.filter(o => !o.is_correct).map(o => o.text.length))).length / fc2Visuals.length) * 100;
+assert(fc2VisLongestPct <= 26, `v35.9 Anti-Cue 300 visual MCQs longest-option-is-correct rate <=26% (actual=${fc2VisLongestPct.toFixed(1)}%)`);
+
+const dbMcqLongestPct = (W.HUB_DB.questions.filter(q => {
+  const c = q.options.find(o => o.is_correct);
+  const ds = q.options.filter(o => !o.is_correct);
+  return c && ds.length && c.text.length >= Math.max(...ds.map(o => o.text.length));
+}).length / W.HUB_DB.questions.length) * 100;
+assert(dbMcqLongestPct <= 26, `v35.9 Anti-Cue Practice Bank (1,583 MCQs) longest-option-is-correct rate <=26% (actual=${dbMcqLongestPct.toFixed(1)}%)`);
 
 const sn356Code = fs.readFileSync(path.join(ROOT, 'assets/data/hub-study-notes-v356.js'), 'utf8');
 const sn356Ctx = { window: {} };
 vm.runInNewContext(sn356Code, sn356Ctx);
 const sn356List = sn356Ctx.window.HUB_STUDY_NOTES_V356;
-assert(Array.isArray(sn356List) && sn356List.length === 9, 'v35.7 Intense Registrar Study Notes loads all 9 requested specialties');
+assert(Array.isArray(sn356List) && sn356List.length === 9, 'v35.9 Intense Registrar Study Notes loads all 9 requested specialties');
 const sn356Expected = ['rheumatology','psychiatry','picu','surgery','infectious-diseases','nephrology','allergy-immunology','neurodevelopment','haematology-oncology'];
-assert(sn356Expected.every(sp => sn356List.some(n => n.specialty_id === sp && Array.isArray(n.pages) && n.pages.length >= 4)), 'v35.7 Study Notes cover all 9 target specialties with >=4 pages each');
-assert(indexHtml.includes('hub-study-notes-v356.js?v=35.7') && swJs.includes('hub-study-notes-v356.js?v=35.7'), 'v35.7 Study Notes wired into index.html and sw.js');
+assert(sn356Expected.every(sp => sn356List.some(n => n.specialty_id === sp && Array.isArray(n.pages) && n.pages.length >= 4)), 'v35.9 Study Notes cover all 9 target specialties with >=4 pages each');
+assert(indexHtml.includes('hub-study-notes-v356.js?v=35.9') && swJs.includes('hub-study-notes-v356.js?v=35.9'), 'v35.9 Study Notes wired into index.html and sw.js');
 
-console.log(`\n=== MAYAT STUDY HUB v35.7 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v35.9 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
