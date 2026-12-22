@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '35.4'"), 'HUB_CONFIG version 35.4 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v35.4'"), 'sw.js CACHE_VERSION matches mayat-hub-v35.4');
+assert(indexHtml.includes("version: '35.5'"), 'HUB_CONFIG version 35.5 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v35.5'"), 'sw.js CACHE_VERSION matches mayat-hub-v35.5');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -730,8 +730,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=35.4') && idxHtml2.includes('ventilator-module.js?v=35.4'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
-assert(swJs2.includes('mayat-hub-v35.4') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v35.4 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=35.5') && idxHtml2.includes('ventilator-module.js?v=35.5'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
+assert(swJs2.includes('mayat-hub-v35.5') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v35.5 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -844,7 +844,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v35.4') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v35.5') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -1066,10 +1066,26 @@ assert(SS30.resolveInstantAnswers('ampicillin').neoDrugs.length >= 1, 'v30.0 Ins
 assert(SS30.resolveInstantAnswers('caffeine').neoDrugs.length >= 1, 'v30.0 Instant Search immediately resolves neonatal SA STG drug "caffeine"');
 
 
-assert(typeof SS30.openUniversalCard === 'function' && typeof SS30.openMoreInDepth === 'function', 'v35.4 Universal Card & More In-Depth (Deep Dive) openers exported on SMART_SEARCH');
-assert(appJs2.includes("setViewMode('classic', true)") && appJs2.includes("currentView === 'library'") && appJs2.includes("v35.4"), 'v35.4 app.js bypasses Mind Map interception, fixes refreshStudyLibraryIfActive, and bumps SW/badge to v35.4');
+assert(typeof SS30.openUniversalCard === 'function' && typeof SS30.openMoreInDepth === 'function', 'v35.5 Universal Card & More In-Depth (Deep Dive) openers exported on SMART_SEARCH');
+assert(appJs2.includes("setViewMode('classic', true)") && appJs2.includes("currentView === 'library'") && appJs2.includes("v35.5"), 'v35.5 app.js bypasses Mind Map interception, fixes refreshStudyLibraryIfActive, and bumps SW/badge to v35.5');
 
-console.log(`\n=== MAYAT STUDY HUB v35.4 PRE-DEPLOY VALIDATION ===`);
+
+// --- v35.5 FC Paed(SA) Part II Intense MCQ Bank (All 19 Disciplines) ---
+const fc2Code = fs.readFileSync(path.join(ROOT, 'assets/data/hub-fc-paed-part2-intense.js'), 'utf8');
+const fc2Ctx = { window: {} };
+vm.runInNewContext(fc2Code, fc2Ctx);
+const fc2Bank = fc2Ctx.window.HUB_FC_PAED_PART2_INTENSE;
+assert(fc2Bank && Array.isArray(fc2Bank.mcqs) && fc2Bank.mcqs.length === 580, 'v35.5 FC Paed Part II Intense bank loads 580 MCQs');
+const fc2Specs = new Set(fc2Bank.mcqs.map(q => q.specialty_id));
+assert(fc2Specs.size === 19, 'v35.5 FC Paed Part II Intense bank covers all 19 Hub specialties');
+const fc2Bad = fc2Bank.mcqs.filter(q => !q.stem || !Array.isArray(q.options) || q.options.length !== 4 || q.options.filter(o => o.is_correct).length !== 1 || !q.explanation_correct || !q.examiner_pearl);
+assert(fc2Bad.length === 0, 'v35.5 FC Paed Part II Intense bank: zero malformed questions (4 options, 1 correct, rationale + Examiner Pearl)');
+assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=35.5') && swJs.includes('hub-fc-paed-part2-intense.js?v=35.5'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
+assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('HUB_FC_PAED_PART2_INTENSE'), 'v35.5 ux-v33-upgrade.js merges HUB_FC_PAED_PART2_INTENSE into HUB_DB.questions');
+assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('_shuffledV355') && fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes("question_tier = 'exam_prep'"), 'v35.5 ux-v33-upgrade.js tags practice vs exam_prep and randomises merged questions');
+assert(appJs2.includes("quizTier: 'practice'") && appJs2.includes("examTier: 'exam_prep'") && appJs2.includes('shuffleMcqBank()'), 'v35.5 app.js separates Practice Questions vs Exam Prep tracks with live randomisation');
+
+console.log(`\n=== MAYAT STUDY HUB v35.5 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
