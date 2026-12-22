@@ -382,3 +382,13 @@ html.dark .text-teal-950, html.dark .text-indigo-950, html.dark .text-rose-950, 
     transform: none !important;
   }
 }
+
+/* === v35.6: iOS Notch / Dynamic Island & Home Indicator Safe-Area Padding === */
+@supports (padding: env(safe-area-inset-top)) {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
