@@ -1081,7 +1081,13 @@
         </div>
 
         <!-- Deterministic Settings Output Card -->
-        ${!res.valid ? `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(res.error)}</div>` : `
+        ${!res.valid ? (window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({
+            id: 'ventUnlock',
+            title: 'Enter Patient Weight to Unlock Ventilator Settings',
+            error: res.error,
+            value: state.weightKg,
+            onSubmit: "VENTILATOR_MODULE.setWeight(this.value)"
+          }) : `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(res.error)}</div>`) : `
         <div class="bg-white rounded-2xl border-2 ${res.co2Tone === 'red' ? 'border-rose-300' : res.co2Tone === 'amber' ? 'border-amber-300' : 'border-teal-300'} p-4 sm:p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>

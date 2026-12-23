@@ -647,6 +647,13 @@
 
     return `
       <div class="space-y-2.5 pb-4">
+        ${!requireWeightSafe(ui.weightKg).valid && window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({
+          id: 'dcUnlock',
+          title: 'Enter Patient Weight to Unlock Weight-Based Drug Dosing',
+          error: requireWeightSafe(ui.weightKg).error,
+          value: ui.weightKg,
+          onSubmit: "DOSING_CALC.setField('weightKg', this.value)"
+        }) : ''}
         <!-- Smart Drug Selector Bar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
           <button type="button" onclick="DOSING_CALC.openPicker()"

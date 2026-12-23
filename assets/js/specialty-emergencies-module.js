@@ -151,7 +151,7 @@
 
     let body = '';
     if (!calc.valid) {
-      body = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(calc.error)}</div>`;
+      body = `${(window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock) ? window.HUB_CALC.renderInlineWeightUnlock({ id: "SPECIALTY_EMERGENCIES_MODULE_unlock", title: "Enter Weight to Unlock BSA & Specialty Emergency Doses", error: calc.error, value: state.weightKg, onSubmit: "SPECIALTY_EMERGENCIES_MODULE.setField('weightKg', this.value)" }) : esc(calc.error)}`;
     } else if (state.activeTab === 'haem-onc') {
       body = `
         <div class="space-y-4">

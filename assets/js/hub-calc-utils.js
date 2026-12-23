@@ -81,6 +81,93 @@
     else body.removeAttribute('hidden');
   }
 
+  /**
+   * Sync an inline weight (and optional age) to the Active Patient bar only when the user opts in.
+   */
+  function syncInlineWeightToPatient(weightVal, ageVal, ageUnit) {
+    const w = requireWeight(weightVal, 0.4, 130);
+    if (!w.valid) return false;
+    try {
+      if (window.PATIENT_CTX && typeof window.PATIENT_CTX.set === 'function') {
+        window.PATIENT_CTX.set('weightKg', String(w.weightKg));
+        if (ageVal !== undefined && ageVal !== null && String(ageVal).trim() !== '') {
+          window.PATIENT_CTX.set('ageVal', String(ageVal).trim());
+          if (ageUnit) window.PATIENT_CTX.set('ageUnit', ageUnit === 'mo' ? 'months' : 'years');
+        }
+      }
+      const raw = localStorage.getItem('mayat_active_patient_v37');
+      const pt = raw ? JSON.parse(raw) : {};
+      pt.weightKg = String(w.weightKg);
+      if (ageVal !== undefined && ageVal !== null && String(ageVal).trim() !== '') {
+        pt.ageVal = String(ageVal).trim();
+        pt.ageUnit = ageUnit === 'mo' ? 'mo' : 'y';
+      }
+      localStorage.setItem('mayat_active_patient_v37', JSON.stringify(pt));
+      if (window.COCKPIT_V37 && typeof window.COCKPIT_V37.refreshPatientBar === 'function') {
+        window.COCKPIT_V37.refreshPatientBar();
+      }
+      if (window.HUB && typeof window.HUB.toast === 'function') {
+        window.HUB.toast(`Synced ${w.weightKg} kg to Active Patient`);
+      }
+    } catch (_) {}
+    return true;
+  }
+
+  /**
+   * Instant inline Weight (kg) unlock card — lets clinicians calculate immediately
+   * without being forced through Active Patient creation. Supports SA comma decimals ("3,5").
+   */
+  function renderInlineWeightUnlock(opts) {
+    const o = opts || {};
+    const uid = _escHtml(o.id || ('wtUnlock_' + Math.random().toString(36).slice(2, 7)));
+    const title = _escHtml(o.title || 'Enter Patient Weight to Unlock Calculations');
+    const errorMsg = o.error ? `<div class="v402-unlock-err">${_escHtml(o.error)}</div>` : '';
+    const val = _escHtml(o.value == null ? '' : String(o.value));
+    const onSubmit = o.onSubmit || '';
+    const showAge = !!o.showAge;
+    const ageVal = _escHtml(o.ageValue == null ? '' : String(o.ageValue));
+    const ageUnit = o.ageUnit === 'mo' ? 'mo' : 'y';
+    const onAge = o.onAgeChange || '';
+
+    const applyExpr = `var _w=document.getElementById('${uid}_wt');var _s=document.getElementById('${uid}_sync');var _a=document.getElementById('${uid}_age');var _u=document.getElementById('${uid}_ageu');if(_a&&_a.value!==''){${onAge ? onAge.replace(/this\.value/g, '_a.value').replace(/this\.unit/g, "(_u?_u.value:'y')") : ''}}if(_s&&_s.checked&&_w){HUB_CALC.syncInlineWeightToPatient(_w.value,_a?_a.value:'',_u?_u.value:'y');}if(_w){${onSubmit.replace(/this\.value/g, '_w.value')}}`;
+
+    return `<div class="v402-unlock-card" data-inline-weight-unlock="true">` +
+      `<div class="v402-unlock-title">⚠ ${title}</div>` +
+      errorMsg +
+      `<div class="v402-unlock-row">` +
+        `<label class="v402-unlock-field">` +
+          `<span class="v402-unlock-lbl">Weight (kg)</span>` +
+          `<input id="${uid}_wt" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 9,2 kg" value="${val}" ` +
+            `onkeydown="if(event.key==='Enter'){event.preventDefault();${applyExpr}}" ` +
+            `onchange="${applyExpr}" ` +
+            `class="v402-unlock-input" />` +
+        `</label>` +
+        (showAge ? (
+          `<label class="v402-unlock-field v402-unlock-age">` +
+            `<span class="v402-unlock-lbl">Age (opt.)</span>` +
+            `<div class="v402-unlock-age-wrap">` +
+              `<input id="${uid}_age" type="text" inputmode="decimal" autocomplete="off" placeholder="opt." value="${ageVal}" ` +
+                `onkeydown="if(event.key==='Enter'){event.preventDefault();${applyExpr}}" ` +
+                `class="v402-unlock-input v402-unlock-age-in" />` +
+              `<select id="${uid}_ageu" class="v402-unlock-select" aria-label="Age unit">` +
+                `<option value="y"${ageUnit === 'y' ? ' selected' : ''}>y</option>` +
+                `<option value="mo"${ageUnit === 'mo' ? ' selected' : ''}>mo</option>` +
+              `</select>` +
+            `</div>` +
+          `</label>`
+        ) : '') +
+        `<button type="button" onclick="${applyExpr}" class="v402-unlock-btn">Unlock</button>` +
+      `</div>` +
+      `<div class="v402-unlock-foot">` +
+        `<label class="v402-unlock-sync">` +
+          `<input id="${uid}_sync" type="checkbox" />` +
+          `<span>Also sync to Active Patient</span>` +
+        `</label>` +
+        `<span class="v402-unlock-note">Bounds 0.4–130 kg • SA commas (3,5) supported • No silent default</span>` +
+      `</div>` +
+    `</div>`;
+  }
+
   window.HUB_CALC = {
     ALTITUDE_BAROMETRIC,
     safeNum,
@@ -88,7 +175,9 @@
     requireWeight,
     sourceBadge,
     calcWorkingBox,
-    toggleWorking
+    toggleWorking,
+    renderInlineWeightUnlock,
+    syncInlineWeightToPatient
   };
 
   window.HUB_AI_CONFIG = AI_CONFIG;

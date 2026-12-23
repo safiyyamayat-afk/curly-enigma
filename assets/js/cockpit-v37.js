@@ -766,6 +766,7 @@
             <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openPill('fluids-dka', 'dka')">Open Fluids &amp; DKA 2-Bag Calculator →</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('mcq-bank')">Endocrinology Part II MCQs</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">CHBAH 2024 DKA Protocol</button>
+            <button type="button" class="v37-btn-ghost" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromNote('Dr van Wyk: Paediatric DKA & Endocrine Teaching', (window.HUB_DB&&window.HUB_DB.study_notes||[]).filter(n=>/dka|insulin|endo/i.test((n.id||'')+' '+(n.title||''))).map(n=>'# '+n.title+'\n'+(n.content||n.summary||'')).join('\n\n') || '# DKA\n- Hyperglycaemia, ketonaemia, acidosis', 'Dr van Wyk Clinical Notes')">View as Mind Map</button>
           </div>
         </div>
 

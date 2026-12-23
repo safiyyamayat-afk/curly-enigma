@@ -1,592 +1,601 @@
 /* ============================================================================
- * MAYAT STUDY HUB v17.0 — INTERACTIVE INTERCONNECTED STUDY NOTES MIND MAP
- * Visual, exploratory knowledge graph connecting all 19 paediatric specialties,
- * existing study notes, subtopics, clinical guides, MCQs, Blood Gas & STG.
- * 100% preserves all existing study notes and documents without rewriting them.
+ * Mayat Study Hub v40.2 — Universal Offline Note-to-Mind-Map Engine
+ *   • Deterministic offline parser (parseNoteToTree): HTML / Markdown / bullets
+ *     → Central Topic → Main Branches → Leaf Nodes
+ *   • Semantic clinical auto-tagging (red / amber / teal / slate via tokens.css)
+ *   • Interactive collapsible Tree | Outline views (390px mobile-first, zero CDN)
+ *   • Hub Note Picker (Dr van Wyk, STG/EML, Bara 2024, Nelson's, Study Notes)
+ *     + "Paste Any Note" tab + one-tap "View as Mind Map" from any Study note
+ *   • Expand All | Collapse All | Copy Outline | Save PNG (offline <canvas>)
  * ============================================================================ */
 (function () {
   'use strict';
 
-  const SPEC_META = {
-    'neonatology':        { short: 'Neonatology',       color: '#0d9488', bg: '#f0fdfa', border: '#5eead4', icon: 'assets/img/illustrations/radiant-warmer.webp', links: ['cardiology', 'pulmonology', 'neurology', 'gastroenterology', 'picu'] },
-    'cardiology':         { short: 'Cardiology & ECG',  color: '#e11d48', bg: '#fff1f2', border: '#fda4af', icon: 'assets/img/illustrations/stethoscope-ecg.webp',      links: ['neonatology', 'pulmonology', 'picu', 'nephrology', 'rheumatology'] },
-    'pulmonology':        { short: 'Pulmonology',       color: '#0284c7', bg: '#f0f9ff', border: '#7dd3fc', icon: 'assets/img/illustrations/respiratory-droplets.webp',      links: ['neonatology', 'cardiology', 'emergency', 'allergy-immunology', 'hiv-tb'] },
-    'picu':               { short: 'PICU',              color: '#dc2626', bg: '#fef2f2', border: '#fca5a5', icon: 'assets/img/illustrations/neonatal-resus.webp',      links: ['emergency', 'neonatology', 'cardiology', 'endocrinology', 'neurology'] },
-    'emergency':          { short: 'Emergency',         color: '#ea580c', bg: '#fff7ed', border: '#fdba74', icon: 'assets/img/illustrations/paed-baby-cross.webp',      links: ['picu', 'pulmonology', 'neurology', 'endocrinology', 'infectious-diseases'] },
-    'endocrinology':      { short: 'Endocrinology',     color: '#7c3aed', bg: '#f5f3ff', border: '#c4b5fd', icon: 'assets/img/illustrations/blood-gas-analyser.webp',   links: ['picu', 'emergency', 'neonatology', 'nephrology', 'gastroenterology'] },
-    'neurology':          { short: 'Neurology',         color: '#4f46e5', bg: '#eef2ff', border: '#a5b4fc', icon: 'assets/img/illustrations/lumbar-puncture.webp',      links: ['neonatology', 'infectious-diseases', 'neurodevelopment', 'emergency', 'picu'] },
-    'infectious-diseases':{ short: 'Infectious Dis.',   color: '#059669', bg: '#ecfdf5', border: '#6ee7b7', icon: 'assets/img/illustrations/viral-infection.webp',             links: ['hiv-tb', 'neurology', 'emergency', 'pulmonology', 'haematology-oncology'] },
-    'hiv-tb':             { short: 'HIV & TB',          color: '#b45309', bg: '#fffbeb', border: '#fcd34d', icon: 'assets/img/illustrations/chest-xray-monitor.webp',   links: ['infectious-diseases', 'pulmonology', 'neurology', 'gastroenterology', 'social-community'] },
-    'gastroenterology':   { short: 'GI & Nutrition',    color: '#d97706', bg: '#fffbeb', border: '#fde68a', icon: 'assets/img/illustrations/nausea-vomiting.webp',     links: ['neonatology', 'surgery', 'endocrinology', 'hiv-tb', 'social-community'] },
-    'nephrology':         { short: 'Nephrology',        color: '#0891b2', bg: '#ecfeff', border: '#67e8f9', icon: 'assets/img/illustrations/blood-gas-analyser.webp',   links: ['cardiology', 'endocrinology', 'rheumatology', 'picu', 'infectious-diseases'] },
-    'haematology-oncology':{ short: 'Haem & Onc',       color: '#9333ea', bg: '#faf5ff', border: '#d8b4fe', icon: 'assets/img/illustrations/heel-prick.webp',       links: ['infectious-diseases', 'emergency', 'neonatology', 'surgery'] },
-    'surgery':            { short: 'Paed Surgery',      color: '#be123c', bg: '#fff1f2', border: '#fda4af', icon: 'assets/img/illustrations/gi-anatomy-child.webp',     links: ['neonatology', 'gastroenterology', 'emergency', 'haematology-oncology'] },
-    'allergy-immunology': { short: 'Allergy & Imm.',    color: '#2563eb', bg: '#eff6ff', border: '#93c5fd', icon: 'assets/img/illustrations/nasal-spray.webp',      links: ['pulmonology', 'infectious-diseases', 'rheumatology'] },
-    'neurodevelopment':   { short: 'Neurodev.',         color: '#0d9488', bg: '#f0fdfa', border: '#99f6e4', icon: 'assets/img/illustrations/crawling-baby.webp',        links: ['neurology', 'neonatology', 'psychiatry', 'social-community'] },
-    'rheumatology':       { short: 'Rheumatology',      color: '#c026d3', bg: '#fdf4ff', border: '#f0abfc', icon: 'assets/img/illustrations/systemic-illness.webp',     links: ['cardiology', 'nephrology', 'allergy-immunology', 'infectious-diseases'] },
-    'psychiatry':         { short: 'Psychiatry',        color: '#6366f1', bg: '#eef2ff', border: '#c7d2fe', icon: 'assets/img/illustrations/crawling-baby.webp',        links: ['neurodevelopment', 'neurology', 'social-community'] },
-    'social-community':   { short: 'Social & Biostats', color: '#15803d', bg: '#f0fdf4', border: '#86efac', icon: 'assets/img/illustrations/injection-site.webp',        links: ['hiv-tb', 'gastroenterology', 'neurodevelopment', 'psychiatry'] },
-    'subspecialties':     { short: 'Subspecialties',    color: '#475569', bg: '#f8fafc', border: '#cbd5e1', icon: 'assets/img/illustrations/swaddled-baby.webp',        links: ['neurology', 'allergy-immunology', 'gastroenterology', 'cardiology'] }
+  const DEFAULT_SAMPLE = {
+    title: 'Diabetic Ketoacidosis (DKA) — SA STG / ISPAD',
+    source: 'SA Paediatric STG / ISPAD 2022',
+    body: `# Diagnosis & Classification
+- Triad: Hyperglycaemia (>11.1 mmol/L), ketonaemia/ketonuria, venous pH <7.30 or HCO3 <15 mmol/L
+- Mild: pH <7.30 / HCO3 <15 | Moderate: pH <7.20 / HCO3 <10 | Severe: pH <7.10 / HCO3 <5
+
+# Red Flags & Emergencies (Cerebral Oedema)
+- Never give IV insulin bolus (increases cerebral oedema risk)
+- Warning signs: headache, bradycardia, rising BP, altered sensorium, cranial nerve palsy
+- Emergency treatment: Mannitol 0.5–1 g/kg IV over 15 min OR 3% NaCl 2.5–5 mL/kg IV; elevate head 30°
+
+# Initial Resuscitation & Fluids (2-Bag System)
+- Shock bolus ONLY if haemodynamically unstable: 10 mL/kg 0.9% NaCl over 30–60 min
+- Rehydrate evenly over 48 hours using Holliday-Segar maintenance + deficit (minus bolus)
+- Start Potassium (40 mmol/L) once K+ <5.5 mmol/L and urine output confirmed
+
+# Insulin Infusion & Monitoring
+- Start Actrapid 0.05–0.1 U/kg/hr IV AFTER 1 hour of fluids (use 0.05 U/kg/hr in <5 yrs or mild DKA)
+- Monitor HGT hourly, VBG & electrolytes every 2–4 hours, strict neurological observations hourly
+- Switch to 5%–10% Dextrose bag when HGT falls below 14–15 mmol/L (keep insulin running until acidosis clears)`
   };
 
-  const ui = {
-    viewMode: 'mindmap', // 'mindmap' | 'classic'
-    focusedSpecId: null, // null = overview of all 19 specialties; string = expanded specialty branch
-    expandedNoteId: null, // expanded note showing subtopic page nodes
-    activeReader: null, // { type: 'note'|'guide'|'section', specId, noteId, pageNum, sectionName, guideKey }
-    query: '',
-    zoom: 1,
-    panX: 0,
-    panY: 0,
-    showCrossLinks: true
+  const state = {
+    viewMode: 'classic', // backwards compatibility with library toggle
+    activeTab: 'hub',    // 'hub' | 'paste'
+    displayMode: 'tree', // 'tree' | 'outline'
+    searchQuery: '',
+    selectedNoteKey: 'sample:dka',
+    currentTitle: DEFAULT_SAMPLE.title,
+    currentSource: DEFAULT_SAMPLE.source,
+    currentBody: DEFAULT_SAMPLE.body,
+    pasteTitle: '',
+    pasteText: '',
+    collapsed: {},       // branchId -> boolean
+    toastMsg: ''
   };
-
-  let dragState = { active: false, startX: 0, startY: 0, origX: 0, origY: 0 };
 
   function esc(s) {
     return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
-  function getDB() { return window.HUB_DB || { specialties: [], study_notes: [], questions: [] }; }
-
-  function getSpecMeta(id) {
-    return SPEC_META[id] || { short: id, color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4', icon: 'assets/img/illustrations/paed-anatomy-boy.webp', links: [] };
-  }
-
-  function getNotesForSpec(specId) {
-    const db = getDB();
-    const primary = (db.study_notes || []).filter(n => n.specialty_id === specId);
-    const cross = (db.study_notes || []).filter(n => n.specialty_id !== specId && (n.cross_tags || []).includes(specId));
-    return { primary, cross, all: [...primary, ...cross] };
-  }
-
-  function getGuidesForSpec(specId) {
-    const cg = window.HUB_CLINICAL_GUIDES || {};
-    const out = [];
-    if (cg.cranial_us && (specId === 'neonatology' || specId === 'neurology' || specId === 'picu')) {
-      out.push({ key: 'cranial_us', title: cg.cranial_us.title || 'Neonatal Cranial Ultrasound Guide', badge: 'Imaging Guide' });
+  /**
+   * Auto-tag a branch heading/content with calm clinical semantic color.
+   * red   = red flags / emergencies / contraindications / danger / avoid / never
+   * amber = caution / monitor / side effects / complications / differential / risk
+   * teal  = investigations / management / dosing / treatment / fluids / insulin / drugs
+   * slate = definition / epidemiology / pathophysiology / overview / classification
+   */
+  function classifyBranchTone(label, items) {
+    const hay = (String(label || '') + ' ' + (items || []).slice(0, 2).join(' ')).toLowerCase();
+    if (/\b(red flag|emergenc|contraindicat|never|avoid|danger|shock|arrest|cerebral oedema|cerebral edema|fatal|critical|urgent|comatose|intubat|anaphylax|bleed|toxic)\b/.test(hay)) {
+      return 'red';
     }
-    if (cg.picu_stg_ch23 && (specId === 'picu' || specId === 'emergency' || specId === 'cardiology')) {
-      out.push({ key: 'picu_stg_ch23', title: cg.picu_stg_ch23.title || 'PICU STG Chapter 23 Guide', badge: 'PICU Guide' });
+    if (/\b(caution|monitor|side effect|adverse|complicat|differential|ddx|warning|risk|pitfall|watch|pearl|follow[- ]?up|prognos|escalat)\b/.test(hay)) {
+      return 'amber';
     }
-    if (cg.meningitis_masterclass && (specId === 'neurology' || specId === 'infectious-diseases' || specId === 'emergency' || specId === 'neonatology')) {
-      out.push({ key: 'meningitis_masterclass', title: cg.meningitis_masterclass.title || 'Paediatric Meningitis Masterclass', badge: 'Masterclass' });
+    if (/\b(manag|treat|dosing|dose|fluid|insulin|antibiotic|drug|rx|therap|investigat|workup|lab|resuscitat|protocol|bolus|infusion|ventilat|airway|step|action|rx|oxygen)\b/.test(hay)) {
+      return 'teal';
     }
-    return out;
+    return 'slate';
   }
 
-  function getSyllabusSections(specId) {
-    const db = getDB();
-    const qs = (db.questions || []).filter(q => q.specialty_id === specId);
-    const map = {};
-    qs.forEach(q => {
-      const sec = q.section || 'General';
-      map[sec] = (map[sec] || 0) + 1;
-    });
-    return Object.entries(map).sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
+  const TONE_LABELS = {
+    red: 'Red Flag / Emergency',
+    amber: 'Caution / Monitor',
+    teal: 'Management / Ix',
+    slate: 'Overview / Core'
+  };
+
+  function stripHtmlToStructuredLines(html) {
+    if (!html || !/<[a-z][\s\S]*>/i.test(html)) return String(html || '');
+    let s = String(html);
+    s = s.replace(/<script[\s\S]*?<\/script>/gi, '');
+    s = s.replace(/<style[\s\S]*?<\/style>/gi, '');
+    s = s.replace(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi, '\n# $1\n');
+    s = s.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, '\n- $1\n');
+    s = s.replace(/<(?:p|div|tr|br)\b[^>]*>/gi, '\n');
+    s = s.replace(/<(?:strong|b)[^>]*>([\s\S]*?)<\/(?:strong|b)>/gi, '**$1**');
+    s = s.replace(/<[^>]+>/g, ' ');
+    s = s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    return s;
   }
 
-  function getConnectedSpecialties(specId) {
-    const db = getDB();
-    const set = new Set(getSpecMeta(specId).links || []);
-    // Also add real cross-tags from DB.study_notes
-    (db.study_notes || []).forEach(n => {
-      if (n.specialty_id === specId && Array.isArray(n.cross_tags)) {
-        n.cross_tags.forEach(t => { if (t !== specId) set.add(t); });
-      } else if (Array.isArray(n.cross_tags) && n.cross_tags.includes(specId)) {
-        if (n.specialty_id !== specId) set.add(n.specialty_id);
-      }
-    });
-    return [...set].map(id => db.specialties.find(s => s.id === id)).filter(Boolean);
+  function cleanText(s) {
+    return String(s || '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/__([^_]+)__/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
   }
 
-  function searchMindMap(rawQ) {
-    const q = (rawQ || '').trim().toLowerCase();
-    if (q.length < 2) return null;
-    const db = getDB();
-    const results = [];
-    (db.specialties || []).forEach(s => {
-      if (s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)) {
-        results.push({ type: 'specialty', specId: s.id, title: s.name, sub: 'Specialty Node', score: 3 });
+  /**
+   * Deterministic Offline Parser: converts headings (h1–h4, markdown #),
+   * bold labels, and bullets/numbered lists into:
+   *   { title, branches: [ { id, title, tone, toneLabel, children: [string...] } ] }
+   */
+  function parseNoteToTree(title, rawInput) {
+    const structured = stripHtmlToStructuredLines(rawInput || '');
+    const rawLines = structured.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const branches = [];
+    let current = null;
+
+    function pushBranch(heading) {
+      const h = cleanText(heading).replace(/^#+\s*/, '').replace(/:$/, '').trim();
+      if (!h) return;
+      current = { id: 'b' + branches.length, title: h, children: [] };
+      branches.push(current);
+    }
+
+    function pushLeaf(item) {
+      const txt = cleanText(item).replace(/^[-*•▪▸►–—]\s*/, '').replace(/^\d+[\.)]\s*/, '').trim();
+      if (!txt || txt.length < 2) return;
+      if (!current) pushBranch('Key Clinical Points');
+      // Avoid exact duplicate of branch title
+      if (txt.toLowerCase() === current.title.toLowerCase()) return;
+      if (current.children.length < 18) current.children.push(txt);
+    }
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i];
+      // Markdown heading (# ## ### ####)
+      if (/^#{1,4}\s+/.test(line)) {
+        pushBranch(line);
+        continue;
       }
-    });
-    (db.study_notes || []).forEach(n => {
-      const titleHit = (n.title || '').toLowerCase().includes(q);
-      if (titleHit) {
-        results.push({ type: 'note', specId: n.specialty_id, noteId: n.id, pageNum: 1, title: n.title, sub: `${(db.specialties.find(s => s.id === n.specialty_id) || {}).name || n.specialty_id} • ${n.num_pages} pages`, score: 2 });
+      // Bullet or numbered item
+      if (/^([-*•▪▸►–—]|\d+[\.)])\s+/.test(line)) {
+        pushLeaf(line);
+        continue;
       }
-      (n.pages || []).forEach(pg => {
-        if ((pg.heading || '').toLowerCase().includes(q) || (!titleHit && (pg.content || '').toLowerCase().includes(q))) {
-          results.push({
-            type: 'page',
-            specId: n.specialty_id,
-            noteId: n.id,
-            pageNum: pg.page,
-            title: pg.heading || `Page ${pg.page}`,
-            sub: `${n.title} (p.${pg.page})`,
-            score: (pg.heading || '').toLowerCase().includes(q) ? 2.5 : 1
-          });
+      // Standalone bold header line e.g. **Management:** or **Red Flags**
+      const boldOnly = line.match(/^\*\*([^*]{3,80})\*\*:?\s*(.*)$/);
+      if (boldOnly) {
+        if (!boldOnly[2] || boldOnly[2].length < 3) {
+          pushBranch(boldOnly[1]);
+        } else if (!current) {
+          pushBranch(boldOnly[1]);
+          pushLeaf(boldOnly[2]);
+        } else {
+          pushLeaf(`${boldOnly[1]}: ${boldOnly[2]}`);
         }
-      });
-    });
-    return results.sort((a, b) => b.score - a.score).slice(0, 18);
-  }
-
-  function rerender() {
-    const root = document.getElementById('mindmapRoot');
-    if (root) {
-      root.innerHTML = renderInner();
-      bindCanvasEvents();
-      if (window.lucide) window.lucide.createIcons();
-    } else if (window.HUB && typeof window.HUB.render === 'function') {
-      window.HUB.render();
+        continue;
+      }
+      // Short ALL-CAPS or Title Case header ending with ":" (<= 65 chars, no trailing value)
+      if (line.length <= 65 && /:$/.test(line) && !/[.?!]/.test(line)) {
+        pushBranch(line);
+        continue;
+      }
+      // Colon-separated short heading + detail when starting fresh or after many items
+      const colonSplit = line.match(/^([A-Z][A-Za-z0-9\s/&-]{2,42}):\s+(.+)$/);
+      if (colonSplit && (!current || current.children.length >= 6)) {
+        pushBranch(colonSplit[1]);
+        pushLeaf(colonSplit[2]);
+        continue;
+      }
+      // Regular paragraph sentence -> split long paragraphs into concise leaves
+      if (line.length > 220) {
+        const sents = line.split(/(?<=[.!?])\s+/).filter(Boolean);
+        sents.forEach(pushLeaf);
+      } else {
+        pushLeaf(line);
+      }
     }
-  }
 
-  function renderOverviewCanvas() {
-    const db = getDB();
-    const specs = db.specialties || [];
-    const W = 1040, H = 640;
-    const cx = W / 2, cy = H / 2;
-    const rx = 400, ry = 248;
+    // Fallback if a single huge block with no headings produced only 1 branch with many leaves
+    if (branches.length === 1 && branches[0].children.length > 8) {
+      const all = branches[0].children;
+      const chunked = [];
+      const labels = ['Core Principles', 'Clinical Assessment', 'Management & Dosing', 'Monitoring & Follow-Up'];
+      const per = Math.ceil(all.length / Math.min(4, Math.ceil(all.length / 4)));
+      for (let i = 0; i < all.length; i += per) {
+        chunked.push({
+          id: 'b' + chunked.length,
+          title: labels[chunked.length] || `Section ${chunked.length + 1}`,
+          children: all.slice(i, i + per)
+        });
+      }
+      branches.length = 0;
+      chunked.forEach(b => branches.push(b));
+    }
 
-    // Compute radial coordinates for all 19 specialty nodes
-    const positions = {};
-    specs.forEach((s, idx) => {
-      const angle = (idx / specs.length) * Math.PI * 2 - Math.PI / 2;
-      // Slightly stagger radius on alternating nodes so labels never collide
-      const rScale = (idx % 2 === 0) ? 1.0 : 0.84;
-      positions[s.id] = {
-        x: Math.round(cx + Math.cos(angle) * rx * rScale),
-        y: Math.round(cy + Math.sin(angle) * ry * rScale)
+    if (!branches.length) {
+      branches.push({
+        id: 'b0',
+        title: 'Overview',
+        children: ['Paste headings, bullet points, or clinical notes to generate an interactive mind map.']
+      });
+    }
+
+    const finalBranches = branches.slice(0, 14).map((b, idx) => {
+      const tone = classifyBranchTone(b.title, b.children);
+      return {
+        id: 'b' + idx,
+        title: b.title,
+        tone,
+        toneLabel: TONE_LABELS[tone],
+        children: b.children
       };
     });
 
-    // Build cross-specialty dashed links
-    const crossEdges = [];
-    if (ui.showCrossLinks) {
-      const seen = new Set();
-      specs.forEach(s => {
-        const meta = getSpecMeta(s.id);
-        (meta.links || []).forEach(targetId => {
-          if (!positions[targetId]) return;
-          const pair = [s.id, targetId].sort().join('--');
-          if (seen.has(pair)) return;
-          seen.add(pair);
-          const p1 = positions[s.id], p2 = positions[targetId];
-          // Curve gently toward center
-          const mx = (p1.x + p2.x) / 2 * 0.72 + cx * 0.28;
-          const my = (p1.y + p2.y) / 2 * 0.72 + cy * 0.28;
-          crossEdges.push(`<path d="M ${p1.x} ${p1.y} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${p2.x} ${p2.y}" fill="none" stroke="#94a3b8" stroke-opacity="0.32" stroke-width="1.3" stroke-dasharray="4 4" />`);
+    return {
+      title: cleanText(title) || 'Clinical Mind Map',
+      branches: finalBranches
+    };
+  }
+
+  /**
+   * Gather existing Hub notes dynamically for the searchable Hub Note Picker.
+   */
+  function collectHubNotes() {
+    const list = [
+      { key: 'sample:dka', title: DEFAULT_SAMPLE.title, source: DEFAULT_SAMPLE.source, body: DEFAULT_SAMPLE.body }
+    ];
+    try {
+      // 1. Study Notes v356 (includes Dr van Wyk & Intense Registrar Notes)
+      const v356 = window.HUB_STUDY_NOTES_V356;
+      const arr356 = Array.isArray(v356) ? v356 : (v356 && Array.isArray(v356.notes) ? v356.notes : []);
+      arr356.forEach((n, idx) => {
+        if (!n || !n.title) return;
+        const bodyParts = [];
+        if (n.summary) bodyParts.push('# Summary\n' + n.summary);
+        if (Array.isArray(n.sections)) {
+          n.sections.forEach(sec => {
+            bodyParts.push('# ' + (sec.heading || sec.title || 'Section'));
+            if (sec.body) bodyParts.push(sec.body);
+            if (Array.isArray(sec.bullets)) sec.bullets.forEach(b => bodyParts.push('- ' + b));
+            if (Array.isArray(sec.points)) sec.points.forEach(b => bodyParts.push('- ' + b));
+          });
+        }
+        if (n.content) bodyParts.push(n.content);
+        if (n.body) bodyParts.push(n.body);
+        list.push({
+          key: 'v356:' + (n.id || idx),
+          title: n.title,
+          source: n.source || 'Registrar Study Notes',
+          body: bodyParts.join('\n') || n.title
         });
       });
+
+      // 2. HUB_DB.study_notes (Core Library & Dr van Wyk)
+      const dbNotes = (window.HUB_DB && Array.isArray(window.HUB_DB.study_notes)) ? window.HUB_DB.study_notes : [];
+      dbNotes.slice(0, 60).forEach((n, idx) => {
+        if (!n || !n.title) return;
+        const body = n.content || n.summary || n.body || (Array.isArray(n.key_points) ? n.key_points.map(p => '- ' + p).join('\n') : '');
+        list.push({
+          key: 'db:' + (n.id || idx),
+          title: n.title,
+          source: n.source || n.specialty_id || 'Study Library',
+          body: body || n.title
+        });
+      });
+
+      // 3. SA STG 2026 sections (first 40 high-yield)
+      const stgSecs = (window.HUB_STG_2026 && Array.isArray(window.HUB_STG_2026.sections)) ? window.HUB_STG_2026.sections : [];
+      stgSecs.slice(0, 40).forEach((sec, idx) => {
+        if (!sec || !sec.title) return;
+        list.push({
+          key: 'stg:' + (sec.id || idx),
+          title: `SA STG ${sec.section || ''}: ${sec.title}`.trim(),
+          source: 'SA STG & EML 2026',
+          body: sec.content || sec.summary || sec.text || sec.title
+        });
+      });
+    } catch (_) {}
+    return list;
+  }
+
+  function treeToOutlineText(tree) {
+    const lines = [tree.title.toUpperCase(), ''];
+    tree.branches.forEach((b, i) => {
+      lines.push(`${i + 1}. ${b.title} [${b.toneLabel}]`);
+      b.children.forEach(ch => lines.push(`   - ${ch}`));
+      lines.push('');
+    });
+    return lines.join('\n').trim();
+  }
+
+  function exportPng(tree) {
+    if (typeof document === 'undefined') return;
+    try {
+      const width = 1100;
+      const pad = 28;
+      const lineH = 22;
+      const colW = width - pad * 2;
+      // Estimate height
+      let totalH = 110;
+      tree.branches.forEach(b => {
+        totalH += 44 + Math.max(1, b.children.length) * (lineH + 6) + 18;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = Math.min(4800, Math.max(420, totalH));
+      const ctx = canvas.getContext('2d');
+      const isDark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark-mode');
+
+      ctx.fillStyle = isDark ? '#0f172a' : '#f8fafc';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Central Topic Header
+      ctx.fillStyle = '#0f766e';
+      ctx.fillRect(pad, pad, colW, 56);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
+      ctx.fillText(tree.title.slice(0, 82), pad + 18, pad + 35);
+
+      const toneColors = {
+        red:   { bar: '#e11d48', bg: isDark ? '#2c1018' : '#fff1f2', fg: isDark ? '#fecdd3' : '#881337' },
+        amber: { bar: '#d97706', bg: isDark ? '#2a1f0b' : '#fffbeb', fg: isDark ? '#fde68a' : '#78350f' },
+        teal:  { bar: '#0d9488', bg: isDark ? '#0d2b2e' : '#f0fdfa', fg: isDark ? '#99f6e4' : '#115e59' },
+        slate: { bar: '#64748b', bg: isDark ? '#1e293b' : '#ffffff', fg: isDark ? '#e2e8f0' : '#0f172a' }
+      };
+
+      let y = pad + 76;
+      tree.branches.forEach(b => {
+        const pal = toneColors[b.tone] || toneColors.slate;
+        const boxH = 38 + Math.max(1, b.children.length) * (lineH + 4) + 10;
+        ctx.fillStyle = pal.bg;
+        ctx.fillRect(pad, y, colW, boxH);
+        ctx.fillStyle = pal.bar;
+        ctx.fillRect(pad, y, 6, boxH);
+
+        ctx.fillStyle = pal.fg;
+        ctx.font = 'bold 15px system-ui, -apple-system, sans-serif';
+        ctx.fillText(`${b.title}  (${b.toneLabel})`.slice(0, 96), pad + 18, y + 24);
+
+        ctx.fillStyle = isDark ? '#cbd5e1' : '#334155';
+        ctx.font = '13px system-ui, -apple-system, sans-serif';
+        let cy = y + 46;
+        (b.children.length ? b.children : ['—']).forEach(ch => {
+          ctx.fillText(('• ' + ch).slice(0, 118), pad + 26, cy);
+          cy += lineH + 4;
+        });
+        y += boxH + 12;
+      });
+
+      const a = document.createElement('a');
+      a.download = (tree.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48) || 'mindmap') + '.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      if (window.HUB && typeof window.HUB.toast === 'function') window.HUB.toast('Mind Map PNG saved');
+    } catch (_) {
+      if (window.HUB && typeof window.HUB.toast === 'function') window.HUB.toast('PNG export unavailable in this browser');
     }
+  }
 
-    // Build hub-to-specialty primary curves
-    const hubEdges = specs.map(s => {
-      const p = positions[s.id];
-      const meta = getSpecMeta(s.id);
-      return `<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}" stroke="${meta.color}" stroke-opacity="0.28" stroke-width="2" />`;
-    }).join('');
-
-    const q = (ui.query || '').trim().toLowerCase();
-
-    const nodesHtml = specs.map(s => {
-      const p = positions[s.id];
-      const meta = getSpecMeta(s.id);
-      const notes = getNotesForSpec(s.id);
-      const qsCount = (db.questions || []).filter(qq => qq.specialty_id === s.id).length;
-      const isMatch = q.length >= 2 && (
-        s.name.toLowerCase().includes(q) ||
-        notes.all.some(n => (n.title || '').toLowerCase().includes(q) || (n.pages || []).some(pg => (pg.heading || '').toLowerCase().includes(q)))
-      );
-      const dimmed = q.length >= 2 && !isMatch;
-      return `
-        <button type="button"
-          onclick="MINDMAP_MODULE.focusSpecialty('${esc(s.id)}')"
-          style="left:${p.x}px; top:${p.y}px; transform:translate(-50%,-50%); border-color:${isMatch ? '#0d9488' : meta.border}; background:${meta.bg};"
-          class="absolute group px-3 py-2 rounded-2xl border-2 shadow-sm hover:shadow-lg hover:scale-105 transition-all text-left flex items-center gap-2 max-w-[168px] ${isMatch ? 'ring-4 ring-teal-400/50 z-20' : 'z-10'} ${dimmed ? 'opacity-35' : ''}">
-          <img loading="lazy" src="${meta.icon}" alt="" class="w-7 h-7 object-contain shrink-0" />
-          <div class="min-w-0">
-            <div class="text-[11px] font-extrabold leading-tight truncate" style="color:${meta.color}">${esc(meta.short)}</div>
-            <div class="text-[9px] font-bold text-slate-600 mt-0.5">${notes.all.length} notes • ${qsCount} Q</div>
-          </div>
+  function renderTreeBranch(branch) {
+    const isCollapsed = !!state.collapsed[branch.id];
+    const count = branch.children.length;
+    return `
+      <div class="v402-mm-branch v402-mm-tone-${branch.tone}">
+        <button type="button" class="v402-mm-branch-btn" aria-expanded="${!isCollapsed}" onclick="MINDMAP_MODULE.toggleBranch('${branch.id}')">
+          <span class="v402-mm-dot" aria-hidden="true"></span>
+          <span class="v402-mm-branch-title">${esc(branch.title)}</span>
+          <span class="v402-mm-tag">${esc(branch.toneLabel)}</span>
+          <span class="v402-mm-count">${count}</span>
+          <span class="v402-mm-chev" aria-hidden="true">${isCollapsed ? '▸' : '▾'}</span>
         </button>
-      `;
-    }).join('');
-
-    return `
-      <div id="mmCanvasViewport" class="relative w-full h-[640px] rounded-2xl border border-slate-200 bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:22px_22px] bg-slate-50/70 overflow-hidden select-none cursor-grab active:cursor-grabbing">
-        <div id="mmCanvasStage" style="width:${W}px; height:${H}px; transform: translate(${ui.panX}px, ${ui.panY}px) scale(${ui.zoom}); transform-origin: center center;" class="relative mx-auto transition-transform duration-150">
-          <svg width="${W}" height="${H}" class="absolute inset-0 pointer-events-none">
-            ${crossEdges.join('')}
-            ${hubEdges}
-          </svg>
-          <!-- Center Hub Node -->
-          <div style="left:${cx}px; top:${cy}px; transform:translate(-50%,-50%);" class="absolute z-20 w-44 h-44 rounded-full bg-gradient-to-br from-slate-900 via-teal-900 to-slate-900 text-white shadow-xl border-4 border-teal-400/60 flex flex-col items-center justify-center text-center p-3">
-            <img loading="lazy" src="assets/img/illustrations/paed-anatomy-boy.webp" alt="" class="w-12 h-12 object-contain mb-1 bg-white/95 rounded-full p-1 shadow" />
-            <div class="text-xs font-black tracking-tight leading-tight">Paediatrics<br/>Mind Map</div>
-            <div class="text-[10px] text-teal-200 font-semibold mt-0.5">${specs.length} Specialties • Click any node</div>
-          </div>
-          ${nodesHtml}
-        </div>
-        <div class="absolute bottom-3 left-3 px-3 py-1.5 rounded-xl bg-white/90 backdrop-blur border border-slate-200 text-[11px] font-semibold text-slate-600 shadow-sm pointer-events-none">
-          Click any specialty to expand its topics, subtopics &amp; cross-specialty connections • Drag to pan
-        </div>
+        ${!isCollapsed && count ? `
+          <ul class="v402-mm-leaves">
+            ${branch.children.map(leaf => `<li class="v402-mm-leaf">${esc(leaf)}</li>`).join('')}
+          </ul>
+        ` : ''}
       </div>
     `;
   }
 
-  function renderFocusedBranch() {
-    const db = getDB();
-    const spec = (db.specialties || []).find(s => s.id === ui.focusedSpecId) || db.specialties[0];
-    const meta = getSpecMeta(spec.id);
-    const notes = getNotesForSpec(spec.id);
-    const guides = getGuidesForSpec(spec.id);
-    const syllabus = getSyllabusSections(spec.id);
-    const connected = getConnectedSpecialties(spec.id);
-    const specQsCount = (db.questions || []).filter(q => q.specialty_id === spec.id).length;
-
+  function renderOutlineBranch(branch, idx) {
+    const isCollapsed = !!state.collapsed[branch.id];
     return `
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        <!-- Left/Main Interactive Branch Tree -->
-        <div class="${ui.activeReader ? 'xl:col-span-6' : 'xl:col-span-12'} bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px] bg-slate-50/70 rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-5">
-          <!-- Breadcrumb & Root Specialty Node -->
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <button type="button" onclick="MINDMAP_MODULE.backToOverview()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-extrabold text-slate-800 shadow-sm flex items-center gap-1.5">
-              ← Back to Full 19-Specialty Mind Map
-            </button>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="HUB.practiceSpecialty('${esc(spec.id)}')" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Practice ${specQsCount} MCQs</button>
-              <button type="button" onclick="HUB.startQuiz('random20','${esc(spec.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">20-Q Quiz</button>
-            </div>
-          </div>
-
-          <!-- Central Focused Specialty Hub Card -->
-          <div class="rounded-2xl p-4 border-2 shadow-sm flex flex-wrap items-center justify-between gap-3" style="background:${meta.bg}; border-color:${meta.border};">
-            <div class="flex items-center gap-3">
-              <img loading="lazy" src="${meta.icon}" alt="" class="w-14 h-14 object-contain bg-white rounded-2xl p-1.5 shadow-sm border border-slate-200 shrink-0" />
-              <div>
-                <div class="text-[10px] font-extrabold uppercase tracking-wider" style="color:${meta.color}">Focused Specialty Node</div>
-                <h3 class="text-lg font-black text-slate-900">${esc(spec.name)}</h3>
-                <div class="text-xs text-slate-600 font-semibold">${notes.all.length} Study Notes • ${guides.length} Clinical Guides • ${syllabus.length} Syllabus Topics • ${connected.length} Cross-Specialty Links</div>
-              </div>
-            </div>
-            <button type="button" onclick="HUB.generateTopicRevisionDoc('${esc(spec.id)}'); MINDMAP_MODULE.setViewMode('classic');" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-extrabold text-slate-800 shadow-sm">
-              12-Section Synthesis →
-            </button>
-          </div>
-
-          <!-- Level 2: Connected Study Notes & Expandable Subtopic Branches -->
-          <div class="space-y-3 pl-3 sm:pl-5 border-l-4" style="border-color:${meta.color}">
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Study Note Nodes (Click a topic to expand subtopics or open notes)</div>
-
-            ${notes.all.length ? notes.all.map(n => {
-              const isExpanded = ui.expandedNoteId === n.id;
-              const isCross = n.specialty_id !== spec.id;
-              const pages = n.pages || [];
-              return `
-                <div class="relative bg-white rounded-2xl border-2 transition ${isExpanded ? 'border-teal-500 shadow-md' : 'border-slate-200 hover:border-teal-300 shadow-sm'} overflow-hidden">
-                  <div class="p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <button type="button" onclick="MINDMAP_MODULE.toggleNoteBranch('${esc(n.id)}')" class="flex-1 text-left flex items-center gap-2.5 min-w-0">
-                      <span class="w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${isExpanded ? 'bg-teal-700 text-white' : 'bg-teal-50 text-teal-800 border border-teal-200'}">${isExpanded ? '▾' : '▸'}</span>
-                      <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="text-sm font-extrabold text-slate-900">${esc(n.title)}</span>
-                          ${isCross ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">Linked from ${esc((db.specialties.find(x => x.id === n.specialty_id) || {}).name || n.specialty_id)}</span>` : ''}
-                        </div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">${pages.length} subtopic sections • ${esc(n.jurisdiction || 'SA')}</div>
-                      </div>
-                    </button>
-                    <button type="button" onclick="MINDMAP_MODULE.openNotePage('${esc(spec.id)}', '${esc(n.id)}', 1)" class="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shrink-0">
-                      Open Note
-                    </button>
-                  </div>
-
-                  ${isExpanded ? `
-                    <div class="px-4 pb-4 pt-2 bg-teal-50/40 border-t border-teal-100">
-                      <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-800 mb-2">Subtopic Nodes — Click any branch to read immediately</div>
-                      <div class="flex flex-wrap gap-2">
-                        ${pages.map(pg => {
-                          const isActive = ui.activeReader && ui.activeReader.noteId === n.id && ui.activeReader.pageNum === pg.page;
-                          return `
-                            <button type="button" onclick="MINDMAP_MODULE.openNotePage('${esc(spec.id)}', '${esc(n.id)}', ${pg.page})"
-                              class="px-3 py-1.5 rounded-xl text-xs font-bold border transition text-left ${isActive ? 'bg-slate-900 text-white border-slate-900 shadow' : 'bg-white hover:bg-teal-50 text-slate-800 border-teal-200'}">
-                              <span class="opacity-65 mr-1">§${pg.page}</span> ${esc(pg.heading || ('Section ' + pg.page))}
-                            </button>
-                          `;
-                        }).join('')}
-                      </div>
-                    </div>
-                  ` : ''}
-                </div>
-              `;
-            }).join('') : `
-              <div class="p-4 rounded-2xl bg-white border border-slate-200 text-xs text-slate-600">
-                All <b>${specQsCount} MCQs</b> and syllabus sections for <b>${esc(spec.name)}</b> are connected below, along with linked cross-specialty notes and SA STG &amp; EML guidelines.
-              </div>
-            `}
-
-            <!-- Structured Clinical Guides -->
-            ${guides.length ? `
-              <div class="pt-1 space-y-2">
-                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Connected Clinical Guides &amp; Diagrams</div>
-                <div class="flex flex-wrap gap-2">
-                  ${guides.map(g => `
-                    <button type="button" onclick="MINDMAP_MODULE.openClinicalGuide('${esc(spec.id)}', '${esc(g.key)}')" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-extrabold text-indigo-950 flex items-center gap-2 transition">
-                      <span class="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px]">${esc(g.badge)}</span>
-                      <span>${esc(g.title)}</span>
-                    </button>
-                  `).join('')}
-                </div>
-              </div>
-            ` : ''}
-
-            <!-- Syllabus Topic Nodes (Clickable to practice or filter) -->
-            ${syllabus.length ? `
-              <div class="pt-1 space-y-2">
-                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Syllabus Topic Clusters (${syllabus.length})</div>
-                <div class="flex flex-wrap gap-1.5">
-                  ${syllabus.map(sec => `
-                    <button type="button" onclick="HUB.practiceSpecialty('${esc(spec.id)}')" class="px-2.5 py-1 rounded-full bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-xs font-semibold text-slate-700 transition">
-                      ${esc(sec.name)} <span class="text-[10px] font-bold text-teal-700">(${sec.count})</span>
-                    </button>
-                  `).join('')}
-                </div>
-              </div>
-            ` : ''}
-
-            <!-- Cross-Specialty Connections -->
-            ${connected.length ? `
-              <div class="pt-2 border-t border-slate-200/80 space-y-2">
-                <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Cross-Specialty Connections (Click to jump across the map)</div>
-                <div class="flex flex-wrap gap-2">
-                  ${connected.map(cs => {
-                    const cm = getSpecMeta(cs.id);
-                    return `
-                      <button type="button" onclick="MINDMAP_MODULE.focusSpecialty('${esc(cs.id)}')"
-                        style="background:${cm.bg}; border-color:${cm.border}; color:${cm.color};"
-                        class="px-3 py-1.5 rounded-xl border text-xs font-extrabold hover:shadow-md transition flex items-center gap-1.5">
-                        <span>⇄</span>
-                        <span>${esc(cs.name)}</span>
-                      </button>
-                    `;
-                  }).join('')}
-                </div>
-              </div>
-            ` : ''}
-
-            <!-- Connected SA STG & EML Guidelines -->
-            ${window.STG_MODULE && typeof window.STG_MODULE.renderStgLinksForSpecialty === 'function' ? window.STG_MODULE.renderStgLinksForSpecialty(spec.id) : ''}
-          </div>
-        </div>
-
-        <!-- Right Slide-In Study Note Reader -->
-        ${ui.activeReader ? renderReaderPanel() : ''}
+      <div class="v402-mm-outline-sec v402-mm-tone-${branch.tone}">
+        <button type="button" class="v402-mm-outline-head" aria-expanded="${!isCollapsed}" onclick="MINDMAP_MODULE.toggleBranch('${branch.id}')">
+          <span>${idx + 1}. ${esc(branch.title)}</span>
+          <span class="v402-mm-tag">${esc(branch.toneLabel)}</span>
+        </button>
+        ${!isCollapsed ? `
+          <ul class="v402-mm-outline-list">
+            ${branch.children.map(leaf => `<li>${esc(leaf)}</li>`).join('')}
+          </ul>
+        ` : ''}
       </div>
     `;
-  }
-
-  function renderReaderPanel() {
-    const db = getDB();
-    const r = ui.activeReader;
-    if (!r) return '';
-
-    if (r.type === 'note') {
-      const note = (db.study_notes || []).find(n => n.id === r.noteId);
-      if (!note) return '';
-      const pages = note.pages || [];
-      const pg = pages.find(p => p.page === r.pageNum) || pages[0];
-      const pgIdx = pages.indexOf(pg);
-      const prevPg = pgIdx > 0 ? pages[pgIdx - 1] : null;
-      const nextPg = pgIdx < pages.length - 1 ? pages[pgIdx + 1] : null;
-      const formattedBody = (window.HUB && typeof window.HUB.formatStudyNotes === 'function')
-        ? window.HUB.formatStudyNotes(pg.content)
-        : `<div class="whitespace-pre-line text-sm text-slate-700 leading-relaxed">${esc(pg.content)}</div>`;
-
-      return `
-        <div class="xl:col-span-6 bg-white rounded-2xl border-2 border-teal-500 shadow-lg overflow-hidden flex flex-col max-h-[82vh]">
-          <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
-            <div class="min-w-0">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-300">${esc(note.title)} • Section ${pg.page} of ${pages.length}</div>
-              <h4 class="text-sm font-extrabold truncate mt-0.5">${esc(pg.heading || ('Section ' + pg.page))}</h4>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="HUB.toggleBookmark('${esc(note.id)}','note')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">☆ Save</button>
-              <button type="button" onclick="MINDMAP_MODULE.closeReader()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold">✕ Close</button>
-            </div>
-          </div>
-
-          <!-- Subtopic Quick Switcher Bar -->
-          <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0 text-xs">
-            <button type="button" ${prevPg ? `onclick="MINDMAP_MODULE.openNotePage('${esc(r.specId)}','${esc(note.id)}',${prevPg.page})"` : 'disabled'} class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold ${prevPg ? 'hover:bg-slate-100 text-slate-800' : 'opacity-40 cursor-not-allowed'}">← Prev Section</button>
-            <span class="font-bold text-slate-600">Section ${pg.page} / ${pages.length}</span>
-            <button type="button" ${nextPg ? `onclick="MINDMAP_MODULE.openNotePage('${esc(r.specId)}','${esc(note.id)}',${nextPg.page})"` : 'disabled'} class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold ${nextPg ? 'hover:bg-slate-100 text-slate-800' : 'opacity-40 cursor-not-allowed'}">Next Section →</button>
-          </div>
-
-          <div class="p-5 overflow-y-auto flex-1">
-            ${formattedBody}
-          </div>
-        </div>
-      `;
-    }
-
-    if (r.type === 'guide') {
-      const cg = window.HUB_CLINICAL_GUIDES || {};
-      const g = cg[r.guideKey];
-      if (!g) return '';
-      const secs = g.sections || g.modules || [];
-      return `
-        <div class="xl:col-span-6 bg-white rounded-2xl border-2 border-indigo-500 shadow-lg overflow-hidden flex flex-col max-h-[82vh]">
-          <div class="px-4 py-3.5 bg-indigo-950 text-white flex items-center justify-between gap-2 shrink-0">
-            <div class="min-w-0">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-300">Connected Clinical Guide</div>
-              <h4 class="text-sm font-extrabold truncate mt-0.5">${esc(g.title || r.guideKey)}</h4>
-            </div>
-            <button type="button" onclick="MINDMAP_MODULE.closeReader()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold shrink-0">✕ Close</button>
-          </div>
-          <div class="p-5 overflow-y-auto flex-1 space-y-4">
-            ${g.subtitle ? `<p class="text-xs font-semibold text-slate-600">${esc(g.subtitle)}</p>` : ''}
-            ${secs.map(s => `
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <div class="text-xs font-extrabold text-indigo-900">${esc(s.heading || s.title || '')}</div>
-                ${Array.isArray(s.bullets) ? `<ul class="list-disc pl-4 space-y-1 text-xs text-slate-700 leading-relaxed">${s.bullets.map(b => `<li>${esc(b)}</li>`).join('')}</ul>` :
-                  (s.body ? `<div class="text-xs text-slate-700 leading-relaxed">${(window.HUB && window.HUB.formatStudyNotes) ? window.HUB.formatStudyNotes(s.body) : esc(s.body)}</div>` : '')}
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    return '';
-  }
-
-  function renderInner() {
-    const searchHits = searchMindMap(ui.query);
-    return `
-      <div class="space-y-4">
-        <!-- Top Mind Map Toolbar -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
-              <img loading="lazy" src="assets/img/illustrations/paed-anatomy-boy.webp" alt="" class="w-10 h-10 object-contain bg-teal-50 rounded-xl p-1 border border-teal-200 shrink-0" />
-              <div>
-                <h2 class="text-lg sm:text-xl font-black text-slate-900">Interactive Paediatric Study Mind Map</h2>
-                <p class="text-xs text-slate-500">Explore all 19 specialties visually — click any node to expand subtopics, open full study notes &amp; jump across connected topics</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button type="button" onclick="MINDMAP_MODULE.setViewMode('mindmap')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${ui.viewMode === 'mindmap' ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">Mind Map</button>
-              <button type="button" onclick="MINDMAP_MODULE.setViewMode('classic')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${ui.viewMode === 'classic' ? 'bg-teal-700 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">Classic Notes View</button>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <input id="mmSearchInput" type="search" value="${esc(ui.query)}" oninput="MINDMAP_MODULE.setQuery(this.value)" placeholder="Search any specialty, condition, study note, or subtopic (e.g. jaundice, DKA, TOF, meningitis, asthma)..." class="flex-1 min-w-[220px] px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white text-xs font-medium focus:outline-none focus:ring-2 focus:ring-teal-500" />
-            ${!ui.focusedSpecId ? `
-              <button type="button" onclick="MINDMAP_MODULE.zoomIn()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700" title="Zoom in">+</button>
-              <button type="button" onclick="MINDMAP_MODULE.zoomOut()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700" title="Zoom out">−</button>
-              <button type="button" onclick="MINDMAP_MODULE.resetView()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Reset</button>
-              <button type="button" onclick="MINDMAP_MODULE.toggleCrossLinks()" class="px-3 py-2 rounded-xl border text-xs font-bold ${ui.showCrossLinks ? 'bg-teal-50 border-teal-300 text-teal-800' : 'bg-white border-slate-300 text-slate-600'}">${ui.showCrossLinks ? 'Links: ON' : 'Links: OFF'}</button>
-            ` : ''}
-          </div>
-
-          ${searchHits && searchHits.length ? `
-            <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2">
-              <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-800">Matching Mind Map Nodes (${searchHits.length}) — Click to jump</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${searchHits.map(h => `
-                  <button type="button" onclick="${h.type === 'specialty' ? `MINDMAP_MODULE.focusSpecialty('${esc(h.specId)}')` : `MINDMAP_MODULE.openNotePage('${esc(h.specId)}','${esc(h.noteId)}',${h.pageNum || 1})`}"
-                    class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-teal-100 border border-teal-200 text-left transition">
-                    <div class="text-xs font-bold text-slate-900">${esc(h.title)}</div>
-                    <div class="text-[10px] text-slate-500">${esc(h.sub)}</div>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          ` : (ui.query.trim().length >= 2 ? `<div class="text-xs text-slate-500">No matching nodes found for "${esc(ui.query)}".</div>` : '')}
-        </div>
-
-        <!-- Mind Map Canvas OR Focused Branch -->
-        ${ui.focusedSpecId ? renderFocusedBranch() : renderOverviewCanvas()}
-      </div>
-    `;
-  }
-
-  function bindCanvasEvents() {
-    const vp = document.getElementById('mmCanvasViewport');
-    if (!vp) return;
-    vp.onmousedown = (e) => {
-      if (e.target.closest('button')) return;
-      dragState = { active: true, startX: e.clientX, startY: e.clientY, origX: ui.panX, origY: ui.panY };
-    };
-    window.onmousemove = (e) => {
-      if (!dragState.active) return;
-      ui.panX = dragState.origX + (e.clientX - dragState.startX);
-      ui.panY = dragState.origY + (e.clientY - dragState.startY);
-      const st = document.getElementById('mmCanvasStage');
-      if (st) st.style.transform = `translate(${ui.panX}px, ${ui.panY}px) scale(${ui.zoom})`;
-    };
-    window.onmouseup = () => { dragState.active = false; };
   }
 
   function renderView() {
-    setTimeout(bindCanvasEvents, 30);
-    return `<div id="mindmapRoot">${renderInner()}</div>`;
+    const notes = collectHubNotes();
+    const q = state.searchQuery.trim().toLowerCase();
+    const filteredNotes = q
+      ? notes.filter(n => (n.title + ' ' + n.source).toLowerCase().includes(q))
+      : notes;
+
+    const tree = parseNoteToTree(state.currentTitle, state.currentBody);
+
+    return `
+      <div class="v402-mm-root space-y-4">
+        <!-- Header -->
+        <div class="v37-card v40-card-pad">
+          <div class="v40-card-head">
+            <div class="v40-min0">
+              <div class="v40-eyebrow">Visual Mind Maps · 100% Offline Engine</div>
+              <h1 class="v40-title">Any Note → Interactive Mind Map</h1>
+              <p class="v40-subtitle">Convert any hub study note or pasted bullet list into a color-coded, collapsible clinical tree.</p>
+            </div>
+          </div>
+
+          <!-- Source Mode Tabs: Hub Note Picker | Paste Any Note -->
+          <div class="v402-mm-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected="${state.activeTab === 'hub'}" onclick="MINDMAP_MODULE.setTab('hub')" class="v402-mm-tab ${state.activeTab === 'hub' ? 'is-active' : ''}">Hub Note Picker (${notes.length})</button>
+            <button type="button" role="tab" aria-selected="${state.activeTab === 'paste'}" onclick="MINDMAP_MODULE.setTab('paste')" class="v402-mm-tab ${state.activeTab === 'paste' ? 'is-active' : ''}">Paste Any Note</button>
+          </div>
+
+          ${state.activeTab === 'hub' ? `
+            <div class="v402-mm-picker">
+              <input type="text" placeholder="Filter hub notes (e.g. DKA, Van Wyk, STG, asthma, jaundice…)" value="${esc(state.searchQuery)}" oninput="MINDMAP_MODULE.setSearch(this.value)" class="v402-mm-input" />
+              <select aria-label="Select a hub study note" onchange="MINDMAP_MODULE.selectHubNote(this.value)" class="v402-mm-select">
+                ${filteredNotes.slice(0, 80).map(n => `<option value="${esc(n.key)}" ${n.key === state.selectedNoteKey ? 'selected' : ''}>${esc(n.title)} — ${esc(n.source)}</option>`).join('')}
+              </select>
+            </div>
+          ` : `
+            <div class="v402-mm-paste">
+              <input id="mmPasteTitle" type="text" placeholder="Central topic title (e.g. Acute Severe Asthma)" value="${esc(state.pasteTitle)}" oninput="MINDMAP_MODULE.setPasteField('pasteTitle', this.value)" class="v402-mm-input" />
+              <textarea id="mmPasteBody" rows="6" placeholder="# Red Flags&#10;- Silent chest, cyanosis, exhaustion&#10;# Management&#10;- Salbutamol nebulisation back-to-back&#10;- Prednisone 2 mg/kg PO stat" oninput="MINDMAP_MODULE.setPasteField('pasteText', this.value)" class="v402-mm-textarea">${esc(state.pasteText)}</textarea>
+              <div class="v40-row-wrap">
+                <button type="button" onclick="MINDMAP_MODULE.generateFromPaste()" class="v402-mm-btn-primary">Generate Mind Map</button>
+                <button type="button" onclick="MINDMAP_MODULE.loadSample()" class="v402-mm-btn-ghost">Load DKA Sample</button>
+              </div>
+            </div>
+          `}
+        </div>
+
+        <!-- Toolbar -->
+        <div class="v402-mm-toolbar">
+          <div class="v402-mm-seg" role="group" aria-label="View mode">
+            <button type="button" onclick="MINDMAP_MODULE.setDisplayMode('tree')" class="v402-mm-seg-btn ${state.displayMode === 'tree' ? 'is-active' : ''}">Tree</button>
+            <button type="button" onclick="MINDMAP_MODULE.setDisplayMode('outline')" class="v402-mm-seg-btn ${state.displayMode === 'outline' ? 'is-active' : ''}">Outline</button>
+          </div>
+          <div class="v40-row-wrap">
+            <button type="button" onclick="MINDMAP_MODULE.expandAll()" class="v402-mm-btn-ghost">Expand All</button>
+            <button type="button" onclick="MINDMAP_MODULE.collapseAll()" class="v402-mm-btn-ghost">Collapse All</button>
+            <button type="button" onclick="MINDMAP_MODULE.copyOutline()" class="v402-mm-btn-ghost">Copy Outline</button>
+            <button type="button" onclick="MINDMAP_MODULE.savePng()" class="v402-mm-btn-ghost">Save PNG</button>
+          </div>
+        </div>
+
+        <!-- Color Legend -->
+        <div class="v402-mm-legend">
+          <span class="v402-mm-leg v402-mm-tone-red">● Red Flags / Emergency</span>
+          <span class="v402-mm-leg v402-mm-tone-amber">● Caution / Monitor</span>
+          <span class="v402-mm-leg v402-mm-tone-teal">● Management / Ix</span>
+          <span class="v402-mm-leg v402-mm-tone-slate">● Overview / Core</span>
+        </div>
+
+        <!-- Rendered Mind Map -->
+        <div class="v37-card v40-card-pad v402-mm-canvas">
+          <div class="v402-mm-center">
+            <div class="v402-mm-center-title">${esc(tree.title)}</div>
+            ${state.currentSource ? `<div class="v402-mm-center-src">${esc(state.currentSource)} · ${tree.branches.length} branches</div>` : ''}
+          </div>
+
+          ${state.displayMode === 'tree' ? `
+            <div class="v402-mm-tree">
+              ${tree.branches.map(renderTreeBranch).join('')}
+            </div>
+          ` : `
+            <div class="v402-mm-outline">
+              ${tree.branches.map((b, i) => renderOutlineBranch(b, i)).join('')}
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+  }
+
+  function rerender() {
+    if (window.HUB && typeof window.HUB.renderCurrentView === 'function') {
+      window.HUB.renderCurrentView();
+    } else {
+      const root = typeof document !== 'undefined' && document.getElementById('viewRoot');
+      if (root) root.innerHTML = renderView();
+    }
+  }
+
+  function openFromNote(title, body, sourceLabel) {
+    state.currentTitle = String(title || 'Clinical Note').trim();
+    state.currentBody = String(body || '').trim() || state.currentTitle;
+    state.currentSource = String(sourceLabel || 'Study Note').trim();
+    state.activeTab = 'hub';
+    state.collapsed = {};
+    if (window.COCKPIT_V37 && typeof window.COCKPIT_V37.openView === 'function') {
+      window.COCKPIT_V37.openView('mindmap');
+    } else if (window.HUB && typeof window.HUB.navigate === 'function') {
+      window.HUB.navigate('mindmap');
+    } else {
+      rerender();
+    }
+  }
+
+  function openFromDom(title, selector, sourceLabel) {
+    let body = '';
+    if (typeof document !== 'undefined') {
+      const el = selector ? document.querySelector(selector) : document.getElementById('viewRoot');
+      if (el) body = el.innerHTML || el.textContent || '';
+    }
+    openFromNote(title || 'Study Note', body, sourceLabel || 'Study Library');
   }
 
   window.MINDMAP_MODULE = {
     renderView,
-    getViewMode() { return ui.viewMode; },
-    setViewMode(mode) {
-      ui.viewMode = mode;
-      if (window.HUB && typeof window.HUB.render === 'function') window.HUB.render();
-      else rerender();
+    parseNoteToTree,
+    openFromNote,
+    openFromDom,
+    getViewMode() { return state.viewMode; },
+    setViewMode(mode, silent) {
+      state.viewMode = (mode === 'mindmap') ? 'mindmap' : 'classic';
+      if (!silent) rerender();
     },
-    setQuery(val) {
-      ui.query = val;
-      rerender();
-      const el = document.getElementById('mmSearchInput');
-      if (el) { el.focus(); el.setSelectionRange(val.length, val.length); }
-    },
-    focusSpecialty(specId) {
-      ui.focusedSpecId = specId;
-      const notes = getNotesForSpec(specId).all;
-      ui.expandedNoteId = notes.length ? notes[0].id : null;
-      ui.activeReader = null;
-      rerender();
-    },
-    backToOverview() {
-      ui.focusedSpecId = null;
-      ui.expandedNoteId = null;
-      ui.activeReader = null;
+    setTab(t) { state.activeTab = (t === 'paste') ? 'paste' : 'hub'; rerender(); },
+    setDisplayMode(m) { state.displayMode = (m === 'outline') ? 'outline' : 'tree'; rerender(); },
+    setSearch(q) { state.searchQuery = String(q || ''); rerender(); },
+    selectHubNote(key) {
+      const notes = collectHubNotes();
+      const found = notes.find(n => n.key === key);
+      if (!found) return;
+      state.selectedNoteKey = found.key;
+      state.currentTitle = found.title;
+      state.currentSource = found.source;
+      state.currentBody = found.body;
+      state.collapsed = {};
       rerender();
     },
-    toggleNoteBranch(noteId) {
-      ui.expandedNoteId = (ui.expandedNoteId === noteId) ? null : noteId;
+    setPasteField(k, v) { state[k] = String(v || ''); },
+    generateFromPaste() {
+      const titleEl = typeof document !== 'undefined' && document.getElementById('mmPasteTitle');
+      const bodyEl = typeof document !== 'undefined' && document.getElementById('mmPasteBody');
+      const t = (titleEl ? titleEl.value : state.pasteTitle).trim() || 'Custom Clinical Mind Map';
+      const b = (bodyEl ? bodyEl.value : state.pasteText).trim();
+      if (!b) {
+        if (window.HUB && typeof window.HUB.toast === 'function') window.HUB.toast('Paste note text or bullet points first');
+        return;
+      }
+      state.pasteTitle = t;
+      state.pasteText = b;
+      state.currentTitle = t;
+      state.currentSource = 'Custom Pasted Note';
+      state.currentBody = b;
+      state.collapsed = {};
       rerender();
     },
-    openNotePage(specId, noteId, pageNum) {
-      ui.focusedSpecId = specId;
-      ui.expandedNoteId = noteId;
-      ui.activeReader = { type: 'note', specId, noteId, pageNum: pageNum || 1 };
+    loadSample() {
+      state.selectedNoteKey = 'sample:dka';
+      state.currentTitle = DEFAULT_SAMPLE.title;
+      state.currentSource = DEFAULT_SAMPLE.source;
+      state.currentBody = DEFAULT_SAMPLE.body;
+      state.pasteTitle = DEFAULT_SAMPLE.title;
+      state.pasteText = DEFAULT_SAMPLE.body;
+      state.collapsed = {};
       rerender();
     },
-    openClinicalGuide(specId, guideKey) {
-      ui.focusedSpecId = specId;
-      ui.activeReader = { type: 'guide', specId, guideKey };
+    toggleBranch(id) { state.collapsed[id] = !state.collapsed[id]; rerender(); },
+    expandAll() { state.collapsed = {}; rerender(); },
+    collapseAll() {
+      const tree = parseNoteToTree(state.currentTitle, state.currentBody);
+      state.collapsed = {};
+      tree.branches.forEach(b => { state.collapsed[b.id] = true; });
       rerender();
     },
-    closeReader() {
-      ui.activeReader = null;
-      rerender();
+    copyOutline() {
+      const tree = parseNoteToTree(state.currentTitle, state.currentBody);
+      const txt = treeToOutlineText(tree);
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => {
+          if (window.HUB && typeof window.HUB.toast === 'function') window.HUB.toast('Outline copied to clipboard');
+        }).catch(() => {});
+      }
+      return txt;
     },
-    zoomIn() { ui.zoom = Math.min(1.5, +(ui.zoom + 0.12).toFixed(2)); rerender(); },
-    zoomOut() { ui.zoom = Math.max(0.65, +(ui.zoom - 0.12).toFixed(2)); rerender(); },
-    resetView() { ui.zoom = 1; ui.panX = 0; ui.panY = 0; rerender(); },
-    toggleCrossLinks() { ui.showCrossLinks = !ui.showCrossLinks; rerender(); }
+    savePng() {
+      const tree = parseNoteToTree(state.currentTitle, state.currentBody);
+      exportPng(tree);
+    }
   };
 })();

@@ -1126,6 +1126,7 @@
                     ${activeSec.icd10 ? `<span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-mono font-bold">ICD-10: ${esc(activeSec.icd10)}</span>` : ''}
                   </div>
                   <h3 class="text-lg font-extrabold text-slate-900">${esc(activeSec.title)}</h3>
+                <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom(document.querySelector('#viewRoot h3')?.textContent || 'SA STG Section', '#viewRoot', 'SA STG & EML 2026')" class="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">View as Mind Map</button>
                   <p class="text-xs text-slate-500">Chapter ${activeSec.chapterNum}: ${esc(activeSec.chapterTitle)} • Official NDoH Paediatric STG &amp; EML (July 2026)</p>
                 </div>
                 <button type="button" onclick="STG_MODULE.toggleBookmark('section','${esc(activeSec.id)}','Sec ${esc(activeSec.sectionNum)}: ${esc(activeSec.title)}','STG p. ${esc(activeSec.stgPageStart)} (PDF p. ${activeSec.pdfPageStart})')" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${bm ? 'bg-amber-50 border-amber-400 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'}">

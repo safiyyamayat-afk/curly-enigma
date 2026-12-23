@@ -161,7 +161,7 @@
     let body = '';
     const wtChk = reqWt(wt);
     if (!wtChk.valid && ['organophosphate', 'paracetamol', 'blood'].includes(state.activeTab)) {
-      body = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(wtChk.error)}</div>`;
+      body = `${(window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock) ? window.HUB_CALC.renderInlineWeightUnlock({ id: "TOX_BLOOD_MODULE_unlock", title: "Enter Weight to Unlock Toxicology & Blood Doses", error: wtChk.error, value: state.weightKg, onSubmit: "TOX_BLOOD_MODULE.setWeight(this.value)" }) : esc(wtChk.error)}`;
     } else if (state.activeTab === 'organophosphate') {
       const atr = calcAtropineStart(wt);
       const totalGiven = r2(state.atropineDosesMg.reduce((a, b) => a + b, 0));

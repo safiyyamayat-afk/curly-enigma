@@ -287,13 +287,19 @@
 
     let tabBody = '';
     if (!c.valid) {
-      tabBody = `
-        <div class="p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 space-y-2 shadow-sm">
-          <div class="text-sm font-extrabold">⚠ Enter Patient Weight to Unlock Resuscitation &amp; Infusion Calculations</div>
-          <div class="text-xs font-semibold">${esc(c.error)}</div>
-          <div class="text-[11px] text-amber-900">No silent default weight is assumed on the Crash Card. Enter weight (0.4–130 kg) above to display defibrillation joules, adrenaline volumes, airway sizing, and 50 mL syringe-driver recipes.</div>
-        </div>
-      `;
+      tabBody = (window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock)
+        ? window.HUB_CALC.renderInlineWeightUnlock({
+            id: 'ccUnlock',
+            title: 'Enter Patient Weight to Unlock Resuscitation & Infusion Calculations',
+            error: c.error,
+            value: state.weightKg,
+            onSubmit: 'CRASH_CARD_MODULE.setWeight(this.value)',
+            showAge: true,
+            ageValue: state.ageYears,
+            ageUnit: 'y',
+            onAgeChange: 'CRASH_CARD_MODULE.setAgeFromUnlock(this.value, this.unit)'
+          })
+        : `<div class="p-5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs font-bold">${esc(c.error)}</div>`;
     } else if (state.activeTab === 'arrest') {
       tabBody = `
         <div class="space-y-4">
@@ -564,6 +570,11 @@
     setTab(t) { state.activeTab = t; rerender(); },
     setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
     setAge(a, opts) { state.ageYears = String(a || ''); if (!opts || !opts.silent) rerender(); },
+    setAgeFromUnlock(val, unit) {
+      const n = window.HUB_CALC ? window.HUB_CALC.safeNum(val) : parseFloat(String(val || '').replace(',', '.'));
+      if (!isFinite(n) || n < 0) return;
+      state.ageYears = String(unit === 'mo' ? +(n / 12).toFixed(2) : n);
+    },
     resetFromPatient() { state.weightKg = ''; state.ageYears = ''; }
   };
 })();

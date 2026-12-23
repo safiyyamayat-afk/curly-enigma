@@ -105,7 +105,7 @@
           `).join('')}
         </div>
 
-        ${sc && !sc.valid ? `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(sc.error)}</div>` : (sc ? `
+        ${sc && !sc.valid ? `${(window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock) ? window.HUB_CALC.renderInlineWeightUnlock({ id: "ABX_STEWARDSHIP_MODULE_unlock", title: "Enter Weight to Unlock Empiric Sepsis Doses", error: sc.error, value: state.weightKg, onSubmit: "ABX_STEWARDSHIP_MODULE.setWeight(this.value)" }) : esc(sc.error)}` : (sc ? `
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div>

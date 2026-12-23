@@ -8370,6 +8370,7 @@ create policy "Users manage own progress only"
                 <button type="button" onclick="HUB.toggleNelsonRecall()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition border ${nelsonRecallMode ? 'bg-amber-400 text-slate-950 border-amber-300 shadow' : 'bg-white/10 hover:bg-white/20 text-white border-white/20'} min-h-[44px]">
                   ${nelsonRecallMode ? 'Active Recall: ON (Click Blurred Terms)' : 'Active Recall Blur: OFF'}
                 </button>
+                <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom('Nelson: ' + (document.querySelector('#viewRoot h2, #viewRoot h3')?.textContent || 'Chapter'), '#viewRoot', 'Nelson’s Essentials')" class="px-3 py-1.5 min-h-[44px] rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow">View as Mind Map</button>
                 <button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold shadow min-h-[44px]">Section ${activeSec.secNum} Quiz</button>
               </div>
             </div>
@@ -11063,6 +11064,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'growth-detective') root.innerHTML = (window.GROWTH_DETECTIVE_MODULE ? window.GROWTH_DETECTIVE_MODULE.renderView() : '');
       else if (currentView === 'bedside-scores') root.innerHTML = (window.BEDSIDE_SCORES_MODULE ? window.BEDSIDE_SCORES_MODULE.renderView() : '');
       else if (currentView === 'biostats-ebm') root.innerHTML = (window.BIOSTATS_EBM_MODULE ? window.BIOSTATS_EBM_MODULE.renderView() : '');
+      else if (currentView === 'mindmap') root.innerHTML = (window.MINDMAP_MODULE ? window.MINDMAP_MODULE.renderView() : '');
       else if (currentView === 'wits-mmed') {
         if (window.WITS_MMED_MODULE && typeof window.WITS_MMED_MODULE.renderView === 'function') {
           root.innerHTML = window.WITS_MMED_MODULE.renderView();

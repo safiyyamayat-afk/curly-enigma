@@ -160,7 +160,7 @@
     let body = '';
 
     if (!d.valid && ['burns', 'nai-pep', 'arf-kawasaki', 'pain-sedation'].includes(state.activeTab)) {
-      body = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(d.error)}</div>`;
+      body = `${(window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock) ? window.HUB_CALC.renderInlineWeightUnlock({ id: "PAED_PROTOCOLS_MODULE_unlock", title: "Enter Weight to Unlock Burns & Protocol Doses", error: d.error, value: state.weightKg, onSubmit: "PAED_PROTOCOLS_MODULE.setField('weightKg', this.value)" }) : esc(d.error)}`;
     } else if (state.activeTab === 'burns') {
       const band = data.burns.lundBrowderAgeBands.find(b => b.id === state.burnAgeBand) || data.burns.lundBrowderAgeBands[1];
       const b = calcBurnsParkland(state);

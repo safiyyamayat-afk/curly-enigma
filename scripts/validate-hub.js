@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '40.1'"), 'HUB_CONFIG version 37.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v40.1'"), 'sw.js CACHE_VERSION matches mayat-hub-v40.1');
+assert(indexHtml.includes("version: '40.2'"), 'HUB_CONFIG version 37.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v40.2'"), 'sw.js CACHE_VERSION matches mayat-hub-v40.2');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -730,8 +730,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=40.1') && idxHtml2.includes('ventilator-module.js?v=40.1'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
-assert(swJs2.includes('mayat-hub-v40.1') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v40.1 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=40.2') && idxHtml2.includes('ventilator-module.js?v=40.2'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
+assert(swJs2.includes('mayat-hub-v40.2') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v40.2 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -834,7 +834,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('v40.1') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('v40.2') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -924,7 +924,7 @@ assert(typeof TBHIV_M.openMissedQueue === 'function' && typeof TBHIV_M.openDueFl
 
 // === v29.0: @Home | @Work Split, Persistent Ward Beds, Claude Vision, T1->T2 Scan Handoff, Copy Ward Order, SW Banner ===
 assert(!idxHtml2.includes('welcomeNoteModal') && !idxHtml2.includes('to-my-n.webp') && !idxHtml2.includes('Note for N.'), 'Removed To my N. popup and footer trigger completely');
-assert(!idxHtml2.includes('modeGateModal') && !appJs2.includes('modeGateModal'), 'v40.1: Startup @Home/@Work modal completely removed from index.html and app.js');
+assert(!idxHtml2.includes('modeGateModal') && !appJs2.includes('modeGateModal'), 'v40.2: Startup @Home/@Work modal completely removed from index.html and app.js');
 assert(fs.existsSync(path.join(ROOT, 'assets/img/mode-home.webp')) && fs.existsSync(path.join(ROOT, 'assets/img/mode-work.webp')), 'mode-home.webp and mode-work.webp exist on disk');
 assert(idxHtml2.includes('swUpdateBanner') && appJs2.includes('updatefound'), 'iOS Service Worker update banner wired in index.html & app.js');
 
@@ -1071,7 +1071,7 @@ const fc2Specs = new Set(fc2Bank.mcqs.map(q => q.specialty_id));
 assert(fc2Specs.size === 19, 'v35.5 FC Paed Part II Intense bank covers all 19 Hub specialties');
 const fc2Bad = fc2Bank.mcqs.filter(q => !q.stem || !Array.isArray(q.options) || q.options.length !== 4 || q.options.filter(o => o.is_correct).length !== 1 || !q.explanation_correct || !q.examiner_pearl);
 assert(fc2Bad.length === 0, 'v35.5 FC Paed Part II Intense bank: zero malformed questions (4 options, 1 correct, rationale + Examiner Pearl)');
-assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=40.1') && swJs.includes('hub-fc-paed-part2-intense.js?v=40.1'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
+assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=40.2') && swJs.includes('hub-fc-paed-part2-intense.js?v=40.2'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
 assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('HUB_FC_PAED_PART2_INTENSE'), 'v35.5 ux-v33-upgrade.js merges HUB_FC_PAED_PART2_INTENSE into HUB_DB.questions');
 assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('_shuffledV355') && fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes("question_tier = 'exam_prep'"), 'v35.5 ux-v33-upgrade.js tags practice vs exam_prep and randomises merged questions');
 assert(appJs2.includes("quizTier: 'practice'") && appJs2.includes("examTier: 'exam_prep'") && appJs2.includes('shuffleMcqBank()'), 'v35.5 app.js separates Practice Questions vs Exam Prep tracks with live randomisation');
@@ -1114,7 +1114,7 @@ const sn356List = sn356Ctx.window.HUB_STUDY_NOTES_V356;
 assert(Array.isArray(sn356List) && sn356List.length === 9, 'v36.0 Intense Registrar Study Notes loads all 9 requested specialties');
 const sn356Expected = ['rheumatology','psychiatry','picu','surgery','infectious-diseases','nephrology','allergy-immunology','neurodevelopment','haematology-oncology'];
 assert(sn356Expected.every(sp => sn356List.some(n => n.specialty_id === sp && Array.isArray(n.pages) && n.pages.length >= 4)), 'v36.0 Study Notes cover all 9 target specialties with >=4 pages each');
-assert(indexHtml.includes('hub-study-notes-v356.js?v=40.1') && swJs.includes('hub-study-notes-v356.js?v=40.1'), 'v36.0 Study Notes wired into index.html and sw.js');
+assert(indexHtml.includes('hub-study-notes-v356.js?v=40.2') && swJs.includes('hub-study-notes-v356.js?v=40.2'), 'v36.0 Study Notes wired into index.html and sw.js');
 
 
 // === JULY 2026 SA PAEDIATRIC STG & EML CONFORMANCE CHECKS ===
@@ -1149,7 +1149,7 @@ try {
   assert(phc.appendix2_respiratory_devices.spacerAges.length === 4 && phc.appendix2_respiratory_devices.techniques.length === 5, 'v36.1 PHC App II includes 4 spacer age groups and 5 inhaler technique checklists');
   assert(phc.appendix4_paediatric_dosing.drugs.length === 31 && phc.appendix4_paediatric_dosing.annexureA_arvChart.bands.length === 8, 'v36.1 PHC App IV includes all 31 standardised paediatric drug tables + 8 Annexure A ARV weight bands');
   assert(phc.appendix5_comparative_doses.icsAdultsAdolescents.length === 8 && phc.appendix5_comparative_doses.statins.length === 4, 'v36.1 PHC App V includes 8 ICS (>=12 yr) rows and 4 Statin/PI-ARV rows');
-  assert(indexHtml.includes('hub-phc-appendices-2026.js?v=40.1') && swJs.includes('hub-phc-appendices-2026.js?v=40.1'), 'v36.1 PHC Appendices script wired into index.html and sw.js');
+  assert(indexHtml.includes('hub-phc-appendices-2026.js?v=40.2') && swJs.includes('hub-phc-appendices-2026.js?v=40.2'), 'v36.1 PHC Appendices script wired into index.html and sw.js');
   const stgModCode = fs.readFileSync(path.join(ROOT, 'assets/js/stg-module.js'), 'utf8');
   assert(stgModCode.includes('renderPhcApp4Interactive') && stgModCode.includes('renderPhcApp1Interactive') && stgModCode.includes('openPhcAppendix'), 'v36.1 STG module exposes interactive PHC Appendices I, II, IV, V views');
   const dcModCode = fs.readFileSync(path.join(ROOT, 'assets/js/dosing-calculator-module.js'), 'utf8');
@@ -1175,8 +1175,8 @@ try {
   assert(Array.isArray(N.MERGED_GROUPS) && N.MERGED_GROUPS.length === 4, 'v36.2 defines all 4 unified merged-pair tab switchers (HIV/TB, Reference, Neonatology, Exam Engine)');
   const mappedCount = Object.keys(N.VIEW_TO_PILLAR).length;
   assert(mappedCount >= 56, `v36.2 maps all 56 non-dashboard sidebar modules into the 6 pillars (mapped=${mappedCount})`);
-  assert(indexHtml.includes('nav-v362.css?v=40.1') && indexHtml.includes('nav-v362-pillars.js?v=40.1'), 'v36.2 CSS & JS wired into index.html');
-  assert(swJs.includes('nav-v362.css?v=40.1') && swJs.includes('nav-v362-pillars.js?v=40.1'), 'v36.2 CSS & JS precached in sw.js');
+  assert(indexHtml.includes('nav-v362.css?v=40.2') && indexHtml.includes('nav-v362-pillars.js?v=40.2'), 'v36.2 CSS & JS wired into index.html');
+  assert(swJs.includes('nav-v362.css?v=40.2') && swJs.includes('nav-v362-pillars.js?v=40.2'), 'v36.2 CSS & JS precached in sw.js');
 } catch (e) {
   errors.push('v36.2 6-Pillar navigation check failed: ' + e.message);
 }
@@ -1199,8 +1199,8 @@ try {
 try {
   const tokensCss = fs.readFileSync(path.join(ROOT, 'assets/css/tokens.css'), 'utf8');
   assert(tokensCss.includes('--bg-app: #F8FAFC') && tokensCss.includes('--accent: #0F5E63') && tokensCss.includes('tabular-nums'), 'v37.0 tokens.css defines calm clinical palette & tabular numerals');
-  assert(indexHtml.includes('tokens.css?v=40.1') && indexHtml.includes('cockpit-v37.js?v=40.1'), 'v37.0 tokens.css & cockpit-v37.js wired in index.html');
-  assert(swJs.includes('tokens.css?v=40.1') && swJs.includes('cockpit-v37.js?v=40.1'), 'v37.0 tokens.css & cockpit-v37.js precached in sw.js');
+  assert(indexHtml.includes('tokens.css?v=40.2') && indexHtml.includes('cockpit-v37.js?v=40.2'), 'v37.0 tokens.css & cockpit-v37.js wired in index.html');
+  assert(swJs.includes('tokens.css?v=40.2') && swJs.includes('cockpit-v37.js?v=40.2'), 'v37.0 tokens.css & cockpit-v37.js precached in sw.js');
   const sseCode = fs.readFileSync(path.join(ROOT, 'assets/js/smart-search-engine.js'), 'utf8');
   assert(!/\bnew\s+Function\b|\beval\s*\(/.test(sseCode), 'v37.0 smart-search-engine.js uses ZERO eval / new Function');
   const dkaRes = W.SMART_SEARCH.searchGrouped('DKA');
@@ -1214,7 +1214,7 @@ try {
 }
 
 
-// === v40.1 ISOLATED BEDSIDE ANALYSERS (ABG, CXR, ECG — ZERO CROSS-LEAK) ===
+// === v40.2 ISOLATED BEDSIDE ANALYSERS (ABG, CXR, ECG — ZERO CROSS-LEAK) ===
 try {
   const W38 = { console, document: { getElementById: () => null } }; W38.window = W38;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets/js/bedside-analysers-v38.js'), 'utf8'), W38);
@@ -1222,38 +1222,38 @@ try {
   W.BEDSIDE_ANALYSERS.resetOnSwitch('abg-analyser');
   W.BEDSIDE_ANALYSERS.loadAbgSampleReceipt();
   const abgHtml = W.BEDSIDE_ANALYSERS.renderAbgAnalyser();
-  assert(abgHtml.includes('7.12') && abgHtml.includes('HAGMA') && abgHtml.includes('Winters') && !abgHtml.includes('Thymic sail') && !abgHtml.includes('QTc Bazett'), 'v40.1 ABG Analyser renders sample HAGMA + Winters with zero CXR/ECG bleed');
+  assert(abgHtml.includes('7.12') && abgHtml.includes('HAGMA') && abgHtml.includes('Winters') && !abgHtml.includes('Thymic sail') && !abgHtml.includes('QTc Bazett'), 'v40.2 ABG Analyser renders sample HAGMA + Winters with zero CXR/ECG bleed');
 
   W.BEDSIDE_ANALYSERS.resetOnSwitch('cxr-snap');
   const cxrHtml = W.BEDSIDE_ANALYSERS.renderCxrSnap();
-  assert(cxrHtml.includes('Thymic sail') && cxrHtml.includes('RDS') && !cxrHtml.includes('Winters') && !cxrHtml.includes('Anion Gap') && !cxrHtml.includes('QTc Bazett'), 'v40.1 CXR Snap is strictly isolated (zero ABG/ECG fields)');
+  assert(cxrHtml.includes('Thymic sail') && cxrHtml.includes('RDS') && !cxrHtml.includes('Winters') && !cxrHtml.includes('Anion Gap') && !cxrHtml.includes('QTc Bazett'), 'v40.2 CXR Snap is strictly isolated (zero ABG/ECG fields)');
 
   W.BEDSIDE_ANALYSERS.resetOnSwitch('ecg-snap');
   const ecgHtml = W.BEDSIDE_ANALYSERS.renderEcgSnap();
-  assert(ecgHtml.includes('QTc Bazett') && ecgHtml.includes('PR Interval') && !ecgHtml.includes('Winters') && !ecgHtml.includes('Anion Gap') && !ecgHtml.includes('Thymic sail'), 'v40.1 ECG Snap is strictly isolated (zero ABG/CXR fields)');
+  assert(ecgHtml.includes('QTc Bazett') && ecgHtml.includes('PR Interval') && !ecgHtml.includes('Winters') && !ecgHtml.includes('Anion Gap') && !ecgHtml.includes('Thymic sail'), 'v40.2 ECG Snap is strictly isolated (zero ABG/CXR fields)');
 } catch (e) {
-  errors.push('v40.1 Bedside Analysers isolation check failed: ' + e.message);
+  errors.push('v40.2 Bedside Analysers isolation check failed: ' + e.message);
 }
 
 
-// === v40.1 Checks: Source Badges, Show Calculations, MCQ Exam Modes, No Startup Modal, Live RTH ===
+// === v40.2 Checks: Source Badges, Show Calculations, MCQ Exam Modes, No Startup Modal, Live RTH ===
 try {
   const vm39 = require('vm');
   const ctx39 = { window: {} };
   vm39.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets/js/hub-calc-utils.js'), 'utf8'), ctx39);
   const HC39 = ctx39.window.HUB_CALC;
-  assert(typeof HC39.sourceBadge === 'function' && typeof HC39.calcWorkingBox === 'function' && typeof HC39.toggleWorking === 'function', 'v40.1: HUB_CALC exposes sourceBadge, calcWorkingBox, and toggleWorking');
-  assert(HC39.sourceBadge('SA STG/EML Jul 2026').includes('v39-source-footer'), 'v40.1: sourceBadge renders muted footer tag');
-  assert(HC39.calcWorkingBox(['100 mL/kg × 9.2 kg = 920 mL/24h'], ['HUB_CALC 0.4–130 kg']).includes('Show calculation &amp; working'), 'v40.1: calcWorkingBox renders collapsed-by-default working box');
-  assert(appJs2.includes('Run Exam') && appJs2.includes('Run Mini Exam') && appJs2.includes('Choose Your Exam') && appJs2.includes('startV39Exam'), 'v40.1: MCQ 3-pill exam mode selector (Run Exam | Run Mini Exam | Choose Your Exam) present in app.js');
+  assert(typeof HC39.sourceBadge === 'function' && typeof HC39.calcWorkingBox === 'function' && typeof HC39.toggleWorking === 'function', 'v40.2: HUB_CALC exposes sourceBadge, calcWorkingBox, and toggleWorking');
+  assert(HC39.sourceBadge('SA STG/EML Jul 2026').includes('v39-source-footer'), 'v40.2: sourceBadge renders muted footer tag');
+  assert(HC39.calcWorkingBox(['100 mL/kg × 9.2 kg = 920 mL/24h'], ['HUB_CALC 0.4–130 kg']).includes('Show calculation &amp; working'), 'v40.2: calcWorkingBox renders collapsed-by-default working box');
+  assert(appJs2.includes('Run Exam') && appJs2.includes('Run Mini Exam') && appJs2.includes('Choose Your Exam') && appJs2.includes('startV39Exam'), 'v40.2: MCQ 3-pill exam mode selector (Run Exam | Run Mini Exam | Choose Your Exam) present in app.js');
   const rthSrc = fs.readFileSync(path.join(ROOT, 'assets/js/road-to-health-module.js'), 'utf8');
-  assert(!rthSrc.includes('Demo — Ward 36A Bed 2') && rthSrc.includes('commitQuickPoint') && rthSrc.includes('clearQuickGraph') && rthSrc.includes('onQuickInput'), 'v40.1: RTH module removes sample patient data and provides live zero-friction quick-entry');
-  assert(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('mayat-hub-v40.1'), 'v40.1: sw.js cache version bumped to mayat-hub-v40.1');
+  assert(!rthSrc.includes('Demo — Ward 36A Bed 2') && rthSrc.includes('commitQuickPoint') && rthSrc.includes('clearQuickGraph') && rthSrc.includes('onQuickInput'), 'v40.2: RTH module removes sample patient data and provides live zero-friction quick-entry');
+  assert(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('mayat-hub-v40.2'), 'v40.2: sw.js cache version bumped to mayat-hub-v40.2');
 } catch (e) {
-  errors.push('v40.1 check failed: ' + e.message);
+  errors.push('v40.2 check failed: ' + e.message);
 }
 
-console.log(`\n=== MAYAT STUDY HUB v40.1 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v40.2 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');

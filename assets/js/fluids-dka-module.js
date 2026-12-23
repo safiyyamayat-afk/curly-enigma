@@ -278,7 +278,7 @@
               ${ob.ibw ? `<button type="button" onclick="FLUIDS_DKA_MODULE.set('wt', '${ob.ibw}')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] font-extrabold shrink-0 min-h-[44px]">Use IBW (${ob.ibw} kg)</button>` : ''}
             </div>`;
           })()}
-          ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : (
+          ${!r.valid ? (window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({ id: "fdMaintUnlock", title: "Enter Weight to Unlock Maintenance & Bolus Fluids", error: r.error, value: ui.weightKg, onSubmit: "FLUIDS_DKA_MODULE.set('weightKg', this.value)" }) : `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>`) : (
             ui.samMode ? `
               <div class="p-4 rounded-xl bg-rose-600 text-white space-y-1.5">
                 <div class="text-sm font-extrabold">⛔ STANDARD IV BOLUSES LOCKED OUT — SEVERE ACUTE MALNUTRITION (SAM)</div>
@@ -375,7 +375,7 @@
             </label>
           </div>
 
-          ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : `
+          ${!r.valid ? (window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({ id: "fdDkaUnlock", title: "Enter Weight to Unlock DKA 2-Bag Fluids & Insulin", error: r.error, value: ui.weightKg, onSubmit: "FLUIDS_DKA_MODULE.set('weightKg', this.value)" }) : `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>`) : `
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs">
               <div class="p-4 rounded-xl bg-teal-50 border border-teal-200 space-y-1.5">
                 <div class="font-extrabold text-teal-900 uppercase text-[11px]">1. Total IV Fluid Rate &amp; Bolus Caution</div>
@@ -430,7 +430,7 @@
                 <div class="text-lg font-extrabold">Rate: ${r.naDelta24h} mmol/L per 24h</div>
                 <div class="font-semibold">${r.naUnsafe ? '⛔ UNSAFE RATE (>10 mmol/L/24h) — Slow correction immediately!' : (r.naCaution ? '⚠ Borderline (8–10 mmol/L/24h) — Target ≤8 mmol/L/24h in chronic dysnatraemia.' : '✓ Within safe correction limit (≤8 mmol/L/24h).')}</div>
               </div>
-            ` : `<div class="p-3 rounded-xl bg-rose-50 text-xs font-bold text-rose-900">${esc(r.error)}</div>`}
+            ` : (window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({ id: "fdSamUnlock", title: "Enter Weight to Unlock SAM Fluid Safety Engine", error: r.error, value: ui.weightKg, onSubmit: "FLUIDS_DKA_MODULE.set('weightKg', this.value)" }) : `<div class="p-3 rounded-xl bg-rose-50 text-xs font-bold text-rose-900">${esc(r.error)}</div>`)}
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
