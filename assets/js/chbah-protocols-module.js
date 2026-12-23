@@ -681,8 +681,11 @@
                       <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold">
                         🔄 ${esc(item.protocol_update)}
                       </div>` : ''}
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">Clinical Protocol &amp; Exact Dosing</div>
+                      <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom(document.querySelector('#prot-${esc(item.id)} h3')?.textContent || 'CHBAH 2024 Protocol', '#prot-${esc(item.id)}', 'CHBAH (Bara) 2024')" class="px-3 py-1.5 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">View as Mind Map</button>
+                    </div>
                     <div>
-                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800 mb-1.5">Clinical Protocol &amp; Exact Dosing</div>
                       <ul class="space-y-1.5 list-disc pl-5">
                         ${item.key_rules.map(r => {
                           const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|PSSW|CHBAH AMS Rounds|Half-strength Hydrol/i.test(r);

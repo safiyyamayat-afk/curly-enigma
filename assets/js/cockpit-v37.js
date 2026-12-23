@@ -1,5 +1,5 @@
 /* ============================================================================
- * Mayat Study Hub v37.0 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
+ * Mayat Study Hub v40.3 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
  *   Tabs: Ward | Calcs | How To | Study | MCQs
  *   • Slim Header (App mark + Sun/Moon Dark Mode toggle + Global Search ⌘K)
  *   • Persistent Collapsible Active Patient Bar (localStorage + dynamic Calcs sync)

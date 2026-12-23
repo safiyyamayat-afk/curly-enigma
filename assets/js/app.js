@@ -2237,9 +2237,12 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     <h5 class="font-bold text-base">${esc(n.title)}</h5>
                     <p class="text-xs text-slate-300 mt-0.5">Source: ${esc(n.source_document)} (${n.num_pages} pages)</p><div class="mt-1.5">${verifiedRefBadge(n, true)}</div>
                   </div>
-                  <button type="button" onclick="HUB.toggleBookmark('${n.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[n.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} min-h-[44px]">
-                    ${state.bookmarks[n.id] ? '★ Bookmarked' : '☆ Bookmark'}
-                  </button>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom(document.querySelector('#lib-note-${n.id} h5')?.textContent || 'Study Note', '#lib-note-${n.id}', 'Study Library')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-teal-600 hover:bg-teal-500 text-white min-h-[44px]">View as Mind Map</button>
+                    <button type="button" onclick="HUB.toggleBookmark('${n.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[n.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} min-h-[44px]">
+                      ${state.bookmarks[n.id] ? '★ Bookmarked' : '☆ Bookmark'}
+                    </button>
+                  </div>
                 </div>
                 ${renderReaderToolbar(`
                   <div class="flex items-center gap-2">
@@ -7868,6 +7871,7 @@ create policy "Users manage own progress only"
                 <div class="flex flex-wrap gap-2 no-print">
                   <button type="button" onclick="HUB.startQuiz('random20', '${cur.specialty_id}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold min-h-[44px]">Practice MCQs</button>
                   <button type="button" onclick="HUB.openRelatedFlashcards('${cur.specialty_id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold min-h-[44px]">Flashcards</button>
+                  <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom(document.querySelector('#viewRoot h3')?.textContent || 'Specialist Module', '#viewRoot', 'Specialist Modules')" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold min-h-[44px]">View as Mind Map</button>
                   <button type="button" onclick="HUB.exportTopicPdf()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold min-h-[44px]">Print PDF</button>
                 </div>
               </div>

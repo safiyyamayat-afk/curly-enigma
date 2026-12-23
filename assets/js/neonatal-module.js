@@ -899,7 +899,7 @@
       body = `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-4 shadow-sm">
           <h3 class="text-sm font-black text-slate-900">Fluids, GIR (SA STG 19.7.2), Dextrose Mixer, Enteral Feeds &amp; Urine Output</h3>
-          ${r.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
+          ${!r.valid && window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({ id: 'neoGirUnlock', title: 'Enter Neonatal Weight (0.4–15 kg) to Unlock Fluids & GIR', error: r.error, value: ui.girWt, onSubmit: "NEONATAL_MODULE.set('girWt', this.value)" }) : r.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <label class="block"><span class="font-bold text-slate-600">Weight (kg)</span>
               <input type="text" inputmode="decimal" step="0.05" value="${esc(ui.girWt)}" onchange="NEONATAL_MODULE.set('girWt', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
@@ -943,7 +943,7 @@
       body = `
         <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-4 shadow-sm">
           <h3 class="text-sm font-black text-slate-900">Airway, Lines &amp; Emergency Resuscitation Calculator [SA STG Ch. 19.1]</h3>
-          ${r.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
+          ${!r.valid && window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({ id: 'neoResusUnlock', title: 'Enter Neonatal Weight (0.4–15 kg) to Unlock Resus & Line Depths', error: r.error, value: ui.resusWt, onSubmit: "NEONATAL_MODULE.set('resusWt', this.value)" }) : r.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
           <div class="grid grid-cols-2 gap-3 text-xs max-w-md">
             <label><span class="font-bold text-slate-600">Birth / Working Weight (kg)</span>
               <input type="text" inputmode="decimal" step="0.1" value="${esc(ui.resusWt)}" onchange="NEONATAL_MODULE.set('resusWt', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
@@ -1131,7 +1131,7 @@
       const d = calcDrugInfusion();
       body = `
         <div class="space-y-4 text-xs">
-          ${d.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border-2 border-rose-400 font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
+          ${!d.valid && window.HUB_CALC && window.HUB_CALC.renderInlineWeightUnlock ? window.HUB_CALC.renderInlineWeightUnlock({ id: 'neoConvUnlock', title: 'Enter Neonatal Weight (0.4–15 kg) to Unlock Drug & Infusion Converter', error: d.error, value: ui.convWt, onSubmit: "NEONATAL_MODULE.set('convWt', this.value)" }) : d.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border-2 border-rose-400 font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
           <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
             <h3 class="text-sm font-black text-slate-900">1. Weight-Based Dose → Volume to Draw (mL) Converter</h3>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">

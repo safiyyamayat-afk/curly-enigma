@@ -1085,8 +1085,8 @@
             id: 'ventUnlock',
             title: 'Enter Patient Weight to Unlock Ventilator Settings',
             error: res.error,
-            value: state.weightKg,
-            onSubmit: "VENTILATOR_MODULE.setWeight(this.value)"
+            value: state.initWeightKg,
+            onSubmit: "VENTILATOR_MODULE.setInitWeight(this.value)"
           }) : `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(res.error)}</div>`) : `
         <div class="bg-white rounded-2xl border-2 ${res.co2Tone === 'red' ? 'border-rose-300' : res.co2Tone === 'amber' ? 'border-amber-300' : 'border-teal-300'} p-4 sm:p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
@@ -1941,11 +1941,9 @@
     resetFromPatient() { state.weightKg = ''; state.initWeightKg = ''; state.hfncWeightKg = ''; state.calcWeightKg = ''; },
     setInitAgeGroup(id) {
       state.initAgeGroup = id;
-      const data = window.HUB_VENTILATORS;
-      const found = data && data.tab2 && data.tab2.ageGroups.find((a) => a.id === id);
-      if (found) state.initWeightKg = String(found.defaultWt);
       rerender();
     },
+    setWeight(w) { state.initWeightKg = String(w || ''); rerender(); },
     setInitWeight(w) { state.initWeightKg = String(w || ''); rerender(); },
     setInitPathology(p) { state.initPathology = p; rerender(); },
     setHfncWeight(w) { state.hfncWeightKg = String(w || ''); rerender(); },
