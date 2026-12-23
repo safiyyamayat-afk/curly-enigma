@@ -780,87 +780,372 @@
     `;
   }
 
+  // ---- Full-Width Reference Chart Modal (Zero Scroll-Jump on Close) ----
+  let _activeChartId = null;
+  let _chartSavedScrollY = 0;
+
+  function buildChartContent(chartId) {
+    if (chartId === 'neurodev') {
+      return {
+        title: 'Neurodevelopment Milestones & SA Red Flags',
+        sub: 'Gross motor, fine motor, speech/language & social milestones (0–60 mo)',
+        actionLabel: 'Open Road to Health / Dev →',
+        actionView: 'road-to-health',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Age</th><th>Gross Motor</th><th>Fine Motor / Vision</th><th>Speech &amp; Hearing</th><th>Social</th><th>Red Flag (Refer)</th></tr></thead>
+              <tbody>
+                <tr><td class="tabular-num" style="text-align:left;">6 wk</td><td>Head lifts 45° prone</td><td>Fixes &amp; follows to midline</td><td>Startles to sound</td><td>Social smile</td><td>No smile by 8 wk</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">3 mo</td><td>Good head control</td><td>Hands to midline, grasps rattle</td><td>Coos &amp; laughs</td><td>Recognises caregiver</td><td>Persistent head lag</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">6 mo</td><td>Rolls, sits with support</td><td>Palmar grasp, transfers hand-to-hand</td><td>Turns to sound, babbles</td><td>Reaches for familiar faces</td><td>Hand preference &lt;12 mo</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">9 mo</td><td>Sits unsupported, crawls</td><td>Immature pincer grasp</td><td>Mama/dada non-specific</td><td>Stranger anxiety, waves</td><td>Not sitting by 9 mo</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">12 mo</td><td>Cruises / stands alone</td><td>Mature pincer, bangs blocks</td><td>1–3 meaningful words</td><td>Drinks cup, points</td><td>No babble/pointing</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">18 mo</td><td>Walks independently</td><td>Tower of 3–4 blocks, scribbles</td><td>10–20 words, 1-step cmd</td><td>Symbolic play, spoon</td><td>Not walking by 18 mo</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">24 mo</td><td>Runs, kicks ball</td><td>Tower of 6 blocks, vertical line</td><td>50+ words, 2-word phrases</td><td>Parallel play</td><td>No 2-word phrases</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">36 mo</td><td>Pedals tricycle, stairs alt</td><td>Copies circle, tower of 9</td><td>3–4 word sentences</td><td>Interactive play, shares</td><td>Unintelligible speech</td></tr>
+                <tr><td class="tabular-num" style="text-align:left;">48–60 mo</td><td>Hops, skips</td><td>Copies cross (4y) / triangle (5y)</td><td>Tells stories, counts</td><td>Dresses self, rules play</td><td>Any skill regression (urgent)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        `
+      };
+    }
+    if (chartId === 'vitals') {
+      const rows = (window.HUB_APLS && Array.isArray(window.HUB_APLS.aideMemoireRows)) ? window.HUB_APLS.aideMemoireRows : [];
+      return {
+        title: 'Normal Paediatric Vitals & APLS 7e Aide Memoire',
+        sub: 'Age-specific RR, HR, SBP, ETT size/depth & defibrillation energy',
+        actionLabel: 'Open APLS 7e Algorithms →',
+        actionView: 'apls',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Age</th><th>Wt (kg)</th><th>RR (/min)</th><th>HR (/min)</th><th>SBP (mmHg)</th><th>ETT / Depth</th><th>Defib</th></tr></thead>
+              <tbody>
+                ${rows.map(r => `
+                  <tr>
+                    <td><b>${esc(r.age)}</b></td>
+                    <td class="tabular-num">${esc(r.wt)}</td>
+                    <td class="tabular-num">${esc(r.rr)}</td>
+                    <td class="tabular-num">${esc(r.hr)}</td>
+                    <td class="tabular-num">${esc(r.sbp)}</td>
+                    <td class="tabular-num">${esc(r.ett)}</td>
+                    <td class="tabular-num">${esc(r.defib)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `
+      };
+    }
+    if (chartId === 'jaundice') {
+      return {
+        title: 'Neonatal Jaundice & Phototherapy Thresholds (SA / NICE)',
+        sub: 'Total Serum Bilirubin (µmol/L) by gestation & postnatal age — always verify exact gestation curve',
+        actionLabel: 'Open NICU Workbench →',
+        actionView: 'neonatal-workbench',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Postnatal Age</th><th>Term ≥38 wk Photo</th><th>Term ≥38 wk Exchange</th><th>35 wk Photo</th><th>30 wk Photo</th></tr></thead>
+              <tbody>
+                <tr><td>24 hours</td><td class="tabular-num">200 µmol/L</td><td class="tabular-num">300 µmol/L</td><td class="tabular-num">150 µmol/L</td><td class="tabular-num">120 µmol/L</td></tr>
+                <tr><td>48 hours</td><td class="tabular-num">250 µmol/L</td><td class="tabular-num">350 µmol/L</td><td class="tabular-num">200 µmol/L</td><td class="tabular-num">160 µmol/L</td></tr>
+                <tr><td>72 hours</td><td class="tabular-num">300 µmol/L</td><td class="tabular-num">400 µmol/L</td><td class="tabular-num">250 µmol/L</td><td class="tabular-num">200 µmol/L</td></tr>
+                <tr><td>≥96 hours</td><td class="tabular-num">350 µmol/L</td><td class="tabular-num">450 µmol/L</td><td class="tabular-num">300 µmol/L</td><td class="tabular-num">250 µmol/L</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="font-size:0.75rem;color:var(--text-secondary);margin-top:10px;"><b>Red flags:</b> Jaundice &lt;24 h (always pathological — haemolysis/sepsis), conjugated fraction &gt;20% (biliary atresia), acute bilirubin encephalopathy (immediate exchange transfusion).</p>
+        `
+      };
+    }
+    if (chartId === 'epi') {
+      return {
+        title: 'South African EPI-SA Immunisation Schedule',
+        sub: 'SA NDoH Road to Health Booklet schedule (Birth to 12 years)',
+        actionLabel: 'Open Road to Health →',
+        actionView: 'road-to-health',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Age</th><th>Vaccines Given</th><th>Route / Site</th></tr></thead>
+              <tbody>
+                <tr><td><b>Birth</b></td><td>BCG, OPV (0)</td><td>ID R arm · Oral</td></tr>
+                <tr><td><b>6 weeks</b></td><td>OPV (1), RV (1), DTaP-IPV-Hib-HBV (1), PCV (1)</td><td>Oral · IM thighs</td></tr>
+                <tr><td><b>10 weeks</b></td><td>DTaP-IPV-Hib-HBV (2)</td><td>IM L thigh</td></tr>
+                <tr><td><b>14 weeks</b></td><td>RV (2), DTaP-IPV-Hib-HBV (3), PCV (2)</td><td>Oral · IM thighs</td></tr>
+                <tr><td><b>6 months</b></td><td>Measles (1)</td><td>SC L thigh</td></tr>
+                <tr><td><b>9 months</b></td><td>PCV (3)</td><td>IM R thigh</td></tr>
+                <tr><td><b>12 months</b></td><td>Measles (2)</td><td>SC R arm</td></tr>
+                <tr><td><b>18 months</b></td><td>DTaP-IPV-Hib-HBV (4)</td><td>IM L arm</td></tr>
+                <tr><td><b>6 &amp; 12 years</b></td><td>Td booster (6y &amp; 12y) · HPV (Grade 5 girls)</td><td>IM deltoid</td></tr>
+              </tbody>
+            </table>
+          </div>
+        `
+      };
+    }
+    if (chartId === 'fluids') {
+      return {
+        title: 'Fluids, DKA & SAM Quick Reference Table',
+        sub: 'Holliday-Segar 4-2-1, SAM fluid hard-lock & DKA potassium rules',
+        actionLabel: 'Open Fluids & DKA Engine →',
+        actionView: 'fluids-dka',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Scenario</th><th>Rule / Rate</th><th>Critical Guardrail</th></tr></thead>
+              <tbody>
+                <tr><td><b>Maintenance (4-2-1)</b></td><td class="tabular-num">4 / 2 / 1 mL/kg/h</td><td>First 10 kg ×4, next 10 kg ×2, &gt;20 kg ×1</td></tr>
+                <tr><td><b>Septic Shock (Non-SAM)</b></td><td class="tabular-num">10 mL/kg isotonic</td><td>Reassess perfusion/liver/crepitations after each bolus</td></tr>
+                <tr><td><b>SAM Shock Hard-Lock</b></td><td class="tabular-num">15 mL/kg over 1 h</td><td>NEVER give 20 mL/kg rapid bolus; use ½ Darrow’s/5% DW or Ringers + 5% DW</td></tr>
+                <tr><td><b>DKA Bolus &amp; Fluids</b></td><td class="tabular-num">10 mL/kg 0.9% NaCl</td><td>ISPAD Table 2 caps; 2-Bag system; add 40 mmol/L KCl once K⁺ &lt;5.5 &amp; urine output</td></tr>
+                <tr><td><b>Oliguric AKI</b></td><td class="tabular-num">20–30 mL/kg/day</td><td>Insensible allowance + measured output replacement</td></tr>
+              </tbody>
+            </table>
+          </div>
+        `
+      };
+    }
+    if (chartId === 'scores') {
+      return {
+        title: 'Paediatric Bedside Scores (GCS, AVPU, Thomson, PRAM)',
+        sub: 'Rapid bedside escalation thresholds',
+        actionLabel: 'Open Bedside Scores →',
+        actionView: 'bedside-scores',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Score</th><th>Domain</th><th>Action Threshold</th></tr></thead>
+              <tbody>
+                <tr><td><b>AVPU</b></td><td>Rapid coma screen</td><td><b>P or U</b> ≈ GCS ≤8 → protect airway</td></tr>
+                <tr><td><b>Paed GCS</b></td><td>Eye (4) + Verbal (5) + Motor (6)</td><td class="tabular-num">≤8 intubate · drop ≥2 urgent CT/neuro</td></tr>
+                <tr><td><b>Thomson HIE</b></td><td>Neonatal encephalopathy (0–22)</td><td class="tabular-num">≥11 severe · ≥15 high mortality/disability</td></tr>
+                <tr><td><b>PRAM (Asthma)</b></td><td>0–12 (scalene, retractions, air entry, wheeze, SpO₂)</td><td class="tabular-num">0–3 mild · 4–7 mod · 8–12 severe (IV MgSO₄)</td></tr>
+                <tr><td><b>Westley (Croup)</b></td><td>0–17 (stridor, retractions, air entry, cyanosis, LOC)</td><td class="tabular-num">≥8 severe → neb adrenaline + dexamethasone</td></tr>
+              </tbody>
+            </table>
+          </div>
+        `
+      };
+    }
+    if (chartId === 'ecg') {
+      return {
+        title: 'Paediatric ECG Age-Based Intervals (Park’s)',
+        sub: 'Normal HR, PR, QRS, QTc & QRS axis by age',
+        actionLabel: 'Open ECG Mastery →',
+        actionView: 'ecg',
+        html: `
+          <div class="cockpit-table-wrap">
+            <table class="v37-chart-table">
+              <thead><tr><th>Age</th><th>HR (/min)</th><th>QRS Axis</th><th>PR (ms)</th><th>QRS Max (ms)</th></tr></thead>
+              <tbody>
+                <tr><td>0–7 days</td><td class="tabular-num">95–160</td><td class="tabular-num">+60° to +180°</td><td class="tabular-num">80–160</td><td class="tabular-num">75</td></tr>
+                <tr><td>1–12 mo</td><td class="tabular-num">105–180</td><td class="tabular-num">+10° to +125°</td><td class="tabular-num">70–150</td><td class="tabular-num">80</td></tr>
+                <tr><td>1–5 yr</td><td class="tabular-num">75–140</td><td class="tabular-num">0° to +110°</td><td class="tabular-num">80–160</td><td class="tabular-num">85</td></tr>
+                <tr><td>5–12 yr</td><td class="tabular-num">65–120</td><td class="tabular-num">0° to +110°</td><td class="tabular-num">90–170</td><td class="tabular-num">90</td></tr>
+                <tr><td>&gt;12 yr</td><td class="tabular-num">55–100</td><td class="tabular-num">0° to +100°</td><td class="tabular-num">120–200</td><td class="tabular-num">100</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p style="font-size:0.75rem;color:var(--text-secondary);margin-top:10px;"><b>QTc (Bazett):</b> Normal &lt;440 ms (&lt;490 ms in first 6 mo); <b>&gt;460 ms</b> prolonged; <b>&gt;500 ms</b> high Torsades risk. Upright T in V1 after day 7 = RVH until proven otherwise.</p>
+        `
+      };
+    }
+    return {
+      title: 'Blood Gas & Acid-Base Quick Reference',
+      sub: 'Winter’s formula, Anion Gap, Corrected Na⁺ & Delta Ratio',
+      actionLabel: 'Open Blood Gas Lab →',
+      actionView: 'blood-gas',
+      html: `
+        <div class="cockpit-table-wrap">
+          <table class="v37-chart-table">
+            <thead><tr><th>Formula</th><th>Equation (SI)</th><th>Normal / Target</th></tr></thead>
+            <tbody>
+              <tr><td><b>Anion Gap</b></td><td class="tabular-num">Na⁺ − (Cl⁻ + HCO₃⁻)</td><td class="tabular-num">8–12 mmol/L</td></tr>
+              <tr><td><b>Albumin-Corrected AG</b></td><td class="tabular-num">AG + 0.25 × (40 − Alb g/L)</td><td class="tabular-num">8–12 mmol/L</td></tr>
+              <tr><td><b>Winter’s (Expected PaCO₂)</b></td><td class="tabular-num">(1.5 × HCO₃⁻ + 8) ± 2 mmHg</td><td>÷ 7.5 for kPa</td></tr>
+              <tr><td><b>Corrected Na⁺ (DKA)</b></td><td class="tabular-num">Na⁺ + 0.3 × (Glucose − 5.5)</td><td class="tabular-num">135–145 mmol/L</td></tr>
+              <tr><td><b>Effective Osmolality</b></td><td class="tabular-num">2 × Na⁺ + Glucose</td><td class="tabular-num">275–295 mOsm/kg</td></tr>
+            </tbody>
+          </table>
+        </div>
+      `
+    };
+  }
+
+  function renderChartModal() {
+    let modal = document.getElementById('v37ChartModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'v37ChartModal';
+      modal.className = 'v37-modal-backdrop hidden';
+      modal.onclick = (e) => { if (e.target === modal) closeChartModal(); };
+      document.body.appendChild(modal);
+    }
+    if (!_activeChartId) { modal.classList.add('hidden'); return; }
+    modal.classList.remove('hidden');
+    const c = buildChartContent(_activeChartId);
+    modal.innerHTML = `
+      <div class="v37-sheet" role="dialog" aria-modal="true" aria-label="${esc(c.title)}" style="max-width:720px;max-height:88vh;">
+        <div class="v37-card-header">
+          <div style="min-width:0;">
+            <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;color:var(--accent-text);">Must-Know Reference Chart</div>
+            <div style="font-size:1rem;font-weight:800;color:var(--text-primary);">${esc(c.title)}</div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);">${esc(c.sub)}</div>
+          </div>
+          <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.closeChartModal()">Close</button>
+        </div>
+        <div style="padding:14px 16px;overflow-y:auto;flex:1;">
+          ${c.html}
+        </div>
+        <div style="padding:12px 16px;border-top:1px solid var(--border-subtle);display:flex;justify-content:space-between;gap:8px;">
+          <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.closeChartModal()">Back to Study</button>
+          <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.closeChartModal(); COCKPIT_V37.openView('${esc(c.actionView)}');">${esc(c.actionLabel)}</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function openChartModal(chartId) {
+    _chartSavedScrollY = window.scrollY;
+    _activeChartId = chartId;
+    renderChartModal();
+  }
+
+  function closeChartModal() {
+    _activeChartId = null;
+    renderChartModal();
+    requestAnimationFrame(() => window.scrollTo({ top: _chartSavedScrollY, behavior: 'instant' }));
+  }
+
+  // ---- Live Inline Study Hero Search ----
+  function handleStudyHeroSearch(val) {
+    const box = document.getElementById('v37StudyHeroResults');
+    if (!box) return;
+    const q = String(val || '').trim();
+    if (!q) {
+      box.innerHTML = '';
+      box.classList.add('hidden');
+      return;
+    }
+    const grouped = (window.SMART_SEARCH && typeof window.SMART_SEARCH.searchGrouped === 'function')
+      ? window.SMART_SEARCH.searchGrouped(q)
+      : { calculators: [], notesAndUploads: [], howTo: [], wardAndSim: [], mcqs: [] };
+    window._v37LastGroupedSearch = grouped;
+    const groups = [
+      { key: 'notesAndUploads', title: 'Study Notes, Books & Uploads', items: grouped.notesAndUploads || [] },
+      { key: 'howTo', title: 'APLS, Exam & Procedures', items: grouped.howTo || [] },
+      { key: 'calculators', title: 'Related Calculators', items: grouped.calculators || [] },
+      { key: 'wardAndSim', title: 'Ward Checklists', items: grouped.wardAndSim || [] },
+      { key: 'mcqs', title: 'Related Part II MCQs', items: grouped.mcqs || [] }
+    ].filter(g => g.items.length);
+    box.classList.remove('hidden');
+    if (!groups.length) {
+      box.innerHTML = `<div style="padding:12px;font-size:0.8rem;color:var(--text-muted);text-align:center;">No matches for "${esc(q)}".</div>`;
+      return;
+    }
+    box.innerHTML = groups.map(g => `
+      <div style="margin-top:10px;">
+        <div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--accent-text);margin-bottom:4px;">${esc(g.title)} (${g.items.length})</div>
+        <div class="v37-card">
+          ${g.items.slice(0, 5).map((it, idx) => `
+            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
+              <div style="min-width:0;">
+                <div style="font-size:0.83rem;font-weight:700;color:var(--text-primary);">${esc(it.title)}</div>
+                <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(it.subtitle || '')}</div>
+              </div>
+              <span style="font-size:0.72rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Open →</span>
+            </button>
+          `).join('')}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ---- Dedicated STUDY Tab (Exact Order: 1. Hero Search + Resume, 2. Must-Knows & Charts Grid, 3. Core Library & All 133 Uploads, 4. Wits MMed Research LAST) ----
   function renderStudyHub() {
     const resume = readJson(RESUME_STUDY_KEY, null);
     const refCount = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) ? window.HUB_REF_LIBRARY.entries.length : 133;
 
+    const mustKnowCards = [
+      { title: 'APLS (Emergency Algorithms)', sub: '35 structured algorithms & resus', featured: true, action: "COCKPIT_V37.openView('apls')" },
+      { title: 'Neurodevelopment Chart', sub: '0–60 mo milestones & red flags', action: "COCKPIT_V37.openChartModal('neurodev')" },
+      { title: 'Normal Vitals by Age', sub: 'APLS 7e HR · RR · SBP · ETT', action: "COCKPIT_V37.openChartModal('vitals')" },
+      { title: 'Growth / RTHB & Z-Scores', sub: 'WHO Z-scores · MUAC · RTHB', action: "COCKPIT_V37.openView('road-to-health')" },
+      { title: 'BP Centiles Chart', sub: 'Paediatric BP by age & height', action: "COCKPIT_V37.openPill('growth-bp', 'bp')" },
+      { title: 'Phototherapy & Jaundice', sub: 'Gestation TSB thresholds', action: "COCKPIT_V37.openChartModal('jaundice')" },
+      { title: 'SA EPI Vaccination', sub: 'Birth to 12y NDoH schedule', action: "COCKPIT_V37.openChartModal('epi')" },
+      { title: 'HIV & TB Weight-Bands', sub: 'SA 2026 ART & TB tables', action: "COCKPIT_V37.openView('hiv-tb')" },
+      { title: 'Fluids, DKA & SAM Table', sub: '4-2-1 · SAM 15 mL/kg · K⁺', action: "COCKPIT_V37.openChartModal('fluids')" },
+      { title: 'GCS, AVPU & Thomson', sub: 'Coma, HIE, PRAM & Westley', action: "COCKPIT_V37.openChartModal('scores')" },
+      { title: 'ECG Age Intervals', sub: 'Park’s HR · PR · QRS · QTc', action: "COCKPIT_V37.openChartModal('ecg')" },
+      { title: 'Blood Gas & Acid-Base', sub: 'Winter’s · AG · Corr Na⁺', action: "COCKPIT_V37.openChartModal('bloodgas')" }
+    ];
+
     return `
-      <div class="space-y-4">
-        ${resume ? `
-          <div class="v37-card" style="border-color:var(--accent-border);background:var(--accent-soft);">
-            <div class="v37-row">
-              <div>
-                <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;color:var(--accent-text);">Continue Where You Left Off</div>
-                <div style="font-size:0.92rem;font-weight:800;color:var(--text-primary);">${esc(resume.label)}</div>
+      <div class="space-y-5">
+        <!-- 1. HERO SEARCH BAR + SLIM RESUME LINE -->
+        <section class="v37-hero-search-wrap" aria-label="Study Search">
+          <label for="v37StudyHeroSearch" style="display:block;font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent-text);margin-bottom:6px;">Study Search</label>
+          <input id="v37StudyHeroSearch" type="search" class="v37-hero-search-input"
+            placeholder="What do you want to study? (e.g. DKA, jaundice, asthma, ECG, milestones…)"
+            oninput="COCKPIT_V37.handleStudyHeroSearch(this.value)" />
+          <div id="v37StudyHeroResults" class="hidden"></div>
+          ${resume ? `
+            <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <div style="min-width:0;font-size:0.78rem;color:var(--text-secondary);" class="truncate">
+                Continue where you left off: <b style="color:var(--text-primary);">${esc(resume.label)}</b>
               </div>
-              <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('${esc(resume.view)}')">Resume →</button>
+              <button type="button" class="v37-btn-ghost" style="min-height:38px;padding:4px 12px;font-size:0.76rem;flex-shrink:0;" onclick="COCKPIT_V37.openView('${esc(resume.view)}')">Resume →</button>
             </div>
+          ` : ''}
+        </section>
+
+        <!-- 2. QUICK-ACCESS MUST-KNOWS & CHARTS GRID -->
+        <section aria-label="Must-Knows and Charts">
+          <div style="margin-bottom:8px;">
+            <h2 style="font-size:0.95rem;font-weight:800;color:var(--text-primary);">Must-Knows &amp; Clinical Charts</h2>
+            <p style="font-size:0.76rem;color:var(--text-secondary);">One-tap high-yield algorithms, milestones, vitals, and South African reference charts.</p>
           </div>
-        ` : ''}
+          <div class="v37-mustknow-grid">
+            ${mustKnowCards.map(c => `
+              <button type="button" onclick="${c.action}" class="v37-mk-card ${c.featured ? 'featured' : ''}">
+                <span class="v37-mk-title">${esc(c.title)}</span>
+                <span class="v37-mk-sub">${esc(c.sub)}</span>
+              </button>
+            `).join('')}
+          </div>
+        </section>
 
-        <div>
-          <h1 style="font-size:1.25rem;font-weight:800;color:var(--text-primary);">Study, Uploads &amp; Wits MMed</h1>
-          <p style="font-size:0.82rem;color:var(--text-secondary);">Calm reading with progressive disclosure across South African guidelines, textbooks, and your uploaded PDFs.</p>
-        </div>
-
-        <!-- 1. Wits MMed (Research Methods, Biostatistics & Dissertation Prep) -->
-        <div class="v37-card">
+        <!-- 3. CORE CLINICAL LIBRARY & ALL 133 UPLOADS (VAN WYK STRICTLY HERE) -->
+        <section class="v37-card" aria-label="Core Clinical Library and Uploads">
           <div class="v37-card-header">
             <div>
-              <div style="font-size:0.95rem;font-weight:800;">Wits MMed Research</div>
-              <div style="font-size:0.78rem;color:var(--text-secondary);">Research methodology, biostatistics, Wits HREC protocol checklists, and dissertation prep.</div>
-            </div>
-          </div>
-          <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('wits-mmed')">Open Wits MMed Research →</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('biostats-ebm')">Biostats &amp; EBM Drill</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('high-yield')">Wits High-Yield Centre</button>
-          </div>
-          <details class="v37-disclosure">
-            <summary>Standard vs. Deep Dive: MMed Protocol Milestones ⌄</summary>
-            <div class="v37-disclosure-body">
-              PICO framing → Literature review → Wits HREC ethics submission → REDCap data capture → Biostatistics (sample size, parametric vs non-parametric, regression) → Submissible manuscript.
-            </div>
-          </details>
-        </div>
-
-        <!-- 2. ECG & Diagnostic Theory -->
-        <div class="v37-card">
-          <div class="v37-card-header">
-            <div>
-              <div style="font-size:0.95rem;font-weight:800;">ECG &amp; Diagnostic Theory</div>
-              <div style="font-size:0.78rem;color:var(--text-secondary);">Waveform physiology, systematic differential diagnosis (DDx), OSCE/viva cases, and SRS flashcards.</div>
-            </div>
-          </div>
-          <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('ecg')">ECG Mastery →</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ddx-framework')">HOD DDx Framework</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('flashcards')">Flashcards (SRS)</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('osce')">OSCE &amp; Viva</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('cases')">Clinical Cases</button>
-          </div>
-        </div>
-
-        <!-- 3. Core Library & All Uploads -->
-        <div class="v37-card">
-          <div class="v37-card-header">
-            <div>
-              <div style="font-size:0.95rem;font-weight:800;">Core Library &amp; All ${refCount} Uploads</div>
-              <div style="font-size:0.78rem;color:var(--text-secondary);">SA NDoH STG &amp; EML (Jul 2026) + PHC 2026 Appendices, Bara 2024, Nelson’s, Dr van Wyk’s Clinical Notes, Dangor, NICD, SAPA, WHO &amp; all uploaded PDFs.</div>
+              <div style="font-size:0.95rem;font-weight:800;">Core Clinical Library &amp; All ${refCount} Uploads</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary);">SA NDoH STG &amp; EML (Jul 2026) + PHC Appendices, Dr van Wyk’s Notes &amp; Methods, Bara 2024, Nelson’s, Dangor, NICD, SAPA, WHO, Gomella’s, Talley &amp; O’Connor’s &amp; all uploaded PDFs.</div>
             </div>
           </div>
           <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('stg-eml')">SA STG &amp; EML + PHC Apps →</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">Bara (CHBAH) 2024</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('nelson-7e')">Nelson’s Essentials</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('library')">Study Library</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('hiv-tb')">HIV &amp; TB SA 2026</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('clinical-skills')">Dangor Clinical Skills</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('library')">Study Notes Library</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ddx-framework')">HOD DDx Framework</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('flashcards')">Flashcards · OSCE</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ref-library')">Master Reference Library (${refCount})</button>
           </div>
-          <details class="v37-disclosure" ontoggle="COCKPIT_V37.keepScrollAnchor(this)">
-            <summary class="v37-shelf-summary">Browse All ${refCount} Indexed Books, Guidelines &amp; Uploaded PDFs ⌄</summary>
-            <div class="v37-disclosure-body space-y-2">
+          <div style="border-top:1px solid var(--border-subtle);">
+            <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[46px] px-4 py-3 text-left flex items-center justify-between gap-2 text-xs font-bold" style="color:var(--accent-text);background:var(--bg-subtle);cursor:pointer;">
+              <span>Browse All ${refCount} Indexed Books, Guidelines &amp; Uploaded PDFs</span>
+              <span data-chev="1" style="font-size:0.85rem;">▾</span>
+            </button>
+            <div class="hidden p-3 space-y-2" style="background:var(--bg-app);">
               ${(() => {
                 const entries = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [];
                 const classifyShelf = (e) => {
@@ -870,10 +1155,10 @@
                   if (txt.includes('apls') || txt.includes('crash') || txt.includes('etat') || txt.includes('emergency') || txt.includes('resus')) return 'Emergency, APLS & Resuscitation';
                   if (txt.includes('stg') || txt.includes('eml') || txt.includes('phc') || txt.includes('ndoh') || txt.includes('dosing')) return 'SA NDoH STG, EML & Dosing Guidelines';
                   if (txt.includes('chbah') || txt.includes('bara') || txt.includes('rmmch')) return 'CHBAH (Bara) & SA Hospital Protocols';
-                  if (txt.includes('neonat') || txt.includes('nicu') || txt.includes('sono') || txt.includes('cranial')) return 'Neonatology & NICU';
+                  if (txt.includes('neonat') || txt.includes('nicu') || txt.includes('sono') || txt.includes('cranial') || txt.includes('gomella')) return 'Neonatology & NICU';
                   if (txt.includes('pulmon') || txt.includes('bronchio') || txt.includes('asthma') || txt.includes('ventilat') || txt.includes('picu') || txt.includes('critical care') || txt.includes('blood gas')) return 'Pulmonology, PICU & Ventilation';
                   if (txt.includes('cardio') || txt.includes('ecg') || txt.includes('parks')) return 'Cardiology & ECGs';
-                  if (txt.includes('endocrin') || txt.includes('dka') || txt.includes('fluid') || txt.includes('diabet')) return 'Endocrinology, Fluids & DKA';
+                  if (txt.includes('endocrin') || txt.includes('dka') || txt.includes('fluid') || txt.includes('diabet') || txt.includes('wyk')) return 'Endocrinology, Fluids & DKA';
                   if (txt.includes('hiv') || txt.includes('tb') || txt.includes('infect') || txt.includes('meningitis') || txt.includes('exanthem') || txt.includes('ebv') || txt.includes('pep')) return 'Infectious Diseases, HIV & TB';
                   if (txt.includes('gastro') || txt.includes('liver') || txt.includes('palf') || txt.includes('hepat') || txt.includes('nutrition') || txt.includes('sam')) return 'Gastroenterology, Hepatology & Nutrition';
                   if (txt.includes('neuro') || txt.includes('psych') || txt.includes('develop')) return 'Neurology, Neurodevelopment & Psychiatry';
@@ -884,37 +1169,47 @@
                 const byCat = {};
                 entries.forEach(e => { const c = classifyShelf(e); (byCat[c] = byCat[c] || []).push(e); });
                 return Object.keys(byCat).sort().map(cat => `
-                  <details ontoggle="COCKPIT_V37.keepScrollAnchor(this)" style="border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);">
-                    <summary class="v37-shelf-summary" style="padding:10px 12px;font-weight:700;font-size:0.8rem;cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
-                      <span>${esc(cat)}</span>
-                      <span class="tabular-num" style="font-size:0.72rem;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;">${byCat[cat].length}</span>
-                    </summary>
-                    <div class="px-3 pb-2.5 divide-y" style="border-color:var(--border-subtle);">
+                  <div style="border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);overflow:hidden;">
+                    <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2" style="background:transparent;border:none;cursor:pointer;">
+                      <span style="font-weight:700;font-size:0.8rem;color:var(--text-primary);">${esc(cat)}</span>
+                      <span class="tabular-num" style="font-size:0.72rem;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;flex-shrink:0;">${byCat[cat].length}</span>
+                    </button>
+                    <div class="hidden px-3 pb-2.5 divide-y" style="border-top:1px solid var(--border-subtle);border-color:var(--border-subtle);">
                       ${byCat[cat].map(it => {
                         const targetView = (Array.isArray(it.topics) && it.topics[0] && it.topics[0].view) ? it.topics[0].view : 'ref-library';
-                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80">
+                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80" style="background:transparent;border:none;cursor:pointer;">
                           <span><b style="color:var(--text-primary);">${esc(it.title || it.filename)}</b>${it.author ? '<span style="color:var(--text-muted);"> · ' + esc(it.author) + '</span>' : ''}</span>
                           <span style="color:var(--accent-text);font-weight:700;white-space:nowrap;">Open →</span>
                         </button>`;
                       }).join('')}
                     </div>
-                  </details>
+                  </div>
                 `).join('');
               })()}
             </div>
-          </details>
-          <details class="v37-disclosure">
-            <summary>Acute Condition Quick-Links → Open Ventilator / Calc Preset ⌄</summary>
-            <div class="v37-disclosure-body" style="display:flex;flex-wrap:wrap;gap:8px;">
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openInCalcs('fluids-dka')">DKA / SAM → Open Fluids &amp; DKA Preset →</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openInCalcs('ventilators')">RDS / Bronchiolitis → Open Ventilator Preset →</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openInCalcs('crash-card')">Shock / Arrest → Open Airway &amp; Crash Preset →</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('apls')">APLS (7th Ed)</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('palf-guide')">PALF</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('abx-stewardship')">Empiric Sepsis &amp; Abx</button>
+          </div>
+        </section>
+
+        <!-- 4. WITS MMED RESEARCH (STRICTLY LAST ON THE PAGE — COLLAPSED BY DEFAULT) -->
+        <section class="v37-card" aria-label="Wits MMed Research">
+          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[52px] px-4 py-3 text-left flex items-center justify-between gap-2" style="background:transparent;border:none;cursor:pointer;">
+            <div>
+              <div style="font-size:0.92rem;font-weight:800;color:var(--text-primary);">Wits MMed Research</div>
+              <div style="font-size:0.75rem;color:var(--text-secondary);">Research methodology, biostatistics, HREC protocol checklists &amp; dissertation prep.</div>
             </div>
-          </details>
-        </div>
+            <span data-chev="1" style="font-size:0.88rem;color:var(--accent-text);font-weight:800;flex-shrink:0;">▾</span>
+          </button>
+          <div class="hidden" style="border-top:1px solid var(--border-subtle);padding:12px 16px;">
+            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('wits-mmed')">Open Wits MMed Research →</button>
+              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('biostats-ebm')">Biostats &amp; EBM Drill</button>
+              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('high-yield')">Wits High-Yield Centre</button>
+            </div>
+            <div style="font-size:0.76rem;color:var(--text-secondary);line-height:1.45;">
+              <b>Protocol Milestones:</b> PICO framing → Literature review → Wits HREC ethics submission → REDCap data capture → Biostatistics (sample size, parametric vs non-parametric, regression) → Submissible manuscript.
+            </div>
+          </div>
+        </section>
       </div>
     `;
   }
@@ -1020,6 +1315,16 @@
     root.appendChild(d);
   }
 
+  function toggleAccordion(btn) {
+    if (!btn || !btn.nextElementSibling) return;
+    const panel = btn.nextElementSibling;
+    const nowOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden');
+    btn.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+    const chev = btn.querySelector('[data-chev]');
+    if (chev) chev.textContent = nowOpen ? '▴' : '▾';
+  }
+
   function keepScrollAnchor(el) {
     if (!el || typeof window === 'undefined') return;
     const savedY = window.scrollY;
@@ -1090,6 +1395,10 @@
     toggleSelector,
     toggleSheetFlag,
     selectWorkBed,
+    toggleAccordion,
+    openChartModal,
+    closeChartModal,
+    handleStudyHeroSearch,
     keepScrollAnchor,
     openInCalcs,
     toggleTheme,
