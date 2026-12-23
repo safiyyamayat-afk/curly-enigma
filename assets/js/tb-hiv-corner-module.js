@@ -206,8 +206,7 @@
     const tabs = [
       { id: 'hiv-guide', label: '1. 2026 SA HIV Guide' },
       { id: 'tb-guide', label: '2. 2024 SA TB & Calcs' },
-      { id: 'mcqs', label: `3. Registrar MCQs (${stats.mcqTotal})` },
-      { id: 'flashcards', label: `4. Flashcards (${stats.fcTotal})` }
+      { id: 'flashcards', label: `3. Flashcards (${stats.fcTotal})` }
     ];
 
     let body = '';
@@ -586,10 +585,10 @@
             <div>
               <div class="text-[11px] font-bold uppercase tracking-wider text-teal-300">SA NDoH Jan 2026 HIV • Sep 2024 Paediatric TB</div>
               <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-0.5">TB &amp; HIV Corner</h2>
-              <p class="text-xs sm:text-sm text-slate-300 mt-1">Bedside guidelines, TB Symptom Score &amp; SHINE/TBM calculators, 50 registrar-level MCQs with per-option blurbs, and 50 high-yield flashcards.</p>
+              <p class="text-xs sm:text-sm text-slate-300 mt-1">Bedside guidelines, TB Symptom Score &amp; SHINE/TBM calculators, and 50 high-yield flashcards. All HIV &amp; TB MCQs now live in the main MCQ Question Bank.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-              <button type="button" onclick="TB_HIV_CORNER_MODULE.setTab('mcqs')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition">50 Registrar MCQs</button>
+              <button type="button" onclick="HUB.navigate('mcq-bank'); HUB.openMcqCategory('hiv-tb');" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition">HIV &amp; TB MCQs →</button>
               <button type="button" onclick="TB_HIV_CORNER_MODULE.setTab('flashcards')" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-teal-200 border border-teal-500/40 text-xs font-bold transition">50 Flashcards</button>
             </div>
           </div>

@@ -2379,19 +2379,10 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         `;
       }
 
-      const qDiff = getQuestionDifficulty(q);
-      const diffCls = qDiff === 'Fellowship' ? 'bg-rose-50 text-rose-800 border-rose-200' : (qDiff === 'Senior Registrar' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-sky-50 text-sky-800 border-sky-200');
       return `
-        <div id="mcq-card-${q.id}" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span class="px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-semibold border border-teal-100">${esc(specName(q.specialty_id))}</span>
-              <span class="px-2 py-0.5 rounded-full border font-bold ${isExamPrepMcq(q) ? 'bg-rose-100 text-rose-800 border-rose-200' : 'bg-slate-100 text-slate-700 border-slate-200'}">${isExamPrepMcq(q) ? 'Exam Prep • FC Paed II' : 'Practice'}</span>
-              <span class="px-2 py-0.5 rounded-full border font-semibold ${diffCls}">${qDiff}</span>
-              ${q.subspecialty ? `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-medium">${esc(q.subspecialty)}</span>` : ''}
-              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${esc(q.section)}</span>
-              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">Source Q${q.source_question_number} • p.${q.source_page}</span>
-            </div>
+        <div id="mcq-card-${q.id}" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">${esc(specName(q.specialty_id))}</span>
             ${showBookmark ? `
               <button type="button" onclick="HUB.toggleBookmark('${q.id}', 'mcq')" class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-800' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}">
                 ${isBookmarked ? '★ Saved' : '☆ Bookmark'}
@@ -2418,32 +2409,17 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
     function renderMcqBank() {
       const f = activeBankFilters;
-      const ernBanner = f.ernChapter ? `
-        <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="font-semibold text-amber-900">Filtering by LET’S STUDY — ERN Chapter ${f.ernChapter} MCQs</div>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="HUB.openLetsStudyChapter(${f.ernChapter})" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">← Back to Ch. ${f.ernChapter}</button>
-            <button type="button" onclick="HUB.clearErnMcqFilter()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100">Show All MCQs</button>
-          </div>
-        </div>` : '';
-      const practiceCount = DB.questions.filter(q => !isExamPrepMcq(q)).length;
-      const examPrepCount = DB.questions.filter(isExamPrepMcq).length;
-      let filtered = DB.questions.filter(q => {
-        if (f.tier === 'practice' && isExamPrepMcq(q)) return false;
-        if (f.tier === 'exam_prep' && !isExamPrepMcq(q)) return false;
-        if (f.ernChapter && q.ern_chapter !== f.ernChapter) return false;
-        if (f.spec !== 'all' && q.specialty_id !== f.spec) return false;
-        if (f.spec === 'subspecialties' && f.subspec !== 'all' && q.subspecialty !== f.subspec) return false;
-        if (f.mode === 'incorrect' && !(state.attempts[q.id] && !state.attempts[q.id].correct)) return false;
-        if (f.mode === 'bookmarked' && !state.bookmarks[q.id]) return false;
-        if (f.mode === 'visual' && !(q.images && q.images.length)) return false;
-        if (f.mode === 'flagged' && !(q.review_flags && q.review_flags.length)) return false;
-        if (f.mode === 'unseen' && state.attempts[q.id]) return false;
+      const catCounts = {};
+      DB.questions.forEach(q => {
+        catCounts[q.specialty_id] = (catCounts[q.specialty_id] || 0) + 1;
+      });
+      const categories = (DB.specialties || []).filter(s => (catCounts[s.id] || 0) > 0);
+
+      const filtered = DB.questions.filter(q => {
         if (f.exactId && q.id !== f.exactId) return false;
-        if (f.query) {
-          const qq = f.query.toLowerCase();
-          if (!q.stem.toLowerCase().includes(qq) && !q.section.toLowerCase().includes(qq) && !q.explanation_correct.toLowerCase().includes(qq)) return false;
-        }
+        if (f.spec && f.spec !== 'all' && q.specialty_id !== f.spec) return false;
+        if (f.mode === 'unseen' && state.attempts[q.id]) return false;
+        if (f.mode === 'incorrect' && !(state.attempts[q.id] && !state.attempts[q.id].correct)) return false;
         return true;
       });
 
@@ -2451,69 +2427,46 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
       if (f.page > totalPages) f.page = totalPages;
       const slice = filtered.slice((f.page - 1) * perPage, f.page * perPage);
-
-      const subspecs = ['Clinical Genetics & Dysmorphology', 'Metabolic Medicine (IEM)', 'Adolescent Medicine', 'Paediatric Palliative Care', 'Ophthalmology & ENT', 'Paediatric Dermatology'];
+      const activeCatObj = categories.find(c => c.id === f.spec);
 
       return `
-        <div class="space-y-5">
-          ${ernBanner}
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 class="text-xl font-extrabold text-slate-900">MCQ Question Bank (${filtered.length} matching)</h2>
-              <p class="text-xs text-slate-500">All ${getHubCounts().mcqs.toLocaleString()} postgraduate MCQs with immediate feedback, distractor rationales, and ${getHubCounts().images} clinical diagrams/ECGs</p>
-            </div>
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">${activeCatObj ? esc(activeCatObj.name) : 'MCQ Question Bank'}</h2>
+            <span class="text-xs font-semibold text-slate-500">${filtered.length.toLocaleString()} FC Paed(SA) Part II questions</span>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <input id="bankSearch" type="text" value="${esc(f.query)}" placeholder="Search stems, drugs, conditions..." class="px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-teal-600" />
-            <select id="bankSpec" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-              <option value="all">All 19 Specialties (${DB.questions.length})</option>
-              ${DB.specialties.map(s => `<option value="${s.id}" ${f.spec === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}
-            </select>
-            <select id="bankMode" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-              <option value="all" ${f.mode === 'all' ? 'selected' : ''}>All Questions</option>
-              <option value="unseen" ${f.mode === 'unseen' ? 'selected' : ''}>Unseen Only</option>
-              <option value="incorrect" ${f.mode === 'incorrect' ? 'selected' : ''}>Previously Incorrect</option>
-              <option value="bookmarked" ${f.mode === 'bookmarked' ? 'selected' : ''}>Bookmarked</option>
-              <option value="visual" ${f.mode === 'visual' ? 'selected' : ''}>With Diagrams / ECGs</option>
-              <option value="flagged" ${f.mode === 'flagged' ? 'selected' : ''}>Review-Flagged Items</option>
-            </select>
-            ${f.spec === 'subspecialties' ? `
-              <select id="bankSubspec" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-                <option value="all">All 6 Subspecialties</option>
-                ${subspecs.map(ss => `<option value="${ss}" ${f.subspec === ss ? 'selected' : ''}>${esc(ss)}</option>`).join('')}
+          <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs space-y-2.5">
+            <div class="sm:hidden">
+              <label for="bankSpec" class="sr-only">Select Category</label>
+              <select id="bankSpec" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white">
+                <option value="all" ${(!f.spec || f.spec === 'all') ? 'selected' : ''}>All Categories (${DB.questions.length.toLocaleString()})</option>
+                ${categories.map(s => `<option value="${s.id}" ${f.spec === s.id ? 'selected' : ''}>${esc(s.name)} (${catCounts[s.id]})</option>`).join('')}
               </select>
-            ` : `
-              <button type="button" id="bankClearBtn" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50">Reset Filters</button>
-            `}
-          </div>
-
-          <!-- Question Track Switcher (Mixed Randomised vs Practice vs Exam Prep) + Re-shuffle -->
-          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-bold text-slate-600 mr-1">Question Track:</span>
-              ${[
-                ['all', `All Mixed &amp; Randomised (${DB.questions.length.toLocaleString()})`],
-                ['practice', `Practice Questions (${practiceCount.toLocaleString()})`],
-                ['exam_prep', `Exam Prep • FC Paed II (${examPrepCount.toLocaleString()})`]
-              ].map(([tId, tLbl]) => `
-                <button type="button" onclick="HUB.setMcqBankTier('${tId}')" class="px-3 py-1.5 rounded-full font-bold border transition ${(f.tier || 'all') === tId ? (tId === 'exam_prep' ? 'bg-rose-700 text-white border-rose-700 shadow-sm' : 'bg-teal-700 text-white border-teal-700 shadow-sm') : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${tLbl}</button>
+            </div>
+            <div class="hidden sm:flex flex-wrap gap-1.5" role="tablist" aria-label="MCQ Categories">
+              <button type="button" onclick="HUB.openMcqCategory('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${(!f.spec || f.spec === 'all') ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                All Categories <span class="opacity-70 ml-0.5">${DB.questions.length.toLocaleString()}</span>
+              </button>
+              ${categories.map(s => `
+                <button type="button" onclick="HUB.openMcqCategory('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${f.spec === s.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                  ${esc(s.name)} <span class="opacity-70 ml-0.5">${catCounts[s.id]}</span>
+                </button>
               `).join('')}
             </div>
-            <button type="button" onclick="HUB.shuffleMcqBank()" class="px-3 py-1.5 rounded-full font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition">🔀 Re-shuffle Order</button>
-          </div>
-
-          <!-- 1-Tap MCQ Quick Filter Pills (combinable with Specialty) -->
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <span class="font-bold text-slate-500">Quick Filters:</span>
-            ${[
-              ['all', 'All'],
-              ['incorrect', 'Missed Only'],
-              ['bookmarked', 'Flagged / Bookmarked'],
-              ['unseen', 'Unseen']
-            ].map(([mId, mLbl]) => `
-              <button type="button" onclick="HUB.setMcqQuickMode('${mId}')" class="px-3 py-1 rounded-full font-bold border transition ${f.mode === mId ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${mLbl}</button>
-            `).join('')}
+            ${(f.spec && f.spec !== 'all') ? `
+              <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Question status">
+                  ${[['all', 'All'], ['unseen', 'Unanswered'], ['incorrect', 'Missed']].map(([mId, mLbl]) => `
+                    <button type="button" onclick="HUB.setMcqQuickMode('${mId}')" class="px-3 py-1.5 rounded-md font-bold transition ${(f.mode || 'all') === mId ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">${mLbl}</button>
+                  `).join('')}
+                </div>
+                <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Answer mode">
+                  <button type="button" class="px-3 py-1.5 rounded-md font-bold bg-white text-teal-800 shadow-xs">Instant Feedback</button>
+                  <button type="button" onclick="HUB.startTimedCategoryQuiz('${f.spec}', 20)" class="px-3 py-1.5 rounded-md font-bold text-slate-600 hover:text-slate-900">Timed 20-Q →</button>
+                </div>
+              </div>
+            ` : ''}
           </div>
 
           <div class="space-y-4">
@@ -2525,7 +2478,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 revealAnswer: !!att,
                 onSelectPrefix: 'bank'
               });
-            }).join('') : `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No questions match your current filter.</div>`}
+            }).join('') : `<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">No questions in this category.</div>`}
           </div>
 
           ${totalPages > 1 ? `
@@ -7153,6 +7106,7 @@ create policy "Users manage own progress only"
         activeBankFilters.page = 1;
         render();
       },
+      openMcqCategory(catId) { activeBankFilters.exactId = null; activeBankFilters.spec = catId || 'all'; activeBankFilters.subspec = 'all'; activeBankFilters.mode = 'all'; activeBankFilters.tier = 'all'; activeBankFilters.query = ''; activeBankFilters.page = 1; render(); },
       setMcqBankTier(tier) {
         activeBankFilters.tier = tier || 'all';
         activeBankFilters.page = 1;

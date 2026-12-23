@@ -1683,10 +1683,378 @@
     }
   }
 
+
+  function expandTermsV37(raw) {
+    const base = String(raw || '').trim().toLowerCase();
+    if (!base) return [];
+    const stopTok = new Set(['the','and','for','with','from','van','how','what']);
+    const tokens = base.split(/[\s,\/\-]+/).filter(t => t.length >= 2 && !stopTok.has(t));
+    const out = new Set(tokens);
+    out.add(base);
+    const extraPairs = [
+      ['adrenaline', 'epinephrine'],
+      ['paracetamol', 'acetaminophen', 'panado'],
+      ['oedema', 'edema'],
+      ['salbutamol', 'albuterol', 'ventolin'],
+      ['paediatric', 'pediatric'],
+      ['haemoglobin', 'hemoglobin'],
+      ['diarrhoea', 'diarrhea'],
+      ['lignocaine', 'lidocaine'],
+      ['furosemide', 'frusemide', 'lasix'],
+      ['psbi', 'possible serious bacterial infection', 'neonatal sepsis', 'sepsis'],
+      ['uti', 'urinary tract infection'],
+      ['dka', 'diabetic ketoacidosis', 'ketoacidosis'],
+      ['sam', 'severe acute malnutrition', 'kwashiorkor', 'marasmus'],
+      ['van wyk', 'wits mmed', 'research methods', 'biostatistics', 'dissertation', 'hrec']
+    ];
+    for (const grp of [...CLINICAL_SYNONYMS, ...extraPairs]) {
+      if (grp.some(term => base === term || tokens.includes(term) || (term.length >= 4 && base.includes(term)))) {
+        grp.forEach(term => out.add(term));
+      }
+    }
+    return Array.from(out);
+  }
+
+  function editDist1(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, diffs = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; }
+      else {
+        if (++diffs > 1) return false;
+        if (a.length > b.length) i++;
+        else if (b.length > a.length) j++;
+        else { i++; j++; }
+      }
+    }
+    return diffs + (a.length - i) + (b.length - j) <= 1;
+  }
+
+  function matchTermsDynamic(hay, terms) {
+    const h = String(hay || '').toLowerCase();
+    if (!h) return false;
+    for (const t of terms) {
+      if (h.includes(t)) return true;
+    }
+    // Lightweight 1-edit fuzzy check for typos on tokens >= 5 chars
+    const longTerms = terms.filter(t => t.length >= 5 && !t.includes(' '));
+    if (longTerms.length) {
+      const words = h.split(/[^a-z0-9]+/);
+      for (const lt of longTerms) {
+        for (const w of words) {
+          if (w.length >= 5 && editDist1(lt, w)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function pushUnique(arr, seen, item, cap) {
+    if (arr.length >= cap) return;
+    const key = (item.title || '') + '|' + (item.view || '');
+    if (seen.has(key)) return;
+    seen.add(key);
+    arr.push(item);
+  }
+
+  function searchGrouped(rawQuery) {
+    const q = String(rawQuery || '').trim();
+    const res = { calculators: [], notesAndUploads: [], howTo: [], wardAndSim: [], mcqs: [] };
+    if (!q) return res;
+    const terms = expandTermsV37(q);
+    const seenC = new Set(), seenN = new Set(), seenH = new Set(), seenW = new Set(), seenM = new Set();
+
+    // 1. CALCULATORS & PRESETS (Dynamically scanned from Calc Engines, 210-drug Formulary, PHC App IV, Ventilators)
+    const calcModules = [
+      { title: 'Airway / Crash Card & Infusions', subtitle: 'ETT cuffed/uncuffed, lip depth, Adrenaline, Defib (max 200 J), infusions', view: 'crash-card', kw: 'airway crash ett intubation adrenaline epinephrine defib cardioversion amiodarone shock arrest resuscitation dka' },
+      { title: 'Ventilator Cockpit (PICU · NICU)', subtitle: 'TV, PIP/PEEP, rate, I:E & lung physiology presets', view: 'ventilators', kw: 'ventilator ventilation picu nicu rds bronchiolitis asthma peep pip cpap hfnc' },
+      { title: 'Dosing Calculator & Stock Converter', subtitle: '210 drugs · mg to mL SA vials/syrups & weight bands', view: 'dosing-calculator', kw: 'dosing dose drug formulary syrup vial ml antibiotic paracetamol salbutamol ceftriaxone insulin' },
+      { title: 'Fluids / DKA 2-Bag & SAM Engine', subtitle: 'Maintenance, deficit, K+ rules, SAM lockout & cerebral oedema checks', view: 'fluids-dka', kw: 'dka diabetic ketoacidosis fluid fluids sam malnutrition dehydration bolus maintenance potassium oedema edema' },
+      { title: 'Blood Gas Lab (ABG / VBG)', subtitle: 'Anion gap, Winter formula, corrected Na+ & compensation', view: 'blood-gas', kw: 'blood gas abg vbg acidosis alkalosis anion gap lactate potassium sodium dka ketoacidosis' },
+      { title: 'Growth, BP & Renal (SI eGFR)', subtitle: 'Z-scores, BP centiles & Revised Schwartz (36.5) eGFR', view: 'growth-bp', kw: 'growth bp blood pressure egfr renal aki schwartz kdigo z-score sam malnutrition' },
+      { title: 'HIV / ART & TB Weight-Band Dosing', subtitle: 'SA 2026 paediatric ART & TB weight-band regimens', view: 'hiv-tb', kw: 'hiv art arv tb tuberculosis dolutegravir rifampicin weight band' },
+      { title: 'Neonatology Workbench (NICU)', subtitle: 'Neonatal fluids, phototherapy, glucose GIR & resuscitation', view: 'neonatal-workbench', kw: 'neonate neonatal nicu bilirubin phototherapy gir rds hie surfactant psbi' }
+    ];
+    calcModules.forEach(c => {
+      if (matchTermsDynamic(c.title + ' ' + c.subtitle + ' ' + c.kw, terms)) {
+        pushUnique(res.calculators, seenC, { title: c.title, subtitle: c.subtitle, view: c.view }, 10);
+      }
+    });
+    const formDrugs = (window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs) || [];
+    for (const dr of formDrugs) {
+      if (matchTermsDynamic(`${dr.name} ${dr.brands || ''} ${dr.category || ''} ${(dr.indications || []).map(i => i.indication).join(' ')}`, terms)) {
+        pushUnique(res.calculators, seenC, {
+          title: `${dr.name} (Dosing & mL Converter)`,
+          subtitle: `${dr.category || 'Formulary'}${dr.brands ? ' · ' + dr.brands : ''}`,
+          action: () => openDrug(dr.id)
+        }, 10);
+      }
+    }
+    const phcDrugs = (window.HUB_PHC_APPENDICES_2026 && window.HUB_PHC_APPENDICES_2026.appendix4_paediatric_dosing && window.HUB_PHC_APPENDICES_2026.appendix4_paediatric_dosing.drugs) || [];
+    for (const pd of phcDrugs) {
+      if (matchTermsDynamic(`${pd.name} ${pd.indications || ''} ${pd.regimen || ''}`, terms)) {
+        pushUnique(res.calculators, seenC, {
+          title: `PHC App IV: ${pd.name}`,
+          subtitle: pd.regimen || 'SA NDoH PHC Weight-Band Table',
+          action: () => window.STG_MODULE && window.STG_MODULE.openPhcAppendix('phc_app4_paed_dosing')
+        }, 10);
+      }
+    }
+
+    // 2. STUDY LIBRARY, BOOKS & ALL UPLOADS (Dynamically scanned from all 133 PDFs, STG 435 sections, CHBAH Bara, Nelson, APLS, Study Guides, Notes, Pathophys, Specialty Emergencies, MMed)
+    const refEntries = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [];
+    for (const r of refEntries) {
+      const hay = `${r.title || ''} ${r.filename || ''} ${r.category || ''} ${r.author || ''} ${r.topics || ''} ${r.notes || ''}`;
+      if (matchTermsDynamic(hay, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: r.title || r.filename,
+          subtitle: `Book / Uploaded PDF · ${r.category || 'Reference Library'}`,
+          view: 'ref-library'
+        }, 14);
+      }
+    }
+    const stgSecs = (window.HUB_STG_EML && window.HUB_STG_EML.sections) || [];
+    for (const s of stgSecs) {
+      if (matchTermsDynamic(`${s.sectionNum} ${s.title} ${s.icd10 || ''} ${s.chapterTitle || ''}`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `SA STG Sec ${s.sectionNum}: ${s.title}`,
+          subtitle: `Ch ${s.chapterNum}: ${s.chapterTitle} · STG p.${s.stgPageStart}`,
+          action: () => window.STG_MODULE && window.STG_MODULE.jumpToSectionNum(s.sectionNum)
+        }, 14);
+      }
+    }
+    const chbahProtos = (window.HUB_CHBAH_2024 && (window.HUB_CHBAH_2024.protocols || [])) || [];
+    for (const cp of chbahProtos) {
+      if (matchTermsDynamic(`${cp.title || ''} ${cp.category || ''} ${cp.summary || ''} ${cp.source || ''} bara chbah`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `Bara / CHBAH 2024: ${cp.title}`,
+          subtitle: cp.category || 'CHBAH Paediatric Protocol',
+          view: 'chbah-2024'
+        }, 14);
+      }
+    }
+    const sgList = (window.HUB_STUDY_GUIDE_V29 && window.HUB_STUDY_GUIDE_V29.entries) || [];
+    for (const sg of sgList) {
+      if (matchTermsDynamic(`${sg.title || ''} ${sg.specialty || sg.category || ''} ${sg.summary || ''} ${sg.keyPoints || ''}`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `Study Guide: ${sg.title}`,
+          subtitle: sg.specialty || sg.category || 'Registrar Study Guide',
+          view: 'library'
+        }, 14);
+      }
+    }
+    const dbNotes = (window.HUB_DB && window.HUB_DB.study_notes) || [];
+    for (const dn of dbNotes) {
+      if (matchTermsDynamic(`${dn.title || ''} ${dn.specialty_id || ''} ${dn.summary || ''} ${(dn.tags || []).join(' ')}`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `Study Note: ${dn.title}`,
+          subtitle: `${dn.specialty_id || 'Paediatrics'} · Study Library`,
+          view: 'library'
+        }, 14);
+      }
+    }
+    const sn356 = Array.isArray(window.HUB_STUDY_NOTES_V356) ? window.HUB_STUDY_NOTES_V356 : [];
+    for (const sn of sn356) {
+      const pageTitles = (sn.pages || []).map(p => (p.title || '') + ' ' + (p.subtitle || '')).join(' ');
+      if (matchTermsDynamic(`${sn.title || ''} ${sn.specialty_id || ''} ${pageTitles}`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `Registrar Notes: ${sn.title || sn.specialty_id}`,
+          subtitle: 'STG + Nelson Intense Notes',
+          view: 'library'
+        }, 14);
+      }
+    }
+    const nelsonList = Array.isArray(window.HUB_NELSON_7E) ? window.HUB_NELSON_7E : ((window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections) || []);
+    for (const ns of nelsonList) {
+      if (matchTermsDynamic(`${ns.title || ''} ${ns.subtitle || ''} ${ns.summary || ''} nelson`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `Nelson’s: ${ns.title || 'Section'}`,
+          subtitle: 'Nelson’s Essentials of Pediatrics',
+          view: 'nelson-7e'
+        }, 14);
+      }
+    }
+    const aplsAlgs = (window.HUB_APLS && (window.HUB_APLS.algorithms || window.HUB_APLS.chapters)) || [];
+    for (const a of aplsAlgs) {
+      if (matchTermsDynamic(`${a.title || ''} ${a.category || ''} ${a.summary || ''} apls`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `APLS 7e: ${a.title}`,
+          subtitle: 'Advanced Paediatric Life Support Algorithm',
+          view: 'apls'
+        }, 14);
+      }
+    }
+    const specEm = window.HUB_SPECIALTY_EMERGENCIES || {};
+    for (const grpKey of ['haemOnc', 'endocrine', 'renalHtn']) {
+      const arr = Array.isArray(specEm[grpKey]) ? specEm[grpKey] : [];
+      for (const item of arr) {
+        if (matchTermsDynamic(`${item.title || item.name || ''} ${item.summary || ''} ${item.presentation || ''}`, terms)) {
+          pushUnique(res.notesAndUploads, seenN, {
+            title: `Specialty Emergency: ${item.title || item.name}`,
+            subtitle: 'Paediatric Specialty Emergencies',
+            view: 'specialty-emergencies'
+          }, 14);
+        }
+      }
+    }
+    const pathoTopics = (window.HUB_EASY_PAEDS_PATHOPHYS && window.HUB_EASY_PAEDS_PATHOPHYS.topics) || [];
+    for (const pt of pathoTopics) {
+      if (matchTermsDynamic(`${pt.title || ''} ${pt.system || ''} ${pt.summary || ''}`, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          title: `Pathophysiology: ${pt.title}`,
+          subtitle: 'Easy Paediatrics Pathophysiology',
+          view: 'pathophysiology'
+        }, 14);
+      }
+    }
+    if (matchTermsDynamic('wits mmed van wyk research methods protocol biostatistics dissertation ethics hrec', terms)) {
+      pushUnique(res.notesAndUploads, seenN, {
+        title: 'Wits MMed & Van Wyk’s Research Methods',
+        subtitle: 'Research methodology, biostatistics, HREC protocol & dissertation prep',
+        view: 'wits-mmed'
+      }, 14);
+    }
+
+    // 3. HOW TO / PRACTICAL SKILLS (Dynamically scanned from SA_REGISTRAR_MANUAL, Talley Exam Atlas, Radiology v35, Neonatology Procedures, Lab DDx, Blood Gas, ECG)
+    const regMan = window.SA_REGISTRAR_MANUAL || {};
+    for (const ex of (regMan.systematicExams || [])) {
+      if (matchTermsDynamic(`${ex.title || ex.name || ''} ${ex.system || ''} ${ex.summary || ''} ${JSON.stringify(ex.steps || '').slice(0, 600)} examine`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Examine: ${ex.title || ex.name}`,
+          subtitle: 'Systematic Paediatric Clinical Examination',
+          view: 'clinical-skills'
+        }, 10);
+      }
+    }
+    for (const pr of (regMan.presentations || [])) {
+      if (matchTermsDynamic(`${pr.title || pr.name || ''} ${pr.system || ''} ${pr.approach || ''} ${(pr.differentials || []).join(' ')}`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Clinical Approach: ${pr.title || pr.name}`,
+          subtitle: 'SA Registrar Manual · Bedside Examination & Workup',
+          view: 'clinical-skills'
+        }, 10);
+      }
+    }
+    for (const inv of (regMan.investigations || [])) {
+      if (matchTermsDynamic(`${inv.title || inv.name || ''} ${inv.summary || ''} ${JSON.stringify(inv.pearls || '').slice(0, 400)}`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `How To Interpret: ${inv.title || inv.name}`,
+          subtitle: 'Bedside Investigations, Blood Gas & Imaging',
+          view: 'clinical-skills'
+        }, 10);
+      }
+    }
+    for (const em of (regMan.emergencies || [])) {
+      if (matchTermsDynamic(`${em.title || em.name || ''} ${em.summary || ''} ${JSON.stringify(em.steps || '').slice(0, 500)}`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Emergency Drill: ${em.title || em.name}`,
+          subtitle: 'Registrar Emergency Procedure & Stabilization',
+          view: 'clinical-skills'
+        }, 10);
+      }
+    }
+    const neoProcs = (window.HUB_NEONATOLOGY_V30 && window.HUB_NEONATOLOGY_V30.procedures) || [];
+    for (const np of neoProcs) {
+      if (matchTermsDynamic(`${np.title || np.name || ''} ${np.indications || ''} ${np.category || ''} procedure`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Procedure: ${np.title || np.name}`,
+          subtitle: 'Neonatal & Paediatric Procedures Checklist',
+          view: 'procedures'
+        }, 10);
+      }
+    }
+    const talleyCards = (window.HUB_TALLEY_EXAM && (window.HUB_TALLEY_EXAM.summaryCards || window.HUB_TALLEY_EXAM.visualAtlas)) || [];
+    const talleyArr = Array.isArray(talleyCards) ? talleyCards : Object.values(talleyCards);
+    for (const tl of talleyArr) {
+      if (!tl || typeof tl !== 'object') continue;
+      if (matchTermsDynamic(`${tl.title || tl.name || ''} ${tl.system || ''} ${tl.summary || ''} talley exam examine`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Talley Exam: ${tl.title || tl.name}`,
+          subtitle: 'Talley & O’Connor / Dangor Clinical Examination',
+          view: 'clinical-skills'
+        }, 10);
+      }
+    }
+    const radPearls = (window.HUB_RADIOLOGY_V35 && window.HUB_RADIOLOGY_V35.pearls) || [];
+    for (const rd of radPearls) {
+      if (matchTermsDynamic(`${rd.title || ''} ${rd.modality || ''} ${rd.findings || ''} ${rd.condition || ''} cxr xray imaging`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Imaging / CXR: ${rd.title || rd.condition}`,
+          subtitle: rd.modality || 'Paediatric & Neonatal Imaging Guide',
+          view: 'neonatal-imaging'
+        }, 10);
+      }
+    }
+    const bgDiffs = (window.HUB_BLOOD_GAS && window.HUB_BLOOD_GAS.differentials) || [];
+    for (const bg of bgDiffs) {
+      if (matchTermsDynamic(`${bg.title || bg.pattern || ''} ${bg.causes || ''} ${bg.notes || ''}`, terms)) {
+        pushUnique(res.howTo, seenH, {
+          title: `Blood Gas Pattern: ${bg.title || bg.pattern}`,
+          subtitle: 'How To Read ABG / VBG & Electrolyte Shifts',
+          view: 'blood-gas'
+        }, 10);
+      }
+    }
+    if (matchTermsDynamic('ecg ekg rhythm arrhythmia svt qtc hyperkalaemia hypokalaemia potassium dka parks', terms)) {
+      pushUnique(res.howTo, seenH, {
+        title: 'ECGs — Systematic Paediatric Reading Guide',
+        subtitle: 'Age-based intervals, axes, SVT, LQTS & K+ / electrolyte patterns',
+        view: 'ecg'
+      }, 10);
+    }
+
+    // 4. WARD & SIMULATOR (Dynamically scanned from ROUNDING_CONDITIONS)
+    const rcObj = window.HUB_ROUNDING_CONDITIONS || window.ROUNDING_CONDITIONS || {};
+    const rcList = Array.isArray(rcObj.CONDITIONS) ? rcObj.CONDITIONS : (Array.isArray(rcObj) ? rcObj : (Array.isArray(rcObj.conditions) ? rcObj.conditions : Object.values(rcObj)));
+    for (const cond of rcList) {
+      if (!cond || typeof cond !== 'object') continue;
+      if (matchTermsDynamic(`${cond.name || cond.label || cond.title || ''} ${cond.category || ''} ${(cond.redFlags || []).join(' ')}`, terms)) {
+        pushUnique(res.wardAndSim, seenW, {
+          title: `Ward Checklist: ${cond.name || cond.label || cond.title}`,
+          subtitle: '1–20 Bed Ward Rounder & Red-Flag Escalation',
+          view: 'ward-rounds'
+        }, 6);
+      }
+    }
+    if (matchTermsDynamic('ward round bed triage simulator real time pt scanner', terms)) {
+      pushUnique(res.wardAndSim, seenW, {
+        title: '1–20 Bed Ward Rounder & Clinical Simulator',
+        subtitle: 'Severity-ordered bed list, live co-pilot & 5-bed triage drill',
+        view: 'ward-rounds'
+      }, 6);
+    }
+
+    // 5. MCQs (Dynamically scanned across all 2,301 kept FC Paed(SA) Part II MCQs)
+    const allMcqs = [
+      ...((window.HUB_DB && window.HUB_DB.questions) || []),
+      ...((window.HUB_FC_PAED_PART2_INTENSE && window.HUB_FC_PAED_PART2_INTENSE.mcqs) || [])
+    ];
+    for (const m of allMcqs) {
+      if (seenM.has(m.id)) continue;
+      if (matchTermsDynamic(`${m.stem || ''} ${m.section || ''} ${m.specialty_id || ''} ${m.source_document || ''}`, terms)) {
+        seenM.add(m.id);
+        res.mcqs.push({
+          title: (m.stem || '').replace(/\s+/g, ' ').slice(0, 96) + '…',
+          subtitle: `Part II MCQ · ${m.specialty_id}`,
+          action: () => {
+            if (window.HUB && typeof window.HUB.navigate === 'function') {
+              window.HUB.navigate('mcq-bank');
+              if (typeof window.HUB.openMcqCategory === 'function') window.HUB.openMcqCategory(m.specialty_id);
+            }
+          }
+        });
+        if (res.mcqs.length >= 6) break;
+      }
+    }
+
+    return res;
+  }
+
   window.SMART_SEARCH = {
     parseQuery,
     resolveInstantAnswers,
     query,
+    searchGrouped,
     renderResults,
     buildIndex,
     openLabModal,

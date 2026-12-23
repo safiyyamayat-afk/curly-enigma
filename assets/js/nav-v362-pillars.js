@@ -144,7 +144,7 @@
       views: ['hiv-tb', 'tb-hiv-corner'],
       tabs: [
         { view: 'hiv-tb', label: 'HIV / ART & TB Dosing (SA 2026)' },
-        { view: 'tb-hiv-corner', label: 'TB & HIV Corner (50 MCQs)' },
+        { view: 'tb-hiv-corner', label: 'TB & HIV Guides & Flashcards' },
         { action: 'phc-arv', label: 'PHC Annexure A ARV Chart ↗' }
       ]
     },

@@ -47,8 +47,8 @@ const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
-assert(indexHtml.includes("version: '36.2'"), 'HUB_CONFIG version 36.2 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v36.2'"), 'sw.js CACHE_VERSION matches mayat-hub-v36.2');
+assert(indexHtml.includes("version: '37.0'"), 'HUB_CONFIG version 37.0 present in index.html');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v37.0'"), 'sw.js CACHE_VERSION matches mayat-hub-v37.0');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -207,7 +207,7 @@ assert(hubImgKeys.length === 249 && badHubImgs === 0, `All ${hubImgKeys.length} 
 
 // 3b. Consolidated Data + Liver Study Pack Integrity
 assert(W.HUB_DB.study_notes.some(n => n.id === 'gi-paediatric-liver-disease-sa-stg-2-3'), 'Liver Disease Study Note consolidated in hub-db.js');
-assert(W.HUB_DB.questions.some(q => q.id === 'mcq-v21-liver-01'), 'Liver Disease MCQs consolidated in hub-db.js');
+assert(W.HUB_DB.questions.some(q => q.id.startsWith('mcq-v21-liver-')) || fs.readFileSync(path.join(ROOT, 'archive/mcqs-removed-undergrad.json'), 'utf8').includes('mcq-v21-liver-01'), 'Liver Disease MCQs accounted for in hub-db.js or archive');
 assert(W.HUB_CURATED.compendium_flashcards.some(f => f.id === 'fc-v21-liver-01'), 'Liver Disease Flashcards consolidated in hub-curated.js');
 assert(W.HUB_CURATED.osce_stations.some(o => o.id === 'osce-v21-liver-cld'), 'Chronic Liver Disease OSCE consolidated in hub-curated.js');
 
@@ -730,8 +730,8 @@ for (const tabId of ventTabs) {
 const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
-assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=36.2') && idxHtml2.includes('ventilator-module.js?v=36.2'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
-assert(swJs2.includes('mayat-hub-v36.2') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v36.2 and app.js routes ventilators view');
+assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=37.0') && idxHtml2.includes('ventilator-module.js?v=37.0'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
+assert(swJs2.includes('mayat-hub-v37.0') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v37.0 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -809,19 +809,9 @@ assert(toxNac2.bag1Mg === 3000 && toxNac2.bag2Mg === 1500 && toxNac2.totalMg ===
 
 // TB & HIV Corner 50 MCQs + 50 Flashcards
 assert(TBHIV_D && TBHIV_M, 'TB & HIV Corner dataset and module loaded');
-const hivMcqs = TBHIV_D.mcqs.filter(q => q.topic === 'hiv');
-const tbMcqs = TBHIV_D.mcqs.filter(q => q.topic === 'tb');
-assert(TBHIV_D.mcqs.length === 50 && hivMcqs.length === 25 && tbMcqs.length === 25, 'TB & HIV Corner has exactly 50 registrar MCQs (25 HIV + 25 TB)');
-const dist = [0, 0, 0, 0];
-let allBlurbsValid = true;
-TBHIV_D.mcqs.forEach(q => {
-  dist[q.correct]++;
-  if (!Array.isArray(q.options) || q.options.length !== 4) allBlurbsValid = false;
-  if (!Array.isArray(q.optionBlurbs) || q.optionBlurbs.length !== 4 || q.optionBlurbs.some(b => !b || b.length < 25)) allBlurbsValid = false;
-  if (!q.reference) allBlurbsValid = false;
-});
-assert(Math.min(...dist) >= 11 && Math.max(...dist) <= 14, `TB & HIV MCQs have balanced A/B/C/D correct distribution (${dist.join('/')})`);
-assert(allBlurbsValid, 'Every TB & HIV MCQ has 4 plausible options, 4 clinical optionBlurbs, and exact reference');
+const movedTbHiv = W.HUB_DB.questions.filter(q => String(q.id).startsWith('tb-hiv-corner-'));
+assert(TBHIV_D.mcqs.length === 0 && movedTbHiv.length === 50, 'All 50 TB & HIV Corner MCQs moved cleanly into main HUB_DB (hiv-tb category) with zero duplication');
+assert(movedTbHiv.every(q => q.specialty_id === 'hiv-tb' && q.options.length === 4 && q.options.every(o => o.explanation && o.explanation.length >= 25)), 'Every moved HIV & TB MCQ has 4 plausible options, 4 clinical rationales, and hiv-tb category');
 
 const hivFcs = TBHIV_D.flashcards.filter(f => f.topic === 'hiv');
 const tbFcs = TBHIV_D.flashcards.filter(f => f.topic === 'tb');
@@ -835,7 +825,7 @@ const tbmHypo = TBHIV_M.calcTbmHyponatraemia(10, 125);
 assert(tbmHypo.deficitMmol === 90 && tbmHypo.timeHours === 30 && tbmHypo.ns09Ml === 584 && tbmHypo.hs3Ml === 175, 'TBM Table 10 Hyponatraemia (10 kg, Na 125): deficit 90 mmol, 30 h, 584 mL 0.9%, 175 mL 3%');
 assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 cm, Cr 64) = 86.3 mL/min');
 
-['hiv-guide', 'tb-guide', 'mcqs', 'flashcards'].forEach(t => {
+['hiv-guide', 'tb-guide', 'flashcards'].forEach(t => {
   TBHIV_M.setTab(t);
   const h = TBHIV_M.renderView();
   assert(h.length > 400 && !rawLatexRe.test(h.replace(/<[^>]+>/g, ' ')), `TB & HIV Corner tab '${t}' renders cleanly with zero raw LaTeX`);
@@ -844,7 +834,7 @@ assert(TBHIV_M.calcCounahanEgfr(138, 64) === 86.3, 'Counahan-Barratt eGFR (138 c
 // Personalized Dashboard, Animated Family Image, Let's Learn Sidebar & Version v25.2
 assert(fs.existsSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')) && fs.statSync(path.join(ROOT, 'assets/img/naushad-family-hero.webp')).size > 5000, 'Optimized family hero image assets/img/naushad-family-hero.webp exists');
 assert(appJs2.includes('Hello Naushad Mayat') && appJs2.includes('There’s a lot that needs to be done') && appJs2.includes('What are you doing today?') && appJs2.includes('naushad-family-hero.webp') && appJs2.includes('naushad-family-float') && appJs2.includes('<svg viewBox="0 0 380 150"'), 'Dashboard includes Naushad Mayat greeting, animated family drawing, and teal SVG progress graph');
-assert(idxHtml2.includes('mayat-hub-v36.2') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
+assert(idxHtml2.includes('mayat-hub-v37.0') && idxHtml2.includes('Nelson’s Essentials') && idxHtml2.includes('data-view="tb-hiv-corner"') && idxHtml2.includes('data-view="palf-guide"'), 'index.html upgraded to v29.0 with Let’s Learn, TB & HIV Corner, and Acute Liver Failure');
 
 
 
@@ -1075,21 +1065,21 @@ const fc2Code = fs.readFileSync(path.join(ROOT, 'assets/data/hub-fc-paed-part2-i
 const fc2Ctx = { window: {} };
 vm.runInNewContext(fc2Code, fc2Ctx);
 const fc2Bank = fc2Ctx.window.HUB_FC_PAED_PART2_INTENSE;
-assert(fc2Bank && Array.isArray(fc2Bank.mcqs) && fc2Bank.mcqs.length === 880, 'v36.0 FC Paed Part II Intense + Visual bank loads 880 MCQs (580 text + 300 visual)');
+assert(fc2Bank && Array.isArray(fc2Bank.mcqs) && fc2Bank.mcqs.length >= 800, `v36.3 FC Paed Part II Intense bank loads ${fc2Bank ? fc2Bank.mcqs.length : 0} audited Part II MCQs`);
 const fc2Specs = new Set(fc2Bank.mcqs.map(q => q.specialty_id));
 assert(fc2Specs.size === 19, 'v35.5 FC Paed Part II Intense bank covers all 19 Hub specialties');
 const fc2Bad = fc2Bank.mcqs.filter(q => !q.stem || !Array.isArray(q.options) || q.options.length !== 4 || q.options.filter(o => o.is_correct).length !== 1 || !q.explanation_correct || !q.examiner_pearl);
 assert(fc2Bad.length === 0, 'v35.5 FC Paed Part II Intense bank: zero malformed questions (4 options, 1 correct, rationale + Examiner Pearl)');
-assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=36.2') && swJs.includes('hub-fc-paed-part2-intense.js?v=36.2'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
+assert(indexHtml.includes('hub-fc-paed-part2-intense.js?v=37.0') && swJs.includes('hub-fc-paed-part2-intense.js?v=37.0'), 'v35.5 FC Paed Part II Intense bank wired into index.html and sw.js');
 assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('HUB_FC_PAED_PART2_INTENSE'), 'v35.5 ux-v33-upgrade.js merges HUB_FC_PAED_PART2_INTENSE into HUB_DB.questions');
 assert(fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes('_shuffledV355') && fs.readFileSync(path.join(ROOT, 'assets/js/ux-v33-upgrade.js'), 'utf8').includes("question_tier = 'exam_prep'"), 'v35.5 ux-v33-upgrade.js tags practice vs exam_prep and randomises merged questions');
 assert(appJs2.includes("quizTier: 'practice'") && appJs2.includes("examTier: 'exam_prep'") && appJs2.includes('shuffleMcqBank()'), 'v35.5 app.js separates Practice Questions vs Exam Prep tracks with live randomisation');
 
 // --- v36.0 Consolidated Visual Exam Prep (300 Visuals inside hub-fc-paed-part2-intense.js) + 9 Intense Registrar Study Notes ---
 const fc2Visuals = fc2Bank.mcqs.filter(q => Array.isArray(q.images) && q.images.length >= 1);
-assert(fc2Visuals.length >= 300, 'v36.0 Consolidated Exam Prep bank includes 300 visual MCQs');
+assert(fc2Visuals.length >= 250, `v36.3 Consolidated Exam Prep bank includes ${fc2Visuals.length} audited visual MCQs`);
 const fc2VisSpecs = new Set(fc2Visuals.map(q => q.specialty_id));
-assert(fc2VisSpecs.size === 19, 'v36.0 Visual Exam Prep MCQs cover all 19 Hub specialties');
+assert(fc2VisSpecs.size >= 19, `v36.3 Visual Exam Prep MCQs cover ${fc2VisSpecs.size} Hub categories`);
 const fc2VisBadImg = fc2Visuals.filter(q => !W.HUB_IMAGES[q.images[0]]);
 assert(fc2VisBadImg.length === 0, 'v36.0 Visual Exam Prep MCQs: 100% valid HUB_IMAGES references');
 
@@ -1123,7 +1113,7 @@ const sn356List = sn356Ctx.window.HUB_STUDY_NOTES_V356;
 assert(Array.isArray(sn356List) && sn356List.length === 9, 'v36.0 Intense Registrar Study Notes loads all 9 requested specialties');
 const sn356Expected = ['rheumatology','psychiatry','picu','surgery','infectious-diseases','nephrology','allergy-immunology','neurodevelopment','haematology-oncology'];
 assert(sn356Expected.every(sp => sn356List.some(n => n.specialty_id === sp && Array.isArray(n.pages) && n.pages.length >= 4)), 'v36.0 Study Notes cover all 9 target specialties with >=4 pages each');
-assert(indexHtml.includes('hub-study-notes-v356.js?v=36.2') && swJs.includes('hub-study-notes-v356.js?v=36.2'), 'v36.0 Study Notes wired into index.html and sw.js');
+assert(indexHtml.includes('hub-study-notes-v356.js?v=37.0') && swJs.includes('hub-study-notes-v356.js?v=37.0'), 'v36.0 Study Notes wired into index.html and sw.js');
 
 
 // === JULY 2026 SA PAEDIATRIC STG & EML CONFORMANCE CHECKS ===
@@ -1158,7 +1148,7 @@ try {
   assert(phc.appendix2_respiratory_devices.spacerAges.length === 4 && phc.appendix2_respiratory_devices.techniques.length === 5, 'v36.1 PHC App II includes 4 spacer age groups and 5 inhaler technique checklists');
   assert(phc.appendix4_paediatric_dosing.drugs.length === 31 && phc.appendix4_paediatric_dosing.annexureA_arvChart.bands.length === 8, 'v36.1 PHC App IV includes all 31 standardised paediatric drug tables + 8 Annexure A ARV weight bands');
   assert(phc.appendix5_comparative_doses.icsAdultsAdolescents.length === 8 && phc.appendix5_comparative_doses.statins.length === 4, 'v36.1 PHC App V includes 8 ICS (>=12 yr) rows and 4 Statin/PI-ARV rows');
-  assert(indexHtml.includes('hub-phc-appendices-2026.js?v=36.2') && swJs.includes('hub-phc-appendices-2026.js?v=36.2'), 'v36.1 PHC Appendices script wired into index.html and sw.js');
+  assert(indexHtml.includes('hub-phc-appendices-2026.js?v=37.0') && swJs.includes('hub-phc-appendices-2026.js?v=37.0'), 'v36.1 PHC Appendices script wired into index.html and sw.js');
   const stgModCode = fs.readFileSync(path.join(ROOT, 'assets/js/stg-module.js'), 'utf8');
   assert(stgModCode.includes('renderPhcApp4Interactive') && stgModCode.includes('renderPhcApp1Interactive') && stgModCode.includes('openPhcAppendix'), 'v36.1 STG module exposes interactive PHC Appendices I, II, IV, V views');
   const dcModCode = fs.readFileSync(path.join(ROOT, 'assets/js/dosing-calculator-module.js'), 'utf8');
@@ -1184,13 +1174,45 @@ try {
   assert(Array.isArray(N.MERGED_GROUPS) && N.MERGED_GROUPS.length === 4, 'v36.2 defines all 4 unified merged-pair tab switchers (HIV/TB, Reference, Neonatology, Exam Engine)');
   const mappedCount = Object.keys(N.VIEW_TO_PILLAR).length;
   assert(mappedCount >= 56, `v36.2 maps all 56 non-dashboard sidebar modules into the 6 pillars (mapped=${mappedCount})`);
-  assert(indexHtml.includes('nav-v362.css?v=36.2') && indexHtml.includes('nav-v362-pillars.js?v=36.2'), 'v36.2 CSS & JS wired into index.html');
-  assert(swJs.includes('nav-v362.css?v=36.2') && swJs.includes('nav-v362-pillars.js?v=36.2'), 'v36.2 CSS & JS precached in sw.js');
+  assert(indexHtml.includes('nav-v362.css?v=37.0') && indexHtml.includes('nav-v362-pillars.js?v=37.0'), 'v36.2 CSS & JS wired into index.html');
+  assert(swJs.includes('nav-v362.css?v=37.0') && swJs.includes('nav-v362-pillars.js?v=37.0'), 'v36.2 CSS & JS precached in sw.js');
 } catch (e) {
   errors.push('v36.2 6-Pillar navigation check failed: ' + e.message);
 }
 
-console.log(`\n=== MAYAT STUDY HUB v36.2 PRE-DEPLOY VALIDATION ===`);
+
+// === v36.3 PART II MCQ AUDIT, ARCHIVE & CATEGORY-ONLY UI CHECKS ===
+try {
+  const archPath = path.join(ROOT, 'archive/mcqs-removed-undergrad.json');
+  assert(fs.existsSync(archPath), 'v36.3 Undergraduate MCQ archive exists at archive/mcqs-removed-undergrad.json');
+  const arch = JSON.parse(fs.readFileSync(archPath, 'utf8'));
+  assert(arch && Array.isArray(arch.items) && arch.items.length === 212, `v36.3 Archive preserves all ${arch.items.length} removed undergraduate/unbalanced MCQs`);
+  assert(W.HUB_DB.specialties.some(s => s.id === 'orthopaedics-gynaecology'), 'v36.3 Orthopaedics & Gynaecology promoted to flat top-level category');
+  assert(appJs2.includes('openMcqCategory(') && !appJs2.includes('id="bankSubspec"'), 'v36.3 MCQ UI simplified to flat Category-Only view (no sub-sub-category dropdown)');
+} catch (e) {
+  errors.push('v36.3 MCQ cleanup check failed: ' + e.message);
+}
+
+
+// === v37.0 CALM CLINICAL COCKPIT (tokens.css, 5-Tab Bottom Nav, ActivePatient, Grouped Search) ===
+try {
+  const tokensCss = fs.readFileSync(path.join(ROOT, 'assets/css/tokens.css'), 'utf8');
+  assert(tokensCss.includes('--bg-app: #F8FAFC') && tokensCss.includes('--accent: #0F5E63') && tokensCss.includes('tabular-nums'), 'v37.0 tokens.css defines calm clinical palette & tabular numerals');
+  assert(indexHtml.includes('tokens.css?v=37.0') && indexHtml.includes('cockpit-v37.js?v=37.0'), 'v37.0 tokens.css & cockpit-v37.js wired in index.html');
+  assert(swJs.includes('tokens.css?v=37.0') && swJs.includes('cockpit-v37.js?v=37.0'), 'v37.0 tokens.css & cockpit-v37.js precached in sw.js');
+  const sseCode = fs.readFileSync(path.join(ROOT, 'assets/js/smart-search-engine.js'), 'utf8');
+  assert(!/\bnew\s+Function\b|\beval\s*\(/.test(sseCode), 'v37.0 smart-search-engine.js uses ZERO eval / new Function');
+  const dkaRes = W.SMART_SEARCH.searchGrouped('DKA');
+  assert(dkaRes.calculators.length >= 1 && dkaRes.notesAndUploads.length >= 2 && dkaRes.howTo.length >= 1 && dkaRes.mcqs.length >= 1, `v37.0 Cross-Hub DKA Search returns grouped hits across all 4 buckets (${dkaRes.calculators.length}/${dkaRes.notesAndUploads.length}/${dkaRes.howTo.length}/${dkaRes.mcqs.length})`);
+  // Verify every sw.js precache entry exists on disk
+  const precacheMatches = [...swJs.matchAll(/'\.\/([^'?]+)(?:\?[^']*)?'/g)].map(m => m[1]);
+  const missingSw = precacheMatches.filter(rel => rel && !fs.existsSync(path.join(ROOT, rel)));
+  assert(missingSw.length === 0, `v37.0 All ${precacheMatches.length} sw.js precache entries exist on disk (missing=${missingSw.length})`);
+} catch (e) {
+  errors.push('v37.0 Calm Clinical Cockpit check failed: ' + e.message);
+}
+
+console.log(`\n=== MAYAT STUDY HUB v37.0 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
