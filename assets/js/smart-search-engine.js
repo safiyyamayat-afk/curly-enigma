@@ -1919,11 +1919,7 @@
       pushUnique(res.notesAndUploads, seenN, {
         title: 'Dr van Wyk’s Clinical Notes & Wits Teaching',
         subtitle: 'Core Clinical Library · Paediatric & DKA Clinical Notes (separate from MMed)',
-<<<<<<< Updated upstream
-        view: 'library'
-=======
         view: 'vanwyk-hub'
->>>>>>> Stashed changes
       }, 14);
     }
 
