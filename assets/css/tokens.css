@@ -141,6 +141,14 @@ html, body {
 }
 
 /* Hide legacy crowded top bar & old 6-pillar bar when v37 Cockpit is active */
+body.v37-cockpit-active > header,
+body.v37-cockpit-active #mobileOverlay,
+body.v37-cockpit-active #sidebar,
+body.v37-cockpit-active #sidebarOverlay,
+body.v37-cockpit-active #mobileHeader,
+body.v37-cockpit-active #navOverlay,
+body.v37-cockpit-active #patientContextBar,
+body.v37-cockpit-active #wardBedStrip,
 body.v37-cockpit-active #v9TopBar,
 body.v37-cockpit-active #pillarNavStrip,
 body.v37-cockpit-active #mobilePillarBar,
@@ -556,4 +564,142 @@ body.v37-cockpit-active #homePinnedStrip {
   #v37PatientSheet {
     display: none !important;
   }
+}
+
+@media (min-width: 768px) {
+  .v37-pill-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    gap: 8px;
+  }
+}
+
+/* ---- v37.0 Expandable Tool Selector (Replaces Horizontal Pill Strips) ---- */
+.v37-selector {
+  margin-bottom: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.v37-selector-toggle {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+  color: var(--text-primary);
+}
+.v37-selector-toggle:hover { background: var(--bg-subtle); }
+.v37-selector-active-label {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v37-selector-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.v37-selector-panel {
+  border-top: 1px solid var(--border-subtle);
+  padding: 8px;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  background: var(--bg-app);
+}
+@media (min-width: 768px) {
+  .v37-selector-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+  }
+}
+.v37-selector-item {
+  min-height: 46px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.v37-selector-item:hover {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.v37-selector-item.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.v37-selector-item-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+.v37-selector-item.active .v37-selector-item-title {
+  color: var(--accent-text);
+}
+.v37-selector-item-desc {
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  line-height: 1.25;
+  margin-top: 1px;
+}
+/* Ensure 44px min touch targets on disclosures & inputs */
+details.v37-disclosure > summary,
+.v37-shelf-summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.v37-flag-chip {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.v37-flag-chip.active {
+  background: #FEF2F2;
+  border-color: #FCA5A5;
+  color: #B91C1C;
+}
+[data-theme="dark"] .v37-flag-chip.active {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #FCA5A5;
 }
