@@ -465,7 +465,7 @@
           <!-- Weight -->
           <div class="flex items-center gap-1.5">
             <label for="dcWeightInput" class="text-[11px] font-extrabold text-slate-600 uppercase">Wt</label>
-            <input id="dcWeightInput" type="number" inputmode="decimal" step="0.1" min="0.4" max="150" value="${esc(ui.weightKg)}"
+            <input id="dcWeightInput" type="text" inputmode="decimal" step="0.1" min="0.4" max="150" value="${esc(ui.weightKg)}"
                    onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('weightKg', this.value, 'dcWeightInput')" placeholder="15"
                    class="w-16 sm:w-20 px-2 py-1 rounded-xl border-2 border-teal-500 bg-teal-50/40 text-sm font-black text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <span class="text-xs font-extrabold text-slate-500">kg</span>
@@ -476,7 +476,7 @@
           <!-- Age + Compact days | mos | yrs Toggle -->
           <div class="flex items-center gap-1.5 flex-1 min-w-[185px]">
             <label for="dcAgeInput" class="text-[11px] font-extrabold text-slate-600 uppercase">Age</label>
-            <input id="dcAgeInput" type="number" inputmode="decimal" step="1" min="0" max="365" value="${esc(ui.ageVal)}"
+            <input id="dcAgeInput" type="text" inputmode="decimal" step="1" min="0" max="365" value="${esc(ui.ageVal)}"
                    onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('ageVal', this.value, 'dcAgeInput')" placeholder="3"
                    class="w-14 px-2 py-1 rounded-xl border border-slate-300 bg-white text-sm font-black text-slate-900 text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
             <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[10px] font-extrabold">
@@ -490,7 +490,7 @@
           <!-- eGFR (mL/min/1.73m²) -->
           <div class="flex items-center gap-1">
             <label for="dcEgfrInput" class="text-[10px] font-extrabold text-slate-500 uppercase">eGFR</label>
-            <input id="dcEgfrInput" type="number" inputmode="decimal" step="1" min="1" max="250" value="${esc(ui.egfr)}"
+            <input id="dcEgfrInput" type="text" inputmode="decimal" step="1" min="1" max="250" value="${esc(ui.egfr)}"
                    onchange="DOSING_CALC.setField('egfr', this.value, 'dcEgfrInput')" placeholder="opt"
                    class="w-14 px-1.5 py-1 rounded-xl border ${ui.egfr && Number(ui.egfr) < 60 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300 bg-white text-slate-900'} text-xs font-black text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
           </div>
@@ -518,7 +518,7 @@
               <div class="px-2 py-1 rounded-lg bg-slate-50"><span class="text-slate-500 font-bold">Bolus:</span> <b class="text-slate-900">${bolus}</b></div>
               <div class="px-2 py-1 rounded-lg bg-slate-50 flex items-center gap-1">
                 <span class="text-slate-500 font-bold">Ht:</span>
-                <input id="dcHeightInput" type="number" inputmode="decimal" step="1" min="30" max="200" value="${esc(ui.heightCm)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('heightCm', this.value, 'dcHeightInput')" placeholder="cm" class="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-bold" />
+                <input id="dcHeightInput" type="text" inputmode="decimal" step="1" min="30" max="200" value="${esc(ui.heightCm)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('heightCm', this.value, 'dcHeightInput')" placeholder="cm" class="w-12 px-1 py-0.5 rounded border border-slate-300 bg-white text-[11px] font-bold" />
                 <span class="text-[10px] font-bold text-teal-800">${bsa ? bsa.toFixed(2) + 'm²' : ''}</span>
               </div>
             </div>
@@ -834,7 +834,7 @@
             </select>
             <div>
               <label class="text-[11px] font-extrabold text-slate-700">Dose (mcg/kg/min) • Typical: ${esc(ino.range)}</label>
-              <input id="dcInoDose" type="number" inputmode="decimal" step="any" min="0" value="${esc(ui.inoDose)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('inoDose', this.value, 'dcInoDose')" class="w-full mt-0.5 px-3 py-2 rounded-xl border-2 border-teal-500 text-base font-black">
+              <input id="dcInoDose" type="text" inputmode="decimal" step="any" min="0" value="${esc(ui.inoDose)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('inoDose', this.value, 'dcInoDose')" class="w-full mt-0.5 px-3 py-2 rounded-xl border-2 border-teal-500 text-base font-black">
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 text-xs text-slate-700">
               <b>${esc(ino.dilution)}</b> • ${ino.concMcgMl} mcg/mL (÷ ${ino.divisor})
@@ -908,11 +908,11 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="text-[10px] font-bold text-slate-500">Actual Hb (g/dL)</label>
-                <input id="dcActHb" type="number" inputmode="decimal" step="0.1" value="${esc(ui.actualHb)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('actualHb', this.value, 'dcActHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
+                <input id="dcActHb" type="text" inputmode="decimal" step="0.1" value="${esc(ui.actualHb)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('actualHb', this.value, 'dcActHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
               </div>
               <div>
                 <label class="text-[10px] font-bold text-slate-500">Desired Hb (g/dL)</label>
-                <input id="dcDesHb" type="number" inputmode="decimal" step="0.1" value="${esc(ui.desiredHb)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('desiredHb', this.value, 'dcDesHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
+                <input id="dcDesHb" type="text" inputmode="decimal" step="0.1" value="${esc(ui.desiredHb)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="DOSING_CALC.setField('desiredHb', this.value, 'dcDesHb')" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-bold">
               </div>
             </div>
             <div class="grid grid-cols-2 gap-2 text-xs">

@@ -216,6 +216,7 @@
   }
 
   function renderBar() {
+    if (typeof document !== "undefined" && document.body && document.body.classList && document.body.classList.contains("v37-cockpit-active")) return "";
     const ob = assessObesity();
     const g = num(ctx.egfr);
     const neo = isNeonate();
@@ -232,13 +233,13 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <label class="flex items-center gap-1.5 bg-slate-800 rounded-xl px-2.5 py-1.5 border border-slate-700">
             <span class="text-[10px] font-bold text-slate-400 uppercase shrink-0">Wt (kg)</span>
-            <input type="number" inputmode="decimal" step="0.1" min="0.3" max="150" value="${esc(ctx.weightKg)}" placeholder="e.g. 12.4"
+            <input type="text" inputmode="decimal" step="0.1" min="0.3" max="150" value="${esc(ctx.weightKg)}" placeholder="e.g. 12.4"
                    onchange="PATIENT_CTX.set({weightKg: this.value})" onkeydown="if(event.key==='Enter')this.blur()"
                    class="w-full bg-transparent text-white font-extrabold text-xs focus:outline-none" />
           </label>
           <div class="flex items-center gap-1 bg-slate-800 rounded-xl px-2 py-1.5 border border-slate-700">
             <span class="text-[10px] font-bold text-slate-400 uppercase shrink-0">Age</span>
-            <input type="number" inputmode="decimal" step="0.1" min="0" max="365" value="${esc(ctx.ageVal)}" placeholder="e.g. 2"
+            <input type="text" inputmode="decimal" step="0.1" min="0" max="365" value="${esc(ctx.ageVal)}" placeholder="e.g. 2"
                    onchange="PATIENT_CTX.set({ageVal: this.value})" onkeydown="if(event.key==='Enter')this.blur()"
                    class="w-12 bg-transparent text-white font-extrabold text-xs focus:outline-none text-center" />
             <select onchange="PATIENT_CTX.set({ageUnit: this.value})" class="bg-slate-700 text-white text-[10px] font-bold rounded-md px-1 py-0.5 focus:outline-none">
@@ -249,13 +250,13 @@
           </div>
           <label class="flex items-center gap-1.5 bg-slate-800 rounded-xl px-2.5 py-1.5 border border-slate-700">
             <span class="text-[10px] font-bold text-slate-400 uppercase shrink-0">Ht (cm)</span>
-            <input type="number" inputmode="decimal" step="0.1" min="30" max="200" value="${esc(ctx.heightCm)}" placeholder="for IBW"
+            <input type="text" inputmode="decimal" step="0.1" min="30" max="200" value="${esc(ctx.heightCm)}" placeholder="for IBW"
                    onchange="PATIENT_CTX.set({heightCm: this.value})" onkeydown="if(event.key==='Enter')this.blur()"
                    class="w-full bg-transparent text-white font-extrabold text-xs focus:outline-none" />
           </label>
           <label class="flex items-center gap-1.5 bg-slate-800 rounded-xl px-2.5 py-1.5 border ${g !== null && g < 60 ? 'border-rose-500 bg-rose-950/60' : 'border-slate-700'}">
             <span class="text-[10px] font-bold text-slate-400 uppercase shrink-0">eGFR</span>
-            <input type="number" inputmode="decimal" step="1" min="1" max="250" value="${esc(ctx.egfr)}" placeholder="mL/min"
+            <input type="text" inputmode="decimal" step="1" min="1" max="250" value="${esc(ctx.egfr)}" placeholder="mL/min"
                    onchange="PATIENT_CTX.set({egfr: this.value})" onkeydown="if(event.key==='Enter')this.blur()"
                    class="w-full bg-transparent text-white font-extrabold text-xs focus:outline-none" />
           </label>

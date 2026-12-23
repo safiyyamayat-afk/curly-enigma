@@ -83,7 +83,11 @@
         { view: 'study-hub', label: 'Study Hub', desc: 'Resume & all shelves' },
         { view: 'stg-eml', label: 'SA STG & PHC Apps', desc: 'Jul 2026 · 435 sec' },
         { view: 'library', subKey: 'core', label: 'Clinical Notes / Core Library', desc: 'Registrar study notes' },
+<<<<<<< Updated upstream
         { view: 'library', subKey: 'vanwyk', label: 'Dr van Wyk’s Notes & Methods', desc: 'Clinical & DKA teaching' },
+=======
+        { view: 'vanwyk-hub', label: 'Dr van Wyk’s Clinical Notes', desc: 'Wits DKA & endocrine teaching' },
+>>>>>>> Stashed changes
         { view: 'ref-library', label: 'All 133 Uploaded Books', desc: 'Master PDF library' },
         { view: 'chbah-2024', label: 'Bara (CHBAH) 2024', desc: 'Hospital protocols' },
         { view: 'nelson-7e', label: 'Nelson’s Essentials', desc: '26 study sections' },
@@ -110,7 +114,11 @@
     'howto-hub': 'howto', 'apls': 'howto', 'clinical-skills': 'howto', 'bedside-manual': 'howto', 'exam-lab': 'howto',
     'ecg': 'howto', 'neonatal-imaging': 'howto', 'procedures': 'howto', 'sound-lab': 'howto',
     'growth-detective': 'howto', 'toolkit': 'howto',
+<<<<<<< Updated upstream
     'study-hub': 'study', 'dashboard': 'study', 'library': 'study', 'stg-eml': 'study', 'chbah-2024': 'study',
+=======
+    'study-hub': 'study', 'vanwyk-hub': 'study', 'dashboard': 'study', 'library': 'study', 'stg-eml': 'study', 'chbah-2024': 'study',
+>>>>>>> Stashed changes
     'tb-hiv-corner': 'study', 'ref-library': 'study', 'reference': 'study', 'lets-study': 'study',
     'nelson-7e': 'study', 'neonatal': 'study', 'specialists': 'study', 'wits-mmed': 'study',
     'biostats-ebm': 'study', 'ddx-framework': 'study', 'high-yield': 'study', 'flashcards': 'study',
@@ -282,16 +290,26 @@
   function openView(viewId, opts) {
     const prevView = _activeView;
     const preserveScroll = opts && opts.preserveScroll;
+<<<<<<< Updated upstream
     if (viewId === 'howto-hub' || viewId === 'study-hub') {
+=======
+    if (viewId === 'howto-hub' || viewId === 'study-hub' || viewId === 'vanwyk-hub') {
+>>>>>>> Stashed changes
       _activeView = viewId;
       renderAllChrome();
       const root = document.getElementById('viewRoot');
       if (root) {
-        root.innerHTML = viewId === 'howto-hub' ? renderHowToHub() : renderStudyHub();
+        root.innerHTML = viewId === 'howto-hub' ? renderHowToHub() : (viewId === 'vanwyk-hub' ? renderVanWykHub() : renderStudyHub());
       }
       if (!preserveScroll && prevView !== viewId) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
+<<<<<<< Updated upstream
+      if (!preserveScroll && prevView !== viewId) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+=======
+>>>>>>> Stashed changes
       return;
     }
     if (window.HUB && typeof window.HUB.navigate === 'function') {
@@ -502,7 +520,15 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div>
               <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Weight (kg · 0.4–130)</label>
+<<<<<<< Updated upstream
               <input id="v37PtWeight" type="number" inputmode="decimal" step="0.1" min="0.4" max="130" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.weightKg)}" placeholder="e.g. 9.2" />
+=======
+              <input id="v37PtWeight" type="text" inputmode="decimal" step="0.1" min="0.4" max="130" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.weightKg)}" placeholder="e.g. 9.2" />
+            </div>
+            <div>
+              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Age / PMA</label>
+              <input id="v37PtAge" class="v37-input" value="${esc(pt.age)}" placeholder="e.g. 14 mo or 32w" />
+>>>>>>> Stashed changes
             </div>
             <div>
               <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Age / PMA</label>
@@ -512,11 +538,19 @@
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div>
               <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Height / IBW (cm)</label>
+<<<<<<< Updated upstream
               <input id="v37PtHeight" type="number" inputmode="decimal" step="0.5" min="30" max="200" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.heightCm || '')}" placeholder="Optional" />
             </div>
             <div>
               <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">eGFR (mL/min/1.73m²)</label>
               <input id="v37PtEgfr" type="number" inputmode="decimal" step="1" min="5" max="200" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.egfr || '')}" placeholder="Optional" />
+=======
+              <input id="v37PtHeight" type="text" inputmode="decimal" step="0.5" min="30" max="200" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.heightCm || '')}" placeholder="Optional" />
+            </div>
+            <div>
+              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">eGFR (mL/min/1.73m²)</label>
+              <input id="v37PtEgfr" type="text" inputmode="decimal" step="1" min="5" max="200" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.egfr || '')}" placeholder="Optional" />
+>>>>>>> Stashed changes
             </div>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -711,6 +745,75 @@
   }
 
   // ---- Dedicated STUDY Tab (Continue Where You Left Off + MMed/Van Wyk + Core Library & All Uploads) ----
+  // ---- Dedicated Dr van Wyk's Clinical Notes & Wits Teaching View (Separate from Wits MMed) ----
+  function renderVanWykHub() {
+    const refEntries = ((window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [])
+      .filter(e => /wyk|rmmch|dka|insulin/i.test((e.title || '') + ' ' + (e.filename || '') + ' ' + (e.author || '')));
+    const dbNotes = ((window.HUB_DB && window.HUB_DB.study_notes) || [])
+      .filter(n => /dka|insulin|endo/i.test((n.id || '') + ' ' + (n.title || '')));
+
+    return `
+      <div class="space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:var(--accent-text);">Clinical Notes · Core Library</div>
+            <h1 style="font-size:1.25rem;font-weight:800;color:var(--text-primary);">Dr van Wyk’s Clinical Notes &amp; Wits Teaching</h1>
+            <p style="font-size:0.82rem;color:var(--text-secondary);">Paediatric DKA, RMMCH 2026 Two-Bag Protocol, clinical insulin kinetics &amp; Wits registrar teaching (separate from Wits MMed Research).</p>
+          </div>
+          <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('study-hub')">← Study</button>
+        </div>
+
+        <div class="v37-card">
+          <div class="v37-card-header">
+            <div>
+              <div style="font-size:0.95rem;font-weight:800;">Interactive Teaching &amp; Bedside DKA Tools</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary);">Jump straight into the 2026 RMMCH Protocol, Two-Bag DKA Calculator, or Dr van Wyk’s 2025 Wits Teaching &amp; Quiz.</div>
+            </div>
+          </div>
+          <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openPill('fluids-dka', 'dka')">Open Fluids &amp; DKA 2-Bag Calculator →</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('procedures')">RMMCH DKA Masterclass &amp; Quiz</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">CHBAH 2024 DKA Protocol</button>
+          </div>
+        </div>
+
+        <div class="v37-card">
+          <div class="v37-card-header">
+            <div style="font-size:0.92rem;font-weight:800;">Integrated Study Notes (${dbNotes.length})</div>
+          </div>
+          <div class="divide-y" style="border-color:var(--border-subtle);">
+            ${dbNotes.map(n => `
+              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.86rem;font-weight:700;color:var(--text-primary);">${esc(n.title)}</div>
+                  <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(n.specialty_id || 'Endocrinology & DKA')}</div>
+                </div>
+                <span style="font-size:0.75rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Read →</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="v37-card">
+          <div class="v37-card-header">
+            <div style="font-size:0.92rem;font-weight:800;">Uploaded Slides, Protocols &amp; PDFs (${refEntries.length})</div>
+          </div>
+          <div class="divide-y" style="border-color:var(--border-subtle);">
+            ${refEntries.map(r => `
+              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(r.title || r.filename)}</div>
+                  <div style="font-size:0.74rem;color:var(--text-secondary);">${esc(r.filename || '')}</div>
+                </div>
+                <span style="font-size:0.75rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Library →</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderStudyHub() {
     const resume = readJson(RESUME_STUDY_KEY, null);
     const refCount = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) ? window.HUB_REF_LIBRARY.entries.length : 133;
@@ -784,7 +887,11 @@
             <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('stg-eml')">SA STG &amp; EML + PHC Apps →</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">Bara (CHBAH) 2024</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('nelson-7e')">Nelson’s Essentials</button>
+<<<<<<< Updated upstream
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('library')">Dr van Wyk’s Clinical Notes</button>
+=======
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
+>>>>>>> Stashed changes
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('library')">Study Library</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('hiv-tb')">HIV &amp; TB SA 2026</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ref-library')">Master Reference Library (${refCount})</button>
@@ -1033,6 +1140,7 @@
     runSearchHit,
     renderHowToHub,
     renderStudyHub,
+    renderVanWykHub,
     onViewChanged
   };
 

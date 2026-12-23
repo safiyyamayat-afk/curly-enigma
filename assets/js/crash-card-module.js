@@ -493,11 +493,11 @@
           <div class="flex items-center gap-2.5">
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
-              <input type="number" inputmode="decimal" step="0.1" min="0.4" max="130" placeholder="kg" value="${esc(state.weightKg)}" onchange="CRASH_CARD_MODULE.setWeight(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+              <input type="text" inputmode="decimal" step="0.1" min="0.4" max="130" placeholder="kg" value="${esc(state.weightKg)}" onchange="CRASH_CARD_MODULE.setWeight(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-24 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
             </label>
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Age (y, opt)</span>
-              <input type="number" inputmode="decimal" step="0.01" min="0" max="18" value="${esc(state.ageYears)}" onchange="CRASH_CARD_MODULE.setAge(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-20 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-bold text-slate-900" />
+              <input type="text" inputmode="decimal" step="0.01" min="0" max="18" value="${esc(state.ageYears)}" onchange="CRASH_CARD_MODULE.setAge(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-20 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-bold text-slate-900" />
             </label>
           </div>
           `}

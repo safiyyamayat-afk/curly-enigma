@@ -232,7 +232,7 @@
             <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-2 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="font-extrabold text-amber-950">⚠ HYPERNATRAEMIC DEHYDRATION MODE (Na⁺ &gt; 150 mmol/L) — Slow 48–72h Correction</div>
-                <label class="font-bold text-amber-950">Measured Na⁺: <input type="number" inputmode="decimal" step="1" min="150" max="200" value="${esc(ui.hyperNaVal)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('hyperNaVal', this.value)" class="w-20 px-2 py-1 rounded-lg border border-amber-400 bg-white font-extrabold" /></label>
+                <label class="font-bold text-amber-950">Measured Na⁺: <input type="text" inputmode="decimal" step="1" min="150" max="200" value="${esc(ui.hyperNaVal)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('hyperNaVal', this.value)" class="w-20 px-2 py-1 rounded-lg border border-amber-400 bg-white font-extrabold" /></label>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div class="p-2.5 rounded-lg bg-white border border-amber-200"><div class="text-amber-800">Free-Water Deficit (4 mL/kg × ΔNa)</div><div class="text-base font-extrabold text-amber-950">${r.valid && r.hyperNaValid ? r.freeWaterDefMl + ' mL' : 'Enter Na⁺ 150–200'}</div></div>
@@ -244,7 +244,7 @@
           ` : ''}
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.4" max="130" placeholder="kg" step="0.1" value="${esc(ui.wt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="text" inputmode="decimal" min="0.4" max="130" placeholder="kg" step="0.1" value="${esc(ui.wt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('wt', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Dehydration Deficit</span>
               <select onchange="FLUIDS_DKA_MODULE.set('deficitPct', this.value)" ${ui.samMode ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold disabled:opacity-50">
                 <option value="0" ${ui.deficitPct === '0' ? 'selected' : ''}>0% (Maintenance only)</option>
@@ -259,7 +259,7 @@
                 <option value="48" ${ui.rehydHrs === '48' ? 'selected' : ''}>48 hours</option>
               </select>
             </label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Ongoing Losses (mL/hr)</span><input type="number" inputmode="decimal" min="0" max="500" step="5" value="${esc(ui.ongoingMlHr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('ongoingMlHr', this.value)" ${ui.samMode ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold disabled:opacity-50" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Ongoing Losses (mL/hr)</span><input type="text" inputmode="decimal" min="0" max="500" step="5" value="${esc(ui.ongoingMlHr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('ongoingMlHr', this.value)" ${ui.samMode ? 'disabled' : ''} class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold disabled:opacity-50" /></label>
           </div>
 
           ${(() => {
@@ -336,7 +336,7 @@
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" min="0.4" max="130" placeholder="kg" step="0.1" value="${esc(ui.dkaWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="text" inputmode="decimal" min="0.4" max="130" placeholder="kg" step="0.1" value="${esc(ui.dkaWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaWt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Severity</span>
               <select onchange="FLUIDS_DKA_MODULE.set('dkaSeverity', this.value)" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                 <option value="moderate" ${ui.dkaSeverity === 'moderate' ? 'selected' : ''}>Mild/Mod (5%)</option>
@@ -350,10 +350,10 @@
                 <option value="24" ${ui.dkaHrs === '24' ? 'selected' : ''}>24 hrs</option>
               </select>
             </label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">HGT (mmol/L)</span><input type="number" inputmode="decimal" min="1" max="80" step="0.1" value="${esc(ui.dkaHgt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaHgt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Measured Na⁺</span><input type="number" inputmode="decimal" min="100" max="180" step="1" value="${esc(ui.dkaNa)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaNa', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Chloride Cl⁻</span><input type="number" inputmode="decimal" min="70" max="140" step="1" value="${esc(ui.dkaCl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaCl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Serum K⁺ (mmol/L)</span><input type="number" inputmode="decimal" min="1.5" max="9" step="0.1" value="${esc(ui.dkaK)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaK', this.value)" class="w-full px-2.5 py-2 rounded-xl border ${ui.dkaK !== '' && Number.isFinite(Number(ui.dkaK)) && Number(ui.dkaK) < 3.0 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300'} font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">HGT (mmol/L)</span><input type="text" inputmode="decimal" min="1" max="80" step="0.1" value="${esc(ui.dkaHgt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaHgt', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Measured Na⁺</span><input type="text" inputmode="decimal" min="100" max="180" step="1" value="${esc(ui.dkaNa)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaNa', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Chloride Cl⁻</span><input type="text" inputmode="decimal" min="70" max="140" step="1" value="${esc(ui.dkaCl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaCl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Serum K⁺ (mmol/L)</span><input type="text" inputmode="decimal" min="1.5" max="9" step="0.1" value="${esc(ui.dkaK)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('dkaK', this.value)" class="w-full px-2.5 py-2 rounded-xl border ${ui.dkaK !== '' && Number.isFinite(Number(ui.dkaK)) && Number(ui.dkaK) < 3.0 ? 'border-rose-500 bg-rose-50 text-rose-900' : 'border-slate-300'} font-semibold" /></label>
             <label class="space-y-1"><span class="font-bold text-slate-700">Actrapid Rate</span>
               <select onchange="FLUIDS_DKA_MODULE.set('dkaInsRate', this.value)" class="w-full px-2 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
                 <option value="0.05" ${ui.dkaInsRate === '0.05' ? 'selected' : ''}>0.05 U/kg/hr</option>
@@ -400,9 +400,9 @@
               <p class="text-xs text-slate-500">Prevents osmotic demyelination (hyponatraemia) &amp; cerebral oedema (hypernatraemia)</p>
             </div>
             <div class="grid grid-cols-3 gap-2.5 text-xs">
-              <label class="space-y-1"><span class="font-bold text-slate-700">Current Na⁺</span><input type="number" inputmode="decimal" min="95" max="190" value="${esc(ui.naStart)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('naStart', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-              <label class="space-y-1"><span class="font-bold text-slate-700">Target Na⁺</span><input type="number" inputmode="decimal" min="95" max="190" value="${esc(ui.naTarget)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('naTarget', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-              <label class="space-y-1"><span class="font-bold text-slate-700">Over Hours</span><input type="number" inputmode="decimal" min="1" max="72" value="${esc(ui.naHrs)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('naHrs', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Current Na⁺</span><input type="text" inputmode="decimal" min="95" max="190" value="${esc(ui.naStart)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('naStart', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Target Na⁺</span><input type="text" inputmode="decimal" min="95" max="190" value="${esc(ui.naTarget)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('naTarget', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">Over Hours</span><input type="text" inputmode="decimal" min="1" max="72" value="${esc(ui.naHrs)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('naHrs', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             </div>
             ${r.valid ? `
               <div class="p-4 rounded-xl border ${r.naUnsafe ? 'bg-rose-600 text-white border-rose-700' : (r.naCaution ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-emerald-50 text-emerald-950 border-emerald-200')} space-y-1 text-xs">
@@ -422,8 +422,8 @@
               <p class="text-xs text-slate-500">Peripheral vein limit ≤40 mmol/L • Central line limit ≤80 mmol/L (ECG monitor)</p>
             </div>
             <div class="grid grid-cols-2 gap-2.5 text-xs">
-              <label class="space-y-1"><span class="font-bold text-slate-700">KCl Added (mmol)</span><input type="number" inputmode="decimal" min="0" max="200" value="${esc(ui.kclMmol)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('kclMmol', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-              <label class="space-y-1"><span class="font-bold text-slate-700">IV Bag Volume (mL)</span><input type="number" inputmode="decimal" min="50" max="2000" step="50" value="${esc(ui.bagVolMl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('bagVolMl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">KCl Added (mmol)</span><input type="text" inputmode="decimal" min="0" max="200" value="${esc(ui.kclMmol)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('kclMmol', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+              <label class="space-y-1"><span class="font-bold text-slate-700">IV Bag Volume (mL)</span><input type="text" inputmode="decimal" min="50" max="2000" step="50" value="${esc(ui.bagVolMl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="FLUIDS_DKA_MODULE.set('bagVolMl', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
             </div>
             ${r.valid ? `
               <div class="p-4 rounded-xl border ${r.kclCentralUnsafe ? 'bg-rose-600 text-white border-rose-700' : (r.kclPeripheralUnsafe ? 'bg-amber-100 text-amber-950 border-amber-300' : 'bg-emerald-50 text-emerald-950 border-emerald-200')} space-y-1 text-xs">
