@@ -1705,7 +1705,8 @@
       ['uti', 'urinary tract infection'],
       ['dka', 'diabetic ketoacidosis', 'ketoacidosis'],
       ['sam', 'severe acute malnutrition', 'kwashiorkor', 'marasmus'],
-      ['van wyk', 'wits mmed', 'research methods', 'biostatistics', 'dissertation', 'hrec']
+      ['wits mmed', 'research methods', 'biostatistics', 'dissertation', 'hrec'],
+      ['van wyk', 'dr van wyk', 'wits teaching', 'dka']
     ];
     for (const grp of [...CLINICAL_SYNONYMS, ...extraPairs]) {
       if (grp.some(term => base === term || tokens.includes(term) || (term.length >= 4 && base.includes(term)))) {
@@ -1907,11 +1908,18 @@
         }, 14);
       }
     }
-    if (matchTermsDynamic('wits mmed van wyk research methods protocol biostatistics dissertation ethics hrec', terms)) {
+    if (matchTermsDynamic('wits mmed research methods protocol biostatistics dissertation ethics hrec', terms)) {
       pushUnique(res.notesAndUploads, seenN, {
-        title: 'Wits MMed & Van Wyk’s Research Methods',
-        subtitle: 'Research methodology, biostatistics, HREC protocol & dissertation prep',
+        title: 'Wits MMed Research',
+        subtitle: 'Research methodology, biostatistics, Wits HREC protocol & dissertation prep',
         view: 'wits-mmed'
+      }, 14);
+    }
+    if (matchTermsDynamic('van wyk dr van wyk wits teaching clinical notes dka rmmch', terms)) {
+      pushUnique(res.notesAndUploads, seenN, {
+        title: 'Dr van Wyk’s Clinical Notes & Wits Teaching',
+        subtitle: 'Core Clinical Library · Paediatric & DKA Clinical Notes (separate from MMed)',
+        view: 'library'
       }, 14);
     }
 

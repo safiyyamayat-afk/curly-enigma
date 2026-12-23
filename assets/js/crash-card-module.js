@@ -485,6 +485,11 @@
             </div>
             <div class="flex flex-wrap items-center gap-2 mt-1"><h2 class="text-xl font-extrabold text-slate-900">Paediatric Crash Card &amp; Syringe-Driver Infusions</h2>${window.PATIENT_CTX ? window.PATIENT_CTX.auditBadge('SA STG Ch. 23 • APLS 7e • RCSA Neonatal Guard', 'Dec 2026') : ''}</div>
           </div>
+          ${(typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('v37-cockpit-active') && window.COCKPIT_V37) ? `
+            <button type="button" onclick="COCKPIT_V37.openPatientSheet()" class="min-h-[44px] px-3 py-2 rounded-xl border border-teal-200 bg-teal-50/70 text-teal-900 text-xs font-bold flex items-center gap-2 hover:bg-teal-100/70">
+              <span>${state.weightKg ? 'Synced with Active Patient · ' + esc(state.weightKg) + ' kg' + (state.ageYears ? ' · ' + esc(state.ageYears) + 'y' : '') : 'Sync with Active Patient (Set Weight ↑)'}</span>
+            </button>
+          ` : `
           <div class="flex items-center gap-2.5">
             <label class="block">
               <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
@@ -495,6 +500,7 @@
               <input type="number" inputmode="decimal" step="0.01" min="0" max="18" value="${esc(state.ageYears)}" onchange="CRASH_CARD_MODULE.setAge(this.value)" onkeydown="if(event.key==='Enter')this.blur()" class="mt-0.5 w-20 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-bold text-slate-900" />
             </label>
           </div>
+          `}
         </div>
 
         ${(() => {
