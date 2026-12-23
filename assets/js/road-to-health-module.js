@@ -172,7 +172,15 @@
     subtab: 'charts', // charts | visits | epi | vita | milestones | nutrition
     chartType: 'waz', // waz | haz | whz | hcz | fenton_wt | fenton_len | fenton_hc
     selectedVisitIdx: null,
-    activeRecordId: null
+    activeRecordId: null,
+    quick: {
+      ageVal: '',
+      ageUnit: 'months', // 'weeks' | 'months' | 'years'
+      wtKg: '',
+      htCm: '',
+      muacCm: '',
+      hcCm: ''
+    }
   };
 
   function esc(s) {
@@ -217,10 +225,61 @@
     return sex === 'F' ? WAZ_F : WAZ_M;
   }
 
+  function parseDec(v) {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Number(String(v).replace(',', '.').trim());
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function quickAgeMonths() {
+    const raw = parseDec(state.quick.ageVal);
+    if (raw === null || raw < 0) return null;
+    if (state.quick.ageUnit === 'weeks') return +(raw / 4.345).toFixed(2);
+    if (state.quick.ageUnit === 'years') return +(raw * 12).toFixed(2);
+    return raw;
+  }
+
+  function zToCentile(z) {
+    if (z == null || !Number.isFinite(z)) return null;
+    const t = 1 / (1 + 0.2316419 * Math.abs(z));
+    const d = 0.39894228 * Math.exp(-z * z / 2);
+    let p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    if (z > 0) p = 1 - p;
+    const pct = Math.max(0.1, Math.min(99.9, p * 100));
+    return pct < 1 ? '<1st' : (pct > 99 ? '>99th' : `${Math.round(pct)}th`);
+  }
+
+  function buildDraftPoint() {
+    const ageM = quickAgeMonths();
+    const wt = parseDec(state.quick.wtKg);
+    const ht = parseDec(state.quick.htCm);
+    const hc = parseDec(state.quick.hcCm);
+    const muac = parseDec(state.quick.muacCm);
+    const validWt = (wt !== null && wt >= 0.4 && wt <= 130) ? wt : null;
+    const validHt = (ht !== null && ht >= 22 && ht <= 200) ? ht : null;
+    const validHc = (hc !== null && hc >= 16 && hc <= 65) ? hc : null;
+    const validMuac = (muac !== null && muac >= 5 && muac <= 35) ? muac : null;
+    if (validWt === null && validHt === null && validHc === null && validMuac === null) return null;
+    return {
+      isLiveDraft: true,
+      date: new Date().toISOString().slice(0, 10),
+      ageM: ageM !== null ? ageM : '',
+      gaWks: state.quick.ageUnit === 'weeks' && parseDec(state.quick.ageVal) >= 22 && parseDec(state.quick.ageVal) <= 50 ? String(parseDec(state.quick.ageVal)) : '',
+      wtKg: validWt !== null ? validWt : '',
+      htCm: validHt !== null ? validHt : '',
+      hcCm: validHc !== null ? validHc : '',
+      muacCm: validMuac !== null ? validMuac : '',
+      ward: 'Live Input',
+      note: 'Unsaved live preview'
+    };
+  }
+
   function loadStore() {
     try {
       const raw = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
       if (!Array.isArray(raw.records)) raw.records = [];
+      raw.records = raw.records.filter(r => r && r.id !== 'demo_rthb');
+      if (raw.activeId === 'demo_rthb') raw.activeId = raw.records[0] ? raw.records[0].id : null;
       return raw;
     } catch (_) {
       return { activeId: null, records: [] };
@@ -234,25 +293,20 @@
   function ensureActiveRecord() {
     const store = loadStore();
     if (!store.records.length) {
-      const demo = {
-        id: 'demo_rthb',
-        label: 'Demo — Ward 36A Bed 2 (L.M.)',
+      const blank = {
+        id: 'live_rthb',
+        label: 'Live Growth Plot',
         sex: 'M',
         linkedBedId: null,
         pretermGaWks: '',
-        visits: [
-          { date: '2026-03-15', ageM: 0, gaWks: '', wtKg: 3.1, htCm: 49.0, hcCm: 34.2, muacCm: '', ward: 'Labour Ward', note: 'Birth weight, term SVD' },
-          { date: '2026-06-18', ageM: 3, gaWks: '', wtKg: 5.9, htCm: 60.2, hcCm: 40.0, muacCm: '', ward: 'Well-Baby Clinic', note: 'EBF, thriving well' },
-          { date: '2026-09-20', ageM: 6, gaWks: '', wtKg: 7.2, htCm: 66.5, hcCm: 42.8, muacCm: 13.8, ward: 'Well-Baby Clinic', note: 'Complementary feeds started; MR 1 given' },
-          { date: '2026-12-19', ageM: 9, gaWks: '', wtKg: 7.6, htCm: 70.1, hcCm: 44.3, muacCm: 12.9, ward: 'Ward 36A', note: 'Post-GEU admission — monitor catch-up' }
-        ],
-        epiDone: { bcg: '2026-03-15', opv0: '2026-03-15', opv1: '2026-05-01', rv1: '2026-05-01', hex1: '2026-05-01', pcv1: '2026-05-01', hex2: '2026-06-01', rv2: '2026-06-29', hex3: '2026-06-29', pcv2: '2026-06-29', mr1: '2026-09-20' },
-        vitADone: { va6: '2026-09-20' },
-        milestonesDone: { d14w: true, d6m: true },
-        socialRisk: { birthCert: 'Yes', motherWell: 'Yes', teenCarer: 'No', csg: 'Yes', cdg: 'No', fcg: 'No' }
+        visits: [],
+        epiDone: {},
+        vitADone: {},
+        milestonesDone: {},
+        socialRisk: {}
       };
-      store.records.push(demo);
-      store.activeId = demo.id;
+      store.records.push(blank);
+      store.activeId = blank.id;
       saveStore(store);
     }
     if (state.activeRecordId && store.records.some(r => r.id === state.activeRecordId)) {
@@ -359,7 +413,8 @@
           <h3 class="text-sm font-extrabold text-slate-900">${esc(title)}</h3>
           <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 text-[10px] font-extrabold">Fenton 3rd-Gen (2025) • Equal to WHO at 50w</span>
         </div>
-        <div class="w-full overflow-x-auto">
+        <div class="v40-scroll-hint">← Swipe horizontally to view full growth chart →</div>
+        <div class="max-w-full w-full overflow-x-auto v40-scroll-wrap">
           <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[520px] select-none" role="img" aria-label="${esc(title)}">
             <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
             ${gridSvg}
@@ -446,8 +501,19 @@
       const yVal = (type === 'waz' || isWhz) ? Number(v.wtKg) : (type === 'haz' ? Number(v.htCm) : Number(v.hcCm));
       if (!yVal || yVal <= 0 || !Number.isFinite(xVal) || xVal < minX || xVal > maxX) return;
       const z = valToZ(yVal, interpLMS(table, xVal));
-      plotPts.push({ idx, v, xVal, yVal, z, x: xOf(xVal), y: yOf(yVal) });
+      plotPts.push({ idx, v, xVal, yVal, z, x: xOf(xVal), y: yOf(yVal), isLive: false });
     });
+
+    const draft = buildDraftPoint();
+    let livePt = null;
+    if (draft) {
+      const dxVal = isWhz ? Number(draft.htCm) : (draft.ageM !== '' ? getCorrectedAgeM(Number(draft.ageM), rec.pretermGaWks) : NaN);
+      const dyVal = (type === 'waz' || isWhz) ? Number(draft.wtKg) : (type === 'haz' ? Number(draft.htCm) : Number(draft.hcCm));
+      if (dyVal > 0 && Number.isFinite(dxVal) && dxVal >= minX && dxVal <= maxX) {
+        const dz = valToZ(dyVal, interpLMS(table, dxVal));
+        livePt = { idx: -1, v: draft, xVal: dxVal, yVal: dyVal, z: dz, x: xOf(dxVal), y: yOf(dyVal), isLive: true };
+      }
+    }
 
     const lineSvg = plotPts.length >= 2
       ? `<polyline fill="none" stroke="${accent}" stroke-width="2.8" stroke-linejoin="round" points="${plotPts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" />`
@@ -460,7 +526,10 @@
         <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isSel ? 8 : 6}" fill="${dotColor}" stroke="#fff" stroke-width="2" />
         <title>${esc(p.v.date)} | ${p.xVal}${isWhz ? ' cm' : ' mo'} | ${p.yVal} ${unit} (${p.z != null ? p.z.toFixed(1) + ' SD' : ''})</title>
       </g>`;
-    }).join('');
+    }).join('') + (livePt ? (() => {
+      const lc = (livePt.z != null && livePt.z < -3) ? '#dc2626' : ((livePt.z != null && livePt.z < -2) ? '#d97706' : '#0F5E63');
+      return `<g><circle cx="${livePt.x.toFixed(1)}" cy="${livePt.y.toFixed(1)}" r="11" fill="${lc}" opacity="0.22" /><circle cx="${livePt.x.toFixed(1)}" cy="${livePt.y.toFixed(1)}" r="6.5" fill="${lc}" stroke="#ffffff" stroke-width="2.2" /></g>`;
+    })() : '');
 
     const sel = plotPts.find(p => p.idx === state.selectedVisitIdx) || plotPts[plotPts.length - 1];
     const hcCutoff = type === 'hcz'
@@ -475,7 +544,7 @@
           </div>
           <span class="text-[11px] text-slate-500">${plotPts.length} plotted visit${plotPts.length === 1 ? '' : 's'}</span>
         </div>`
-      : `<div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-xs text-slate-500">No valid points plotted in this range yet — add a visit below.</div>`;
+      : `<div class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-xs text-slate-500">Clean WHO/RtHB reference chart ready — type Age &amp; Weight/Height above to plot live.</div>`;
 
     return `
       <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-xs">
@@ -486,7 +555,8 @@
             ${rec.pretermGaWks && Number(rec.pretermGaWks) < 37 && !isWhz ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">Preterm GA ${esc(rec.pretermGaWks)}w corrected (&le;24 mo)</span>` : ''}
           </div>
         </div>
-        <div class="w-full overflow-x-auto">
+        <div class="v40-scroll-hint">← Swipe horizontally to view full growth chart →</div>
+        <div class="max-w-full w-full overflow-x-auto v40-scroll-wrap">
           <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[520px] select-none" role="img" aria-label="${esc(title)}">
             <rect x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="#ffffff" stroke="#cbd5e1" stroke-width="1" />
             ${gridSvg}
@@ -523,8 +593,8 @@
             <p class="text-xs text-slate-200 mt-1">Plot WHO &amp; Fenton 2025 preterm curves, link @Work ward beds, track Oct 2026 EPI-SA vaccines + catch-up rules, Vit A, milestones, feeding &amp; social risks. POPIA-safe: initials/bed only.</p>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
-            <button type="button" onclick="RTHB_MODULE.copySummary()" class="px-3 py-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold">Copy Ward Summary</button>
-            <button type="button" onclick="RTHB_MODULE.newRecordPrompt()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">+ New Child</button>
+            <button type="button" onclick="RTHB_MODULE.copySummary()" class="px-3 py-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold min-h-[44px]">Copy Ward Summary</button>
+            <button type="button" onclick="RTHB_MODULE.newRecordPrompt()" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold min-h-[44px]">+ New Child</button>
           </div>
         </div>
 
@@ -538,9 +608,9 @@
           <div>
             <label class="block text-[10px] font-bold uppercase text-slate-300 mb-1">Sex &amp; Birth GA (wks, preterm)</label>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="RTHB_MODULE.setSex('M')" class="flex-1 py-1.5 rounded-xl font-extrabold border ${rec.sex !== 'F' ? 'bg-sky-500 text-white border-sky-300' : 'bg-white/10 text-slate-200 border-white/20'}">♂ Boy</button>
-              <button type="button" onclick="RTHB_MODULE.setSex('F')" class="flex-1 py-1.5 rounded-xl font-extrabold border ${rec.sex === 'F' ? 'bg-pink-500 text-white border-pink-300' : 'bg-white/10 text-slate-200 border-white/20'}">♀ Girl</button>
-              <input type="number" min="22" max="42" placeholder="GA" title="Birth GA (weeks) for preterm/Fenton plotting" value="${esc(rec.pretermGaWks || '')}"
+              <button type="button" onclick="RTHB_MODULE.setSex('M')" class="flex-1 py-1.5 rounded-xl font-extrabold border ${rec.sex !== 'F' ? 'bg-sky-500 text-white border-sky-300' : 'bg-white/10 text-slate-200 border-white/20'} min-h-[44px]">♂ Boy</button>
+              <button type="button" onclick="RTHB_MODULE.setSex('F')" class="flex-1 py-1.5 rounded-xl font-extrabold border ${rec.sex === 'F' ? 'bg-pink-500 text-white border-pink-300' : 'bg-white/10 text-slate-200 border-white/20'} min-h-[44px]">♀ Girl</button>
+              <input type="text" inputmode="decimal" min="22" max="42" placeholder="GA" title="Birth GA (weeks) for preterm/Fenton plotting" value="${esc(rec.pretermGaWks || '')}"
                 onchange="RTHB_MODULE.setPretermGa(this.value)" class="w-16 px-2 py-1.5 rounded-xl bg-white text-slate-900 font-bold text-center" />
             </div>
           </div>
@@ -579,23 +649,23 @@
           <label class="block"><span class="font-bold text-slate-700">Date</span>
             <input name="date" type="date" value="${today}" required class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">Age (mos)</span>
-            <input name="ageM" type="number" step="0.1" min="0" max="216" required placeholder="e.g. 9" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+            <input name="ageM" type="text" inputmode="decimal" step="0.1" min="0" max="216" required placeholder="e.g. 9" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">PMA (wks)</span>
-            <input name="gaWks" type="number" step="0.1" min="22" max="50" placeholder="22–50" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+            <input name="gaWks" type="text" inputmode="decimal" step="0.1" min="22" max="50" placeholder="22–50" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">Weight (kg)</span>
-            <input name="wtKg" type="number" step="0.01" min="0.4" max="130" placeholder="0.4–130" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+            <input name="wtKg" type="text" inputmode="decimal" step="0.01" min="0.4" max="130" placeholder="0.4–130" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">Len/Ht (cm)</span>
-            <input name="htCm" type="number" step="0.1" min="22" max="200" placeholder="cm" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+            <input name="htCm" type="text" inputmode="decimal" step="0.1" min="22" max="200" placeholder="cm" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">HC (cm)</span>
-            <input name="hcCm" type="number" step="0.1" min="16" max="65" placeholder="cm" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+            <input name="hcCm" type="text" inputmode="decimal" step="0.1" min="16" max="65" placeholder="cm" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">MUAC (cm)</span>
-            <input name="muacCm" type="number" step="0.1" min="5" max="35" placeholder="6–59m" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
+            <input name="muacCm" type="text" inputmode="decimal" step="0.1" min="5" max="35" placeholder="6–59m" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
           <label class="block"><span class="font-bold text-slate-700">Ward / Clinic</span>
             <input name="ward" type="text" placeholder="Ward 36A" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" /></label>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <input name="note" type="text" placeholder="Clinical note / feeding / follow-up plan (e.g. F-75 → F-100, MR 1 given, review in 2 wks)" class="flex-1 min-w-[220px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
-          <button type="submit" class="px-4 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">Plot on Growth Chart</button>
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold min-h-[44px]">Plot on Growth Chart</button>
         </div>
       </form>
     `;
@@ -888,6 +958,135 @@
     `;
   }
 
+
+  function renderLiveInterpretation(rec) {
+    const draft = buildDraftPoint();
+    const latestSaved = (rec.visits || []).slice().sort((a, b) => Number(a.ageM) - Number(b.ageM)).slice(-1)[0];
+    const pt = draft || latestSaved;
+    if (!pt) {
+      return `<div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-600">Enter Sex, Age, and Weight or Length/Height above to see live WHO Z-scores, centiles, and clinical red-flag tags immediately.</div>`;
+    }
+    const ageM = pt.ageM !== '' && pt.ageM != null ? getCorrectedAgeM(Number(pt.ageM), rec.pretermGaWks) : null;
+    const wt = pt.wtKg ? Number(pt.wtKg) : null;
+    const ht = pt.htCm ? Number(pt.htCm) : null;
+    const hc = pt.hcCm ? Number(pt.hcCm) : null;
+    const muac = pt.muacCm ? Number(pt.muacCm) : null;
+
+    const waz = (wt && ageM != null && ageM >= 0 && ageM <= 60) ? valToZ(wt, interpLMS(getWhoTable('waz', rec.sex), ageM)) : null;
+    const haz = (ht && ageM != null && ageM >= 0 && ageM <= 60) ? valToZ(ht, interpLMS(getWhoTable('haz', rec.sex), ageM)) : null;
+    const whz = (wt && ht && ht >= 45 && ht <= 120) ? valToZ(wt, interpLMS(getWhoTable('whz', rec.sex), ht)) : null;
+    const hcz = (hc && ageM != null && ageM >= 0 && ageM <= 24) ? valToZ(hc, interpLMS(getWhoTable('hcz', rec.sex), ageM)) : null;
+
+    const flags = [];
+    if ((whz != null && whz < -3) || (muac != null && muac < 11.5)) flags.push({ tone: 'rose', text: 'SAM Red Flag (WHZ < −3 SD or MUAC < 11.5 cm)' });
+    else if ((whz != null && whz < -2) || (muac != null && muac < 12.5)) flags.push({ tone: 'amber', text: 'MAM Alert (WHZ −3 to −2 SD or MUAC 11.5–12.4 cm)' });
+    if (waz != null && waz < -3) flags.push({ tone: 'rose', text: 'Severely Underweight (WAZ < −3 SD)' });
+    else if (waz != null && waz < -2) flags.push({ tone: 'amber', text: 'Underweight (WAZ < −2 SD)' });
+    if (haz != null && haz < -3) flags.push({ tone: 'rose', text: 'Severely Stunted (HAZ < −3 SD)' });
+    else if (haz != null && haz < -2) flags.push({ tone: 'amber', text: 'Stunted (HAZ < −2 SD)' });
+    if (hcz != null && hcz < -2) flags.push({ tone: 'rose', text: 'Microcephaly (OFC < −2 SD)' });
+    else if (hcz != null && hcz > 2) flags.push({ tone: 'amber', text: 'Macrocephaly (OFC > +2 SD)' });
+    if (!flags.length && (waz != null || haz != null || whz != null || hcz != null || muac != null)) {
+      flags.push({ tone: 'emerald', text: 'Within Normal WHO Reference Range (−2 to +2 SD)' });
+    }
+
+    const cards = [
+      { label: 'WAZ (Wt/Age)', z: waz },
+      { label: 'HAZ (Len/Age)', z: haz },
+      { label: 'WHZ (Wt/Len)', z: whz },
+      { label: 'HCZ (OFC/Age)', z: hcz }
+    ].filter(c => c.z != null);
+
+    return `
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center gap-1.5">
+          ${flags.map(fl => `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${fl.tone === 'rose' ? 'bg-rose-100 text-rose-900 border border-rose-300' : (fl.tone === 'amber' ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300')}">${esc(fl.text)}</span>`).join('')}
+          ${muac != null ? muacBadge(muac) : ''}
+        </div>
+        ${cards.length ? `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            ${cards.map(c => `
+              <div class="v39-rth-zcard">
+                <div class="text-[11px] font-bold text-slate-500">${c.label}</div>
+                <div class="text-lg font-extrabold font-mono text-slate-900 mt-0.5">${c.z >= 0 ? '+' : ''}${c.z.toFixed(1)} SD</div>
+                <div class="text-[11px] font-semibold text-teal-800">~${zToCentile(c.z)} centile</div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  function renderQuickEntryBar(rec) {
+    const ap = (window.PATIENT_CTX && typeof window.PATIENT_CTX.get === 'function') ? window.PATIENT_CTX.get() : null;
+    const hasActivePt = ap && (ap.weightKg || ap.ageVal || ap.heightCm);
+    return `
+      <div class="v39-rth-quickbar space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Quick Growth Plot (Live WHO / RtHB)</h3>
+            <p class="text-[11px] text-slate-500">Type values directly to plot live — no modal or saved profile required.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            ${hasActivePt ? `<button type="button" onclick="RTHB_MODULE.pullActivePatient()" class="min-h-[44px] px-3 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-bold">Pull Active Patient</button>` : ''}
+            <button type="button" onclick="RTHB_MODULE.commitQuickPoint()" class="min-h-[44px] px-3.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">+ Add Point</button>
+            <button type="button" onclick="RTHB_MODULE.clearQuickGraph()" class="min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Clear</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <div>
+            <span class="block text-[11px] font-bold text-slate-600 mb-1">Sex</span>
+            <div class="v39-rth-seg" role="group" aria-label="Sex">
+              <button type="button" class="${rec.sex !== 'F' ? 'active' : ''}" onclick="RTHB_MODULE.setSex('M')">Boy</button>
+              <button type="button" class="${rec.sex === 'F' ? 'active' : ''}" onclick="RTHB_MODULE.setSex('F')">Girl</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-bold text-slate-600 mb-1">Age</span>
+            <div class="flex gap-1">
+              <input id="rthQuickAge" type="text" inputmode="decimal" placeholder="e.g. 9" value="${esc(state.quick.ageVal)}" oninput="RTHB_MODULE.onQuickInput('ageVal', this.value)" class="v39-rth-input" />
+              <select aria-label="Age unit" onchange="RTHB_MODULE.setQuickAgeUnit(this.value)" class="min-h-[44px] px-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800">
+                <option value="weeks" ${state.quick.ageUnit === 'weeks' ? 'selected' : ''}>wks</option>
+                <option value="months" ${state.quick.ageUnit === 'months' ? 'selected' : ''}>mos</option>
+                <option value="years" ${state.quick.ageUnit === 'years' ? 'selected' : ''}>yrs</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block"><span class="block text-[11px] font-bold text-slate-600 mb-1">Weight (kg)</span>
+              <input id="rthQuickWt" type="text" inputmode="decimal" placeholder="0.4–130" value="${esc(state.quick.wtKg)}" oninput="RTHB_MODULE.onQuickInput('wtKg', this.value)" class="v39-rth-input" /></label>
+          </div>
+
+          <div>
+            <label class="block"><span class="block text-[11px] font-bold text-slate-600 mb-1">Len / Ht (cm)</span>
+              <input id="rthQuickHt" type="text" inputmode="decimal" placeholder="cm" value="${esc(state.quick.htCm)}" oninput="RTHB_MODULE.onQuickInput('htCm', this.value)" class="v39-rth-input" /></label>
+          </div>
+
+          <div>
+            <label class="block"><span class="block text-[11px] font-bold text-slate-600 mb-1">MUAC (cm) <span class="font-normal text-slate-400">opt</span></span>
+              <input id="rthQuickMuac" type="text" inputmode="decimal" placeholder="6–59m" value="${esc(state.quick.muacCm)}" oninput="RTHB_MODULE.onQuickInput('muacCm', this.value)" class="v39-rth-input" /></label>
+          </div>
+
+          <div>
+            <label class="block"><span class="block text-[11px] font-bold text-slate-600 mb-1">OFC / HC (cm) <span class="font-normal text-slate-400">opt</span></span>
+              <input id="rthQuickHc" type="text" inputmode="decimal" placeholder="cm" value="${esc(state.quick.hcCm)}" oninput="RTHB_MODULE.onQuickInput('hcCm', this.value)" class="v39-rth-input" /></label>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function refreshLivePlotOnly() {
+    const wrap = document.getElementById('rthbLivePlotWrap');
+    if (!wrap) return;
+    const rec = ensureActiveRecord();
+    wrap.innerHTML = renderLiveInterpretation(rec) + renderGrowthSvg(rec, state.chartType);
+  }
+
   function renderView() {
     const rec = ensureActiveRecord();
     const tabs = [
@@ -915,7 +1114,7 @@
             <div class="flex flex-wrap gap-1.5">
               ${chartButtons.map(ct => `
                 <button type="button" onclick="RTHB_MODULE.setChartType('${ct.k}')"
-                  class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${state.chartType === ct.k ? (ct.k.startsWith('fenton') ? 'bg-indigo-800 text-white border-indigo-800' : 'bg-slate-900 text-white border-slate-900') : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'}">
+                  class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${state.chartType === ct.k ? (ct.k.startsWith('fenton') ? 'bg-indigo-800 text-white border-indigo-800' : 'bg-slate-900 text-white border-slate-900') : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400'} min-h-[44px]">
                   ${ct.label}
                 </button>
               `).join('')}
@@ -926,8 +1125,12 @@
               <span class="px-2 py-0.5 rounded bg-emerald-600 text-white">&ge;12.5 NAM</span>
             </div>
           </div>
-          ${renderGrowthSvg(rec, state.chartType)}
-          ${renderAddVisitForm()}
+          ${renderQuickEntryBar(rec)}
+          <div id="rthbLivePlotWrap" class="space-y-3">
+            ${renderLiveInterpretation(rec)}
+            ${renderGrowthSvg(rec, state.chartType)}
+          </div>
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA NDoH Road to Health Booklet (Side-by-Side) • WHO Child Growth Standards • Fenton 2025') : ''}
         </div>
       `;
     } else if (state.subtab === 'visits') {
@@ -969,6 +1172,64 @@
     selectVisit(idx) { state.selectedVisitIdx = idx; rerender(); },
     selectRecord(id) { state.activeRecordId = id; state.selectedVisitIdx = null; const s = loadStore(); s.activeId = id; saveStore(s); rerender(); },
     setSex(sex) { const r = ensureActiveRecord(); r.sex = sex; updateRecord(r); rerender(); },
+    onQuickInput(field, val) {
+      state.quick[field] = val;
+      refreshLivePlotOnly();
+    },
+    setQuickAgeUnit(unit) {
+      state.quick.ageUnit = unit;
+      refreshLivePlotOnly();
+    },
+    pullActivePatient() {
+      const ap = (window.PATIENT_CTX && typeof window.PATIENT_CTX.get === 'function') ? window.PATIENT_CTX.get() : null;
+      if (!ap) return;
+      if (ap.weightKg) state.quick.wtKg = String(ap.weightKg);
+      if (ap.heightCm) state.quick.htCm = String(ap.heightCm);
+      if (ap.ageVal !== undefined && ap.ageVal !== '') {
+        state.quick.ageVal = String(ap.ageVal);
+        state.quick.ageUnit = (ap.ageUnit === 'y' || ap.ageUnit === 'years') ? 'years' : ((ap.ageUnit === 'w' || ap.ageUnit === 'weeks') ? 'weeks' : 'months');
+      }
+      rerender();
+    },
+    commitQuickPoint() {
+      const rec = ensureActiveRecord();
+      const draft = buildDraftPoint();
+      if (!draft) {
+        if (window.HUB && window.HUB.showToast) window.HUB.showToast('Enter Weight, Length/Height, MUAC, or OFC first.');
+        return;
+      }
+      if (draft.ageM === '' && !(draft.wtKg && draft.htCm)) {
+        if (window.HUB && window.HUB.showToast) window.HUB.showToast('Enter Age to plot serial points on the curve.');
+        return;
+      }
+      rec.visits.push({
+        date: draft.date,
+        ageM: draft.ageM === '' ? 0 : draft.ageM,
+        gaWks: draft.gaWks,
+        wtKg: draft.wtKg,
+        htCm: draft.htCm,
+        hcCm: draft.hcCm,
+        muacCm: draft.muacCm,
+        ward: 'Serial Plot',
+        note: ''
+      });
+      updateRecord(rec);
+      state.selectedVisitIdx = rec.visits.length - 1;
+      state.quick.ageVal = '';
+      state.quick.wtKg = '';
+      state.quick.htCm = '';
+      state.quick.muacCm = '';
+      state.quick.hcCm = '';
+      rerender();
+    },
+    clearQuickGraph() {
+      const rec = ensureActiveRecord();
+      rec.visits = [];
+      updateRecord(rec);
+      state.selectedVisitIdx = null;
+      state.quick = { ageVal: '', ageUnit: 'months', wtKg: '', htCm: '', muacCm: '', hcCm: '' };
+      rerender();
+    },
     setPretermGa(val) { const r = ensureActiveRecord(); r.pretermGaWks = val; updateRecord(r); rerender(); },
     setSocialRisk(k, val) { const r = ensureActiveRecord(); if (!r.socialRisk) r.socialRisk = {}; r.socialRisk[k] = val; updateRecord(r); },
     newRecordPrompt() {
@@ -1019,9 +1280,9 @@
       }
       rec.visits.push({
         date: form.date.value || new Date().toISOString().slice(0, 10),
-        ageM: Number(form.ageM.value),
+        ageM: Number(String(form.ageM.value).replace(',', '.')),
         gaWks: form.gaWks ? form.gaWks.value.trim() : '',
-        wtKg: wt ? Number(wt) : '', htCm: ht ? Number(ht) : '', hcCm: hc ? Number(hc) : '', muacCm: muac ? Number(muac) : '',
+        wtKg: wt ? Number(String(wt).replace(',', '.')) : '', htCm: ht ? Number(String(ht).replace(',', '.')) : '', hcCm: hc ? Number(String(hc).replace(',', '.')) : '', muacCm: muac ? Number(String(muac).replace(',', '.')) : '',
         ward: form.ward.value.trim(), note: form.note.value.trim()
       });
       updateRecord(rec);

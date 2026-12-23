@@ -755,7 +755,7 @@
             </div>
             <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-xl">
               <label class="text-xs font-bold text-rose-100">Patient Weight (kg):</label>
-              <input type="number" step="0.1" min="0.3" max="150" value="${esc(activeWt)}" placeholder="Enter kg"
+              <input type="text" inputmode="decimal" step="0.1" min="0.3" max="150" value="${esc(activeWt)}" placeholder="Enter kg"
                 onchange="CHBAH_MODULE.setCalcField('calcWt', this.value)"
                 class="w-20 px-2 py-1 rounded-lg bg-white text-slate-900 text-xs font-extrabold" />
               <button type="button" onclick="CHBAH_MODULE.clearPatient()" class="px-2 py-1 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-[10px] font-extrabold">Clear</button>
@@ -808,10 +808,10 @@
             <h3 class="text-sm font-extrabold text-slate-900">2. Revised Schwartz eGFR &amp; TDM Guardrail</h3>
             <div class="grid grid-cols-3 gap-2 text-xs">
               <label class="block"><span class="font-bold text-slate-600">Height (cm)</span>
-                <input type="number" step="0.5" value="${esc(state.calcHt)}" onchange="CHBAH_MODULE.setCalcField('calcHt', this.value)"
+                <input type="text" inputmode="decimal" step="0.5" value="${esc(state.calcHt)}" onchange="CHBAH_MODULE.setCalcField('calcHt', this.value)"
                   class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></label>
               <label class="block"><span class="font-bold text-slate-600">Serum Cr</span>
-                <input type="number" step="0.1" value="${esc(state.calcScr)}" onchange="CHBAH_MODULE.setCalcField('calcScr', this.value)"
+                <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcScr)}" onchange="CHBAH_MODULE.setCalcField('calcScr', this.value)"
                   class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></label>
               <label class="block"><span class="font-bold text-slate-600">Unit</span>
                 <select onchange="CHBAH_MODULE.setCalcField('calcScrUnit', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-slate-50">
@@ -849,7 +849,7 @@
                   <option value="QS" ${state.vasoStrength === 'QS' ? 'selected' : ''}>Quad (QS)</option>
                 </select></label>
               <label class="block"><span class="font-bold text-slate-600">mcg/kg/min</span>
-                <input type="number" step="0.05" min="0.01" value="${esc(state.vasoDose)}" onchange="CHBAH_MODULE.setCalcField('vasoDose', this.value)"
+                <input type="text" inputmode="decimal" step="0.05" min="0.01" value="${esc(state.vasoDose)}" onchange="CHBAH_MODULE.setCalcField('vasoDose', this.value)"
                   class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></label>
             </div>
             ${va.valid ? `
@@ -871,13 +871,13 @@
             <h3 class="text-sm font-extrabold text-slate-900">4. DKA, ISPAD Cap &amp; 20 mL K+ Rider (pp. 105–158)</h3>
             <div class="grid grid-cols-3 gap-2 text-xs">
               <label class="block"><span class="font-bold text-slate-600">Measured Na</span>
-                <input type="number" step="1" value="${esc(state.dkaNa)}" onchange="CHBAH_MODULE.setCalcField('dkaNa', this.value)"
+                <input type="text" inputmode="decimal" step="1" value="${esc(state.dkaNa)}" onchange="CHBAH_MODULE.setCalcField('dkaNa', this.value)"
                   class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></label>
               <label class="block"><span class="font-bold text-slate-600">Glucose (mmol/L)</span>
-                <input type="number" step="0.5" value="${esc(state.dkaGlu)}" onchange="CHBAH_MODULE.setCalcField('dkaGlu', this.value)"
+                <input type="text" inputmode="decimal" step="0.5" value="${esc(state.dkaGlu)}" onchange="CHBAH_MODULE.setCalcField('dkaGlu', this.value)"
                   class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></label>
               <label class="block"><span class="font-bold text-slate-600">Serum K+</span>
-                <input type="number" step="0.1" value="${esc(state.dkaK)}" onchange="CHBAH_MODULE.setCalcField('dkaK', this.value)"
+                <input type="text" inputmode="decimal" step="0.1" value="${esc(state.dkaK)}" onchange="CHBAH_MODULE.setCalcField('dkaK', this.value)"
                   class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold" /></label>
             </div>
             ${dk.valid ? `
@@ -909,7 +909,7 @@
               <h3 class="text-sm font-extrabold text-slate-900">5. HFNC Airvo 2 Flow, Circuit &amp; Intubation Trigger (pp. 27, 137–139)</h3>
               <div class="flex items-center gap-2 text-xs">
                 <span class="font-bold text-slate-600">Current FiO2 (%):</span>
-                <input type="number" min="21" max="100" step="5" value="${esc(state.hfncFio2)}" onchange="CHBAH_MODULE.setCalcField('hfncFio2', this.value)"
+                <input type="text" inputmode="decimal" min="21" max="100" step="5" value="${esc(state.hfncFio2)}" onchange="CHBAH_MODULE.setCalcField('hfncFio2', this.value)"
                   class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-extrabold" />
               </div>
             </div>

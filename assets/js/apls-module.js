@@ -63,7 +63,7 @@
           </div>
           <div class="flex items-center gap-2 bg-white/10 border border-white/20 rounded-xl px-3 py-2">
             <label for="aplsWeightInput" class="text-[11px] font-extrabold uppercase text-rose-200">Weight (kg)</label>
-            <input id="aplsWeightInput" type="number" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(ui.weightKg)}"
+            <input id="aplsWeightInput" type="text" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(ui.weightKg)}"
                    onkeydown="if(event.key==='Enter')this.blur()" onchange="APLS_MODULE.setWeight(this.value)"
                    class="w-20 px-2.5 py-1 rounded-lg bg-white text-slate-900 font-black text-sm text-center focus:outline-none focus:ring-2 focus:ring-rose-400" />
           </div>
@@ -257,8 +257,8 @@
           <h4 class="text-sm font-black text-slate-900">Interactive Parkland Burns Fluid Calculator</h4>
           <p class="font-bold text-amber-900">⚠ Safety Gate: Enter a valid Patient Weight (0.5–130 kg) and %TBSA (1–100%) above — no silent default weight is assumed.</p>
           <div class="flex flex-wrap gap-2">
-            <label class="font-bold text-slate-700">Weight (kg) <input type="number" min="0.5" max="130" step="0.1" value="${esc(ui.weightKg || '')}" placeholder="e.g. 12" onchange="APLS_MODULE.setWeight(this.value)" class="ml-1 w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" /></label>
-            <label class="font-bold text-slate-700">%TBSA <input type="number" min="1" max="100" step="1" value="${esc(ui.burnsTbsa || '')}" placeholder="e.g. 15" onchange="APLS_MODULE.set('burnsTbsa', this.value)" class="ml-1 w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" /></label>
+            <label class="font-bold text-slate-700">Weight (kg) <input type="text" inputmode="decimal" min="0.5" max="130" step="0.1" value="${esc(ui.weightKg || '')}" placeholder="e.g. 12" onchange="APLS_MODULE.setWeight(this.value)" class="ml-1 w-24 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" /></label>
+            <label class="font-bold text-slate-700">%TBSA <input type="text" inputmode="decimal" min="1" max="100" step="1" value="${esc(ui.burnsTbsa || '')}" placeholder="e.g. 15" onchange="APLS_MODULE.set('burnsTbsa', this.value)" class="ml-1 w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" /></label>
           </div>
         </div>`;
     }
@@ -303,19 +303,19 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div class="rounded-xl bg-white border border-amber-200 p-2.5">
             <label for="aplsBurnsWt" class="block text-[10px] font-extrabold uppercase text-slate-500">Weight (kg)</label>
-            <input id="aplsBurnsWt" type="number" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(ui.weightKg)}"
+            <input id="aplsBurnsWt" type="text" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(ui.weightKg)}"
                    onkeydown="if(event.key==='Enter')this.blur()" onchange="APLS_MODULE.setBurnsWeight(this.value)"
                    class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-black text-slate-900" />
           </div>
           <div class="rounded-xl bg-white border border-amber-200 p-2.5">
             <label for="aplsBurnsTbsa" class="block text-[10px] font-extrabold uppercase text-slate-500">Burn Size (% TBSA)</label>
-            <input id="aplsBurnsTbsa" type="number" inputmode="decimal" step="1" min="1" max="100" value="${esc(ui.burnsTbsa)}"
+            <input id="aplsBurnsTbsa" type="text" inputmode="decimal" step="1" min="1" max="100" value="${esc(ui.burnsTbsa)}"
                    onkeydown="if(event.key==='Enter')this.blur()" onchange="APLS_MODULE.setBurnsTbsa(this.value)"
                    class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-black text-slate-900" />
           </div>
           <div class="rounded-xl bg-white border border-amber-200 p-2.5">
             <label for="aplsBurnsHours" class="block text-[10px] font-extrabold uppercase text-slate-500">Hours Since Burn</label>
-            <input id="aplsBurnsHours" type="number" inputmode="decimal" step="0.1" min="0" max="24" value="${esc(ui.burnsHours)}"
+            <input id="aplsBurnsHours" type="text" inputmode="decimal" step="0.1" min="0" max="24" value="${esc(ui.burnsHours)}"
                    onkeydown="if(event.key==='Enter')this.blur()" onchange="APLS_MODULE.setBurnsHours(this.value)"
                    class="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-sm font-black text-slate-900" />
           </div>

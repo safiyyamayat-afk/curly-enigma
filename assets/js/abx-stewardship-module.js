@@ -9,7 +9,7 @@
 
   const state = {
     scenarioId: 'neo_early',
-    weightKg: '3.2',
+    weightKg: '',
     checks: {}
   };
 
@@ -19,9 +19,14 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function num(v, fallback) {
-    const n = parseFloat(v);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
+  function reqWt(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(v, 0.4, 130);
+    }
+    if (v === '' || v === null || v === undefined) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    const n = Number(String(v).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    return { valid: true, weightKg: n };
   }
 
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -37,8 +42,24 @@
     const list = (data && data.abxScenarios) || [];
     const sc = list.find(s => s.id === scenarioId) || list[0];
     if (!sc) return null;
-    const wt = num(weightKg, 10);
+    const w = reqWt(weightKg);
+    if (!w.valid) {
+      return {
+        valid: false,
+        error: w.error,
+        id: sc.id,
+        title: sc.title,
+        organisms: sc.organisms,
+        weightKg: null,
+        doses: [],
+        escalation: sc.escalation,
+        stewardship: sc.stewardship,
+        source: sc.source
+      };
+    }
+    const wt = w.weightKg;
     return {
+      valid: true,
       id: sc.id,
       title: sc.title,
       organisms: sc.organisms,
@@ -71,7 +92,7 @@
           </div>
           <label class="block">
             <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
-            <input type="number" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(state.weightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="ABX_STEWARDSHIP_MODULE.setWeight(this.value)" class="mt-0.5 w-28 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+            <input type="text" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(state.weightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="ABX_STEWARDSHIP_MODULE.setWeight(this.value)" class="mt-0.5 w-28 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
           </label>
         </div>
 
@@ -84,7 +105,7 @@
           `).join('')}
         </div>
 
-        ${sc ? `
+        ${sc && !sc.valid ? `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(sc.error)}</div>` : (sc ? `
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div>
@@ -115,9 +136,13 @@
               <strong>48–72 Hour Stewardship Action:</strong> ${esc(sc.stewardship)}
             </div>
 
-            <div class="text-[11px] text-slate-500">Source: ${esc(sc.source)}</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('abx-work-' + sc.id, [
+              `Weight: ${sc.weightKg} kg (HUB_CALC bounds 0.4–130 kg)`,
+              ...sc.doses.map(d => `${d.drug}: ${d.doseMgKg} mg/kg × ${sc.weightKg} kg = ${d.calcMg} mg (${d.freq})`)
+            ]) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge((sc.source ? sc.source + " • " : "") + "SA STG/EML Jul 2026 • NICD • WHO") : `<div class="text-[11px] text-slate-500">Source: ${esc(sc.source)}</div>`}
           </div>
-        ` : ''}
+        ` : '')}
 
         <!-- Stewardship Checklist -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2">
@@ -140,7 +165,7 @@
     setWeight(w, opts) { state.weightKg = String(w || ''); if (!opts || !opts.silent) rerender(); },
     copyWardOrder() {
       const sc = calcScenarioDoses(state.scenarioId, state.weightKg);
-      if (!sc) return '';
+      if (!sc || !sc.valid) return '';
       const txt = `${sc.title} (${sc.weightKg} kg):\n` + sc.doses.map(d => `- ${d.drug}: ${d.calcMg} mg (${d.doseMgKg} mg/kg) ${d.freq}`).join('\n');
       try { navigator.clipboard.writeText(txt); } catch (e) {}
       if (window.HUB && window.HUB.showToast) window.HUB.showToast('Empiric Abx ward order copied');

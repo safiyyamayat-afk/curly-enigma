@@ -302,7 +302,12 @@
               <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">BMI-for-Age (BAZ)</div><div class="text-xl font-extrabold text-teal-950">${r.baz > 0 ? '+' + r.baz : r.baz} SD</div><div class="text-[11px] text-teal-700">BMI: ${r.bmi} kg/m²</div></div>
               <div class="p-3.5 rounded-xl bg-indigo-50 border border-indigo-200"><div class="text-indigo-700 font-semibold">MUAC Cut-offs (6–59m)</div><div class="text-sm font-extrabold text-indigo-950">${r.muac !== null ? r.muac + ' cm' : '—'}</div><div class="text-[11px] text-indigo-700">&lt;11.5 SAM • 11.5–12.4 MAM</div></div>
             </div>
-            <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('growth-lms-work', [
+              `WHO LMS Z-Score formula: Z = ((X / M)^L − 1) / (L × S) at effective age ${r.effAgeM} mo`,
+              `BMI = ${r.wt} kg ÷ (${r.ht / 100} m)² = ${r.bmi} kg/m²`,
+              `Derived Z-scores: WAZ ${r.waz !== null ? r.waz : 'N/A'} SD • HAZ ${r.haz} SD • BAZ ${r.baz} SD`
+            ]) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('WHO Child Growth Standards • SA RTHB • SA STG/EML Jul 2026') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
           `}
         </div>
       `;
@@ -337,7 +342,11 @@
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-800 font-semibold">Stage 1 (95th)</div><div class="text-base font-extrabold text-amber-950">≥${r.p95s}/${r.p95d} mmHg</div></div>
               <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-800 font-semibold">Stage 2 (95th+12)</div><div class="text-base font-extrabold text-rose-950">≥${r.st2s}/${r.st2d} mmHg</div></div>
             </div>
-            <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('bp-centile-work', [
+              `Measured BP: ${r.s}/${r.d} mmHg (Age ${ui.bpAgeYr} y, Sex ${ui.bpSex}, Height ${ui.bpHtCm} cm)`,
+              `Height-adjusted cut-offs: 90th ≥${r.p90s}/${r.p90d} • 95th ≥${r.p95s}/${r.p95d} • Stage 2 (95th+12) ≥${r.st2s}/${r.st2d} mmHg`
+            ]) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('AAP 2017 / NHBPEP BP Tables • SA STG Sec 4.11') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
           `}
         </div>
       `;
@@ -363,7 +372,12 @@
               <div class="p-4 rounded-xl ${r.oliguria ? 'bg-amber-50 border-amber-300' : 'bg-sky-50 border-sky-200'} border"><div class="text-slate-600 font-semibold">Urine Output</div><div class="text-2xl font-extrabold text-slate-950">${r.uopMlKgHr} <span class="text-xs font-normal">mL/kg/hr</span></div><div class="text-[11px] font-semibold ${r.oliguria ? 'text-rose-700' : 'text-sky-800'}">${r.oliguria ? '⚠ Oliguric (<0.5 mL/kg/hr)' : '✓ Adequate urine output'}</div></div>
               <div class="p-4 rounded-xl ${r.akiStage >= 2 ? 'bg-rose-600 text-white' : (r.akiStage === 1 ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-900')}"><div class="font-semibold opacity-90">KDIGO AKI Stage</div><div class="text-2xl font-extrabold">${r.akiStage > 0 ? 'AKI Stage ' + r.akiStage : 'No AKI Criteria Met'}</div><div class="text-[11px] opacity-90">${r.crRatio ? 'Cr Ratio: ' + r.crRatio + '× baseline' : 'Enter baseline Cr for ratio'}</div></div>
             </div>
-            <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('renal-schwartz-work', [
+              `Bedside Schwartz eGFR = (36.5 × ${r.ht} cm) ÷ ${r.cr} µmol/L = ${r.egfr} mL/min/1.73m²`,
+              `Urine Output = ${ui.urineMl} mL ÷ (${ui.renalWtKg} kg × ${ui.urineHrs} h) = ${r.uopMlKgHr} mL/kg/hr`,
+              r.crRatio ? `KDIGO Cr Ratio = ${r.cr} ÷ ${ui.baseCrUmol} = ${r.crRatio}× baseline → AKI Stage ${r.akiStage}` : `KDIGO AKI Stage: ${r.akiStage}`
+            ]) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('KDIGO AKI • Bedside Schwartz • SA STG Sec 6.3') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
           `}
         </div>
       `;

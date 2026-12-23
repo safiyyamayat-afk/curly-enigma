@@ -30,8 +30,12 @@
   }
 
   function validNum(val, min, max) {
-    const n = Number(val);
-    if (val === '' || val == null || !Number.isFinite(n) || n < min || n > max) return null;
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      return window.HUB_CALC.safeNum(val, min, max);
+    }
+    if (val === '' || val == null) return null;
+    const n = Number(String(val).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < min || n > max) return null;
     return n;
   }
 
@@ -185,8 +189,8 @@
 
         <!-- Shared Patient Bar + Rifampicin-DTG Guardrail Toggle -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
-          <label class="space-y-1"><span class="font-bold text-slate-700">Child Weight (kg)</span><input type="number" inputmode="decimal" min="1.5" max="100" step="0.1" value="${esc(ui.wtKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HIV_TB_MODULE.set('wtKg', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-          <label class="space-y-1"><span class="font-bold text-slate-700">Age (years)</span><input type="number" inputmode="decimal" min="0" max="18" step="0.01" value="${esc(ui.ageYr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HIV_TB_MODULE.set('ageYr', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+          <label class="space-y-1"><span class="font-bold text-slate-700">Child Weight (kg)</span><input type="text" inputmode="decimal" min="1.5" max="100" step="0.1" value="${esc(ui.wtKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HIV_TB_MODULE.set('wtKg', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+          <label class="space-y-1"><span class="font-bold text-slate-700">Age (years)</span><input type="text" inputmode="decimal" min="0" max="18" step="0.01" value="${esc(ui.ageYr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HIV_TB_MODULE.set('ageYr', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
           <button type="button" onclick="HIV_TB_MODULE.toggleRif()" class="px-3.5 py-2.5 rounded-xl font-extrabold transition ${ui.onRifampicin ? 'bg-rose-600 text-white shadow' : 'bg-slate-100 text-slate-800 border border-slate-300 hover:bg-amber-50'}">
             ${ui.onRifampicin ? '⚠ Co-Treatment: Rifampicin + DTG ON' : 'Toggle Rifampicin + DTG Co-Tx'}
           </button>
@@ -224,7 +228,13 @@
                   <div class="font-extrabold text-sky-900">Cotrimoxazole Prophylaxis (SA Weight Band)</div>
                   <div class="text-slate-800 mt-0.5">${esc(art.ctx)}</div>
                 </div>
-                <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(art.ref)}</div>
+                ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('hiv-art-work', [
+                  `Patient: ${art.wt} kg • ${art.age} yrs (${art.isTld ? '≥30 kg & ≥10 y → Adult TLD eligible' : '<30 kg or <10 y → Paediatric ALD weight band'})`,
+                  `NRTI Backbone: ${art.backbone}`,
+                  `DTG Band: ${art.dtgDose}${ui.onRifampicin ? ' • Rifampicin active → 12-hourly DTG boost + 2 weeks post-Rif' : ''}`,
+                  `CTX Prophylaxis: ${art.ctx}`
+                ]) : ''}
+                ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge("SA HIV/TB Guidelines 2026 • SA STG/EML Jul 2026 • WHO") : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(art.ref)}</div>`}
               </div>
 
               <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
@@ -270,7 +280,13 @@
                       <div><strong>Continuation Phase (${shortEligible ? '2 months — 4m total' : '4 months — 6m total'}):</strong> ${esc(tb.rhTabs)}</div>
                       <div><strong>Ethambutol (if HIV+ or extensive):</strong> ${esc(tb.ethTabs)}</div>
                     </div>
-                    <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(tb.ref)}</div>
+                    ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('hiv-tb-work', [
+                      `Weight band: ${tb.wt} kg (SA NDoH 2024 Paediatric FDC RHZ 75/50/150 & RH 75/50)`,
+                      `Intensive (2 mo): ${tb.rhzTabs}`,
+                      `Continuation (${shortEligible ? '2 mo — 4m non-severe' : '4 mo — 6m standard'}): ${tb.rhTabs}`,
+                      `Ethambutol (15–25 mg/kg): ${tb.ethTabs}`
+                    ]) : ''}
+                    ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge("SA HIV/TB Guidelines 2026 • SA STG/EML Jul 2026 • WHO") : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(tb.ref)}</div>`}
                   </div>
                   <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
@@ -319,7 +335,7 @@
                     <li><strong>Group B Drugs:</strong> Clofazimine, Terizidone/Cycloserine, Delamanid (approved all ages).</li>
                     <li><strong>Duration:</strong> 6–9 months (non-severe) or 9–18 months (extensive/CNS RR-TB); manage in consultation with a designated SA DR-TB Centre of Excellence.</li>
                   </ul>
-                  <div class="text-[11px] text-slate-500 font-semibold">Source: SA NDoH 2023 RR-TB Clinical Reference Guide &amp; SA STG Sec 10.7</div>
+                  ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge("SA HIV/TB Guidelines 2026 • SA NDoH 2023 RR-TB • SA STG Sec 10.7") : `<div class="text-[11px] text-slate-500 font-semibold">Source: SA NDoH 2023 RR-TB Clinical Reference Guide &amp; SA STG Sec 10.7</div>`}
                 </div>
               `}
             </div>

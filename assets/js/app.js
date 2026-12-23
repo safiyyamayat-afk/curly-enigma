@@ -479,6 +479,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let activeProcSheetId = 'proc-01';
     let activeSpecId = DB.specialties[0].id;
     let activeBankFilters = { spec: 'all', subspec: 'all', section: 'all', mode: 'all', tier: 'all', query: '', page: 1, ernChapter: null };
+    let v39ExamBuilder = { open: false, specs: [], count: 20, mode: 'timed', pool: 'all' };
     let activeLetsStudy = { tab: 'chapters', chNum: 1, query: '', statusFilter: 'all' };
     let activeQuiz = null;    // { title, mode, questions, idx, answers, shuffleMap }
     let activeExam = null;    // { id, scope, questions, idx, answers, flagged, remainingSec, submitted, timerHandle }
@@ -700,9 +701,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs">
           <div class="flex items-center gap-1.5">
             <span class="font-semibold text-slate-600 mr-1">Text Size:</span>
-            <button type="button" data-reader-sz="sm" class="px-2.5 py-1 rounded-md font-semibold transition ${sz === 'sm' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">A</button>
-            <button type="button" data-reader-sz="md" class="px-2.5 py-1 rounded-md font-semibold transition ${sz === 'md' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">A+</button>
-            <button type="button" data-reader-sz="lg" class="px-2.5 py-1 rounded-md font-semibold transition ${sz === 'lg' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">A++</button>
+            <button type="button" data-reader-sz="sm" class="px-2.5 py-1 rounded-md font-semibold transition ${sz === 'sm' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'} min-h-[44px]">A</button>
+            <button type="button" data-reader-sz="md" class="px-2.5 py-1 rounded-md font-semibold transition ${sz === 'md' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'} min-h-[44px]">A+</button>
+            <button type="button" data-reader-sz="lg" class="px-2.5 py-1 rounded-md font-semibold transition ${sz === 'lg' ? 'bg-teal-700 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'} min-h-[44px]">A++</button>
           </div>
           ${extraHtml}
         </div>
@@ -862,6 +863,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     function navigate(view, opts = {}) {
+      const isTopLevelViewChange = view !== currentView;
       if (activeExam && activeExam.timerHandle && view !== 'mock-exam') {
         clearInterval(activeExam.timerHandle);
         activeExam.timerHandle = null;
@@ -892,7 +894,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       }
       closeDrawer();
       render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (isTopLevelViewChange) window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     document.querySelectorAll('#mainNav .nav-item').forEach(btn => {
@@ -983,13 +985,13 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <button type="button" onclick="HUB.markCurrentRevisionReviewed()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${isReviewed ? 'bg-emerald-600 text-white' : 'bg-white/10 hover:bg-white/20 text-emerald-200 border border-emerald-400/40'}">
+            <button type="button" onclick="HUB.markCurrentRevisionReviewed()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition ${isReviewed ? 'bg-emerald-600 text-white' : 'bg-white/10 hover:bg-white/20 text-emerald-200 border border-emerald-400/40'} min-h-[44px]">
               ${isReviewed ? '✓ Section Reviewed' : 'Mark Section Reviewed'}
             </button>
-            <button type="button" onclick="HUB.toggleCurrentRevisionBookmark()" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${isBookmarked ? 'bg-amber-400 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-400/40'}">
+            <button type="button" onclick="HUB.toggleCurrentRevisionBookmark()" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${isBookmarked ? 'bg-amber-400 text-slate-950' : 'bg-white/10 hover:bg-white/20 text-amber-200 border border-amber-400/40'} min-h-[44px]">
               ${isBookmarked ? '★ Saved' : '☆ Bookmark'}
             </button>
-            <button type="button" onclick="HUB.returnToOriginMcq()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow">
+            <button type="button" onclick="HUB.returnToOriginMcq()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow min-h-[44px]">
               ← Return to ${esc(viewLabel)}
             </button>
           </div>
@@ -1110,11 +1112,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">${esc(label || 'Connected Study Notes & Revision Resources')}</div>
           <div class="flex flex-wrap gap-2">
             ${links.map(lk => `
-              <button type="button" onclick="${lk.onclick}" class="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 text-xs font-bold text-slate-800 shadow-sm transition">
+              <button type="button" onclick="${lk.onclick}" class="px-3 py-1.5 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 text-xs font-bold text-slate-800 shadow-sm transition min-h-[44px]">
                 <span class="text-indigo-700">${esc(lk.badge)}:</span> ${esc(lk.title)} →
               </button>
             `).join('')}
-            <button type="button" onclick="HUB.startQuiz('random20', '${esc(specId)}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition">
+            <button type="button" onclick="HUB.startQuiz('random20', '${esc(specId)}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-sm transition min-h-[44px]">
               Practice ${esc(specName(specId))} MCQs →
             </button>
           </div>
@@ -1183,8 +1185,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       You have ${g.stillWrong} active missed question${g.stillWrong === 1 ? '' : 's'} (${g.misses} total misses). Review the linked study material and re-attempt to lock in mastery.
                     </div>
                     <div class="flex flex-wrap gap-1.5 shrink-0">
-                      ${links.length ? `<button type="button" onclick="HUB.reviewStudySectionFromMcq('${g.sampleQId}', 0)" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold">Review Study Material →</button>` : ''}
-                      <button type="button" onclick="HUB.startQuiz('incorrect', '${g.specId}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Re-attempt Missed</button>
+                      ${links.length ? `<button type="button" onclick="HUB.reviewStudySectionFromMcq('${g.sampleQId}', 0)" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold min-h-[44px]">Review Study Material →</button>` : ''}
+                      <button type="button" onclick="HUB.startQuiz('incorrect', '${g.specId}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold min-h-[44px]">Re-attempt Missed</button>
                     </div>
                   </div>
                 `;
@@ -1489,7 +1491,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       },
       toggleBmOsce(num) { bmExpandedOsce[num] = !bmExpandedOsce[num]; render(); },
       setBmWardSub(s) { bmWardSub = s; render(); },
-      setNeoModule(id) { activeNeoModule = id; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      setNeoModule(id) { activeNeoModule = id; render(); },
       setNeoWeight(val) { neoResusWeight = parseFloat(val) || 3.0; render(); },
       setThompson(k, val) { neoThompson[k] = Number(val) || 0; render(); },
       answerNeoCheck(qKey, optIdx) { neoQuizAnswers[qKey] = optIdx; render(); },
@@ -1528,7 +1530,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         HUB.navigate('library');
       },
       setWitsSys(id) { activeWitsSys = id; render(); },
-      setSkillsSubtab(t) { activeSkillsSubtab = t; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
+      setSkillsSubtab(t) { activeSkillsSubtab = t; render(); },
       setSkillsSys(id) { activeSkillsSys = id; render(); },
       toggleSkillCheck(k) { skillsChecked[k] = !skillsChecked[k]; saveSkillsChecked(); render(); },
       openEcgFlashcards() {
@@ -1569,7 +1571,6 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       setLetsStudyTab(tab) {
         activeLetsStudy.tab = tab;
         render();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
       },
       setLetsStudyFilter(status) {
         activeLetsStudy.statusFilter = status;
@@ -1930,7 +1931,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       <span class="w-2 h-2 rounded-full bg-teal-600"></span>
                       <span>Mayat Study Hub v35.5 • 100% Offline Ward</span>
                     </div>
-                    <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition">
+                    <button type="button" onclick="HUB.cacheAllOffline()" class="px-3 py-1 rounded-full bg-slate-900 hover:bg-teal-800 text-white text-[11px] font-bold transition min-h-[44px]">
                       ${offlineCacheStatus ? esc(offlineCacheStatus) : 'Cache All for Offline Ward'}
                     </button>
                   </div>
@@ -2031,7 +2032,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 ${state.recentTopics.length ? `
                   <div class="flex flex-wrap gap-1.5">
                     ${state.recentTopics.slice(0, 3).map(r => `
-                      <button type="button" onclick="HUB.openSpecialty('${r.specId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-xs font-semibold text-slate-700 transition">
+                      <button type="button" onclick="HUB.openSpecialty('${r.specId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-xs font-semibold text-slate-700 transition min-h-[44px]">
                         ${esc(r.label)}
                       </button>
                     `).join('')}
@@ -2148,7 +2149,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div>
               <div class="flex flex-wrap items-center gap-2.5">
                 <h2 class="text-xl font-extrabold text-slate-900">Paediatric Study Library</h2>
-                <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.setViewMode('mindmap')" class="px-3 py-1 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm">← Open Interactive Mind Map</button>
+                <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.setViewMode('mindmap')" class="px-3 py-1 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold shadow-sm min-h-[44px]">← Open Interactive Mind Map</button>
               </div>
               <p class="text-xs text-slate-500">19 specialty hubs linking verbatim SA compendia, topic sections, MCQs, flashcards, and source references</p>
             </div>
@@ -2187,7 +2188,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
             <div class="flex flex-wrap items-center gap-2 no-print">
               <input id="genNoteFilterInput" type="text" value="${esc(v9Ui.genNoteFilter || '')}" placeholder="Optional subtopic focus (e.g. jaundice, sepsis, DKA, asthma, TBM)..." class="flex-1 min-w-[220px] px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white placeholder-slate-400" />
-              <button type="button" onclick="HUB.toggleAudioRevision('${spec.id}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">${v9Ui.ttsSpeaking ? 'Stop Audio' : 'Listen (Audio Revision)'}</button>
+              <button type="button" onclick="HUB.toggleAudioRevision('${spec.id}')" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold min-h-[44px]">${v9Ui.ttsSpeaking ? 'Stop Audio' : 'Listen (Audio Revision)'}</button>
               <select onchange="HUB.setTtsRate(this.value)" class="px-2 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-white">
                 ${[0.85, 1.0, 1.25, 1.5].map(r => `<option value="${r}" ${v9Ui.ttsRate === r ? 'selected' : ''}>${r}x</option>`).join('')}
               </select>
@@ -2236,21 +2237,21 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     <h5 class="font-bold text-base">${esc(n.title)}</h5>
                     <p class="text-xs text-slate-300 mt-0.5">Source: ${esc(n.source_document)} (${n.num_pages} pages)</p><div class="mt-1.5">${verifiedRefBadge(n, true)}</div>
                   </div>
-                  <button type="button" onclick="HUB.toggleBookmark('${n.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[n.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
+                  <button type="button" onclick="HUB.toggleBookmark('${n.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[n.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} min-h-[44px]">
                     ${state.bookmarks[n.id] ? '★ Bookmarked' : '☆ Bookmark'}
                   </button>
                 </div>
                 ${renderReaderToolbar(`
                   <div class="flex items-center gap-2">
-                    <button type="button" data-expand-note="${n.id}" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold">Expand All</button>
-                    <button type="button" data-collapse-note="${n.id}" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold">Collapse All</button>
+                    <button type="button" data-expand-note="${n.id}" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold min-h-[44px]">Expand All</button>
+                    <button type="button" data-collapse-note="${n.id}" class="px-2.5 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold min-h-[44px]">Collapse All</button>
                   </div>
                 `)}
                 <!-- Quick Jump Section Navigation -->
                 <div class="px-5 py-3 bg-white border-b border-slate-100 flex flex-wrap gap-1.5 items-center">
                   <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Jump to:</span>
                   ${n.pages.map(pg => `
-                    <button type="button" data-jump-page="note-${n.id}-p${pg.page}" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-100 text-xs font-medium transition">
+                    <button type="button" data-jump-page="note-${n.id}-p${pg.page}" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-100 text-xs font-medium transition min-h-[44px]">
                       p.${pg.page}: ${esc(pg.heading.slice(0, 32))}${pg.heading.length > 32 ? '…' : ''}
                     </button>
                   `).join('')}
@@ -2361,18 +2362,18 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <span class="text-[10px] px-2 py-0.5 rounded bg-amber-200 text-amber-900">Topic Linked</span>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <button type="button" onclick="HUB.openTopicRevisionNote('${q.specialty_id}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">Open ${esc(specName(q.specialty_id))} Revision Note</button>
-                  <button type="button" onclick="HUB.openRelatedFlashcards('${q.specialty_id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Drill Related Flashcards</button>
-                  <button type="button" onclick="HUB.createFlashcardFromMcq('${q.id}')" class="px-3 py-1.5 rounded-lg border border-teal-300 bg-white hover:bg-teal-50 text-teal-900 text-xs font-semibold">+ Save as Flashcard</button>
-                  <button type="button" onclick="HUB.askTutorAboutMcq('${q.id}')" class="px-3 py-1.5 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-800 text-white text-xs font-semibold">Ask AI Tutor</button>
-                  <button type="button" onclick="HUB.flagQuestionForQa('${q.id}')" class="px-3 py-1.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-800 text-xs font-semibold">${(state.flaggedQuestions && state.flaggedQuestions[q.id]) ? 'Flagged for QA' : 'Flag Error/Outdated'}</button>
+                  <button type="button" onclick="HUB.openTopicRevisionNote('${q.specialty_id}')" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold min-h-[44px]">Open ${esc(specName(q.specialty_id))} Revision Note</button>
+                  <button type="button" onclick="HUB.openRelatedFlashcards('${q.specialty_id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold min-h-[44px]">Drill Related Flashcards</button>
+                  <button type="button" onclick="HUB.createFlashcardFromMcq('${q.id}')" class="px-3 py-1.5 rounded-lg border border-teal-300 bg-white hover:bg-teal-50 text-teal-900 text-xs font-semibold min-h-[44px]">+ Save as Flashcard</button>
+                  <button type="button" onclick="HUB.askTutorAboutMcq('${q.id}')" class="px-3 py-1.5 rounded-lg bg-fuchsia-700 hover:bg-fuchsia-800 text-white text-xs font-semibold min-h-[44px]">Ask AI Tutor</button>
+                  <button type="button" onclick="HUB.flagQuestionForQa('${q.id}')" class="px-3 py-1.5 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-rose-800 text-xs font-semibold min-h-[44px]">${(state.flaggedQuestions && state.flaggedQuestions[q.id]) ? 'Flagged for QA' : 'Flag Error/Outdated'}</button>
                 </div>
               </div>
             ` : `
               <div class="mt-2 flex flex-wrap gap-2 pt-1">
-                <button type="button" onclick="HUB.openTopicRevisionNote('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-teal-800 text-[11px] font-semibold">Linked Topic Note</button>
-                <button type="button" onclick="HUB.createFlashcardFromMcq('${q.id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold">+ Add Flashcard</button>
-                <button type="button" onclick="HUB.flagQuestionForQa('${q.id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 text-[11px] font-semibold">${(state.flaggedQuestions && state.flaggedQuestions[q.id]) ? 'Flagged for QA' : 'Flag for QA'}</button>
+                <button type="button" onclick="HUB.openTopicRevisionNote('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg border border-teal-200 bg-white hover:bg-teal-50 text-teal-800 text-[11px] font-semibold min-h-[44px]">Linked Topic Note</button>
+                <button type="button" onclick="HUB.createFlashcardFromMcq('${q.id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold min-h-[44px]">+ Add Flashcard</button>
+                <button type="button" onclick="HUB.flagQuestionForQa('${q.id}')" class="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 text-slate-600 text-[11px] font-semibold min-h-[44px]">${(state.flaggedQuestions && state.flaggedQuestions[q.id]) ? 'Flagged for QA' : 'Flag for QA'}</button>
               </div>
             `}
           </div>
@@ -2384,7 +2385,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           <div class="flex items-center justify-between gap-2 mb-3">
             <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">${esc(specName(q.specialty_id))}</span>
             ${showBookmark ? `
-              <button type="button" onclick="HUB.toggleBookmark('${q.id}', 'mcq')" class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-800' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}">
+              <button type="button" onclick="HUB.toggleBookmark('${q.id}', 'mcq')" class="text-xs font-semibold px-2.5 py-1 rounded-lg border ${isBookmarked ? 'bg-amber-50 border-amber-300 text-amber-800' : 'border-slate-200 text-slate-500 hover:bg-slate-50'} min-h-[44px]">
                 ${isBookmarked ? '★ Saved' : '☆ Bookmark'}
               </button>
             ` : ''}
@@ -2399,7 +2400,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <label class="text-[11px] font-semibold text-slate-500 block mb-1">Personal Study Note ${hasNote ? '(Saved)' : ''}</label>
               <div class="flex gap-2">
                 <input type="text" data-note-input="${q.id}" value="${esc(state.notes[q.id] || '')}" placeholder="Add your own memory hook or SA clinic pearl..." class="flex-1 text-xs px-3 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:border-teal-500" />
-                <button type="button" data-save-note="${q.id}" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700">Save</button>
+                <button type="button" data-save-note="${q.id}" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700 min-h-[44px]">Save</button>
               </div>
             </div>
           ` : ''}
@@ -2436,6 +2437,76 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <span class="text-xs font-semibold text-slate-500">${filtered.length.toLocaleString()} FC Paed(SA) Part II questions</span>
           </div>
 
+          <!-- v39.0: 3-Pill Exam Mode Selector Row -->
+          <div class="v39-exam-pills" role="group" aria-label="MCQ Exam Modes">
+            <button type="button" class="v39-exam-pill v39-exam-pill--primary" onclick="HUB.startV39Exam({ mode: 'timed', count: 50, mins: 60, specs: [], pool: 'all', title: 'FC Paed(SA) Part II Mock Exam (50 Q)' })">
+              <span><span>Run Exam</span><span class="v39-exam-pill-sub">50 Q · 60 min timed</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="v39-exam-pill" onclick="HUB.startV39Exam({ mode: 'timed', count: 20, mins: 25, specs: [], pool: 'all', title: 'Mini Exam Sprint (20 Q)' })">
+              <span><span>Run Mini Exam</span><span class="v39-exam-pill-sub">20 Q · 25 min sprint</span></span>
+              <span aria-hidden="true">→</span>
+            </button>
+            <button type="button" class="v39-exam-pill ${v39ExamBuilder.open ? 'v39-exam-pill--active' : ''}" aria-expanded="${v39ExamBuilder.open ? 'true' : 'false'}" onclick="HUB.toggleCustomExamSheet()">
+              <span><span>Choose Your Exam</span><span class="v39-exam-pill-sub">Custom topics &amp; rules</span></span>
+              <span aria-hidden="true">${v39ExamBuilder.open ? '▴' : '▾'}</span>
+            </button>
+          </div>
+
+          ${v39ExamBuilder.open ? `
+            <div class="v39-exam-sheet space-y-3.5" role="region" aria-label="Custom Exam Builder">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">Build Your Custom Exam</h3>
+                  <p class="text-xs text-slate-500">Pick one or more categories (or leave unselected for all kept Part II categories).</p>
+                </div>
+                <button type="button" onclick="HUB.toggleCustomExamSheet()" class="min-h-[44px] px-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">Close</button>
+              </div>
+
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Categories (${v39ExamBuilder.specs.length ? v39ExamBuilder.specs.length + ' selected' : 'All ' + categories.length})</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="HUB.toggleCustomExamCat('all')" class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold border transition ${v39ExamBuilder.specs.length === 0 ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">All Categories</button>
+                  ${categories.map(s => {
+                    const sel = v39ExamBuilder.specs.includes(s.id);
+                    return `<button type="button" onclick="HUB.toggleCustomExamCat('${s.id}')" class="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${sel ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">${esc(s.name)} <span class="opacity-70">${catCounts[s.id]}</span></button>`;
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Question Count</div>
+                  <div class="grid grid-cols-4 gap-1.5">
+                    ${[10, 20, 30, 50].map(n => `
+                      <button type="button" onclick="HUB.setCustomExamOpt('count', ${n})" class="min-h-[44px] rounded-xl text-xs font-extrabold border transition ${v39ExamBuilder.count === n ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${n}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Mode</div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    ${[['instant', 'Instant Feedback'], ['timed', 'Timed']].map(([mId, mLbl]) => `
+                      <button type="button" onclick="HUB.setCustomExamOpt('mode', '${mId}')" class="min-h-[44px] px-2 rounded-xl text-xs font-extrabold border transition ${v39ExamBuilder.mode === mId ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${mLbl}</button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Question Pool</div>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    ${[['all', 'All'], ['unseen', 'Unanswered'], ['incorrect', 'Missed']].map(([pId, pLbl]) => `
+                      <button type="button" onclick="HUB.setCustomExamOpt('pool', '${pId}')" class="min-h-[44px] px-2 rounded-xl text-xs font-extrabold border transition ${v39ExamBuilder.pool === pId ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${pLbl}</button>
+                    `).join('')}
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="HUB.launchV39CustomExam()" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-sm font-extrabold">Start Custom Exam →</button>
+              </div>
+            </div>
+          ` : ''}
+
           <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs space-y-2.5">
             <div class="sm:hidden">
               <label for="bankSpec" class="sr-only">Select Category</label>
@@ -2445,11 +2516,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </select>
             </div>
             <div class="hidden sm:flex flex-wrap gap-1.5" role="tablist" aria-label="MCQ Categories">
-              <button type="button" onclick="HUB.openMcqCategory('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${(!f.spec || f.spec === 'all') ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+              <button type="button" onclick="HUB.openMcqCategory('all')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${(!f.spec || f.spec === 'all') ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">
                 All Categories <span class="opacity-70 ml-0.5">${DB.questions.length.toLocaleString()}</span>
               </button>
               ${categories.map(s => `
-                <button type="button" onclick="HUB.openMcqCategory('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${f.spec === s.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                <button type="button" onclick="HUB.openMcqCategory('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${f.spec === s.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">
                   ${esc(s.name)} <span class="opacity-70 ml-0.5">${catCounts[s.id]}</span>
                 </button>
               `).join('')}
@@ -2458,12 +2529,12 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Question status">
                   ${[['all', 'All'], ['unseen', 'Unanswered'], ['incorrect', 'Missed']].map(([mId, mLbl]) => `
-                    <button type="button" onclick="HUB.setMcqQuickMode('${mId}')" class="px-3 py-1.5 rounded-md font-bold transition ${(f.mode || 'all') === mId ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">${mLbl}</button>
+                    <button type="button" onclick="HUB.setMcqQuickMode('${mId}')" class="px-3 py-1.5 rounded-md font-bold transition ${(f.mode || 'all') === mId ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'} min-h-[44px]">${mLbl}</button>
                   `).join('')}
                 </div>
                 <div class="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Answer mode">
-                  <button type="button" class="px-3 py-1.5 rounded-md font-bold bg-white text-teal-800 shadow-xs">Instant Feedback</button>
-                  <button type="button" onclick="HUB.startTimedCategoryQuiz('${f.spec}', 20)" class="px-3 py-1.5 rounded-md font-bold text-slate-600 hover:text-slate-900">Timed 20-Q →</button>
+                  <button type="button" class="px-3 py-1.5 rounded-md font-bold bg-white text-teal-800 shadow-xs min-h-[44px]">Instant Feedback</button>
+                  <button type="button" onclick="HUB.startTimedCategoryQuiz('${f.spec}', 20)" class="px-3 py-1.5 rounded-md font-bold text-slate-600 hover:text-slate-900 min-h-[44px]">Timed 20-Q →</button>
                 </div>
               </div>
             ` : ''}
@@ -2483,7 +2554,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
           ${totalPages > 1 ? `
             <div class="flex items-center justify-between bg-white rounded-xl border border-slate-200 px-4 py-3 text-sm">
-              <button type="button" id="bankPrev" ${f.page <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 font-medium">← Previous</button>
+              <button type="button" id="bankPrev" ${f.page <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 font-medium min-h-[44px]">← Previous</button>
               <span class="text-xs font-medium text-slate-600">Page ${f.page} of ${totalPages}</span>
               <button type="button" id="bankNext" ${f.page >= totalPages ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 font-medium">Next →</button>
             </div>
@@ -2517,7 +2588,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   ['exam_prep', 'Exam Prep (880 FC Paed II + 300 Visuals)'],
                   ['all', 'All Mixed (Randomised)']
                 ].map(([tId, tLbl]) => `
-                  <button type="button" onclick="HUB.setQuizTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.quizTier || 'practice') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">${tLbl}</button>
+                  <button type="button" onclick="HUB.setQuizTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.quizTier || 'practice') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'} min-h-[44px]">${tLbl}</button>
                 `).join('')}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
@@ -2595,7 +2666,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <p class="text-xs text-slate-500">Question ${activeQuiz.idx + 1} of ${activeQuiz.questions.length} • Score: ${correctCount}/${answeredCount} answered</p>
             </div>
             <div class="flex gap-2">
-              <button type="button" id="quizExitBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Change Mode</button>
+              <button type="button" id="quizExitBtn" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 min-h-[44px]">Change Mode</button>
             </div>
           </div>
 
@@ -2639,7 +2710,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   ['all', 'All Mixed (Exam Prep + Practice Randomised)'],
                   ['practice', 'Practice Questions (Current Bank)']
                 ].map(([tId, tLbl]) => `
-                  <button type="button" onclick="HUB.setExamTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.examTier || 'exam_prep') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'}">${tLbl}</button>
+                  <button type="button" onclick="HUB.setExamTier('${tId}')" class="px-3 py-1 rounded-full font-bold border transition ${(v9Ui.examTier || 'exam_prep') === tId ? (tId === 'exam_prep' ? 'bg-rose-600 text-white border-rose-500' : 'bg-teal-600 text-white border-teal-500') : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'} min-h-[44px]">${tLbl}</button>
                 `).join('')}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
@@ -2648,10 +2719,10 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <button type="button" onclick="HUB.startBlueprintExam('full100', 50, 90)" class="p-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-left font-bold">Half-Paper Sprint (50 Q • 90 min)<div class="font-normal text-[11px] text-rose-100 mt-0.5">Weighted CMSA mix + Fatigue Curve analytics</div></button>
                 <div class="p-2.5 rounded-xl bg-slate-800 border border-slate-700 space-y-1.5">
                   <div class="flex gap-1.5">
-                    <input id="custExamCount" type="number" min="10" max="150" value="30" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white" title="Questions" />
-                    <input id="custExamMins" type="number" min="10" max="240" value="45" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white" title="Minutes" />
+                    <input id="custExamCount" type="text" inputmode="decimal" min="10" max="150" value="30" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white" title="Questions" />
+                    <input id="custExamMins" type="text" inputmode="decimal" min="10" max="240" value="45" class="w-1/2 px-2 py-1 rounded bg-slate-900 border border-slate-600 text-white" title="Minutes" />
                   </div>
-                  <button type="button" onclick="HUB.startBlueprintExam('custom', Number(document.getElementById('custExamCount').value)||30, Number(document.getElementById('custExamMins').value)||45)" class="w-full py-1 rounded bg-amber-500 text-slate-950 font-bold">Launch Custom</button>
+                  <button type="button" onclick="HUB.startBlueprintExam('custom', Number(document.getElementById('custExamCount').value)||30, Number(document.getElementById('custExamMins').value)||45)" class="w-full py-1 rounded bg-amber-500 text-slate-950 font-bold min-h-[44px]">Launch Custom</button>
                 </div>
               </div>
             </div>
@@ -2850,8 +2921,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div class="font-semibold text-amber-900">Filtering Flashcards by LET’S STUDY — ERN Chapter ${activeFc.ernChapter}</div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="HUB.openLetsStudyChapter(${activeFc.ernChapter})" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">← Back to Ch. ${activeFc.ernChapter}</button>
-            <button type="button" onclick="HUB.clearErnFcFilter()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100">Show All Flashcards</button>
+            <button type="button" onclick="HUB.openLetsStudyChapter(${activeFc.ernChapter})" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 min-h-[44px]">← Back to Ch. ${activeFc.ernChapter}</button>
+            <button type="button" onclick="HUB.clearErnFcFilter()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-semibold hover:bg-amber-100 min-h-[44px]">Show All Flashcards</button>
           </div>
         </div>` : '';
       return `
@@ -3076,13 +3147,13 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       const cca = CURATED.cca_osce_guide;
       const modeSwitch = `
         <div class="flex flex-wrap gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm w-fit">
-          <button type="button" onclick="HUB.setOsceMode('approach')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'approach' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'}">1. How to Approach OSCE</button>
-          <button type="button" onclick="HUB.setOsceMode('playbooks')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'playbooks' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'}">2. Station Playbooks (8 Stations)</button>
-          <button type="button" onclick="HUB.setOsceMode('stations')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'stations' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'}">3. Timed Practice (${CURATED.osce_stations.length})</button>
-          <button type="button" onclick="HUB.setOsceMode('wits')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'wits' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'}">4. Wits Exam (Dangor)</button>
-          <button type="button" onclick="HUB.setOsceMode('voice-sim')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'voice-sim' ? 'bg-rose-700 text-white' : 'text-rose-700 bg-rose-50 hover:bg-rose-100'}">5. Voice/Timer Simulator (35m / 8m)</button>
-          <button type="button" onclick="HUB.setOsceMode('viva-traps')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'viva-traps' ? 'bg-amber-600 text-white' : 'text-amber-900 bg-amber-50 hover:bg-amber-100'}">6. Viva Traps (6 Topics)</button>
-          <button type="button" onclick="HUB.setOsceMode('spikes-longcase')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'spikes-longcase' ? 'bg-indigo-700 text-white' : 'text-indigo-800 bg-indigo-50 hover:bg-indigo-100'}">7. SPIKES &amp; Long-Case</button>
+          <button type="button" onclick="HUB.setOsceMode('approach')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'approach' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'} min-h-[44px]">1. How to Approach OSCE</button>
+          <button type="button" onclick="HUB.setOsceMode('playbooks')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'playbooks' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'} min-h-[44px]">2. Station Playbooks (8 Stations)</button>
+          <button type="button" onclick="HUB.setOsceMode('stations')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'stations' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'} min-h-[44px]">3. Timed Practice (${CURATED.osce_stations.length})</button>
+          <button type="button" onclick="HUB.setOsceMode('wits')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'wits' ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'} min-h-[44px]">4. Wits Exam (Dangor)</button>
+          <button type="button" onclick="HUB.setOsceMode('voice-sim')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'voice-sim' ? 'bg-rose-700 text-white' : 'text-rose-700 bg-rose-50 hover:bg-rose-100'} min-h-[44px]">5. Voice/Timer Simulator (35m / 8m)</button>
+          <button type="button" onclick="HUB.setOsceMode('viva-traps')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'viva-traps' ? 'bg-amber-600 text-white' : 'text-amber-900 bg-amber-50 hover:bg-amber-100'} min-h-[44px]">6. Viva Traps (6 Topics)</button>
+          <button type="button" onclick="HUB.setOsceMode('spikes-longcase')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${activeOsceMode === 'spikes-longcase' ? 'bg-indigo-700 text-white' : 'text-indigo-800 bg-indigo-50 hover:bg-indigo-100'} min-h-[44px]">7. SPIKES &amp; Long-Case</button>
         </div>
       `;
       if (activeOsceMode === 'voice-sim') {
@@ -3225,7 +3296,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
               <div class="flex flex-wrap gap-2">
                 ${(wits.systems || []).map(sys => `
-                  <button type="button" onclick="HUB.setWitsSys('${sys.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${curSys.id === sys.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(sys.title)}</button>
+                  <button type="button" onclick="HUB.setWitsSys('${sys.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${curSys.id === sys.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'} min-h-[44px]">${esc(sys.title)}</button>
                 `).join('')}
               </div>
               <div class="p-4 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-950 leading-relaxed"><span class="font-bold">Key Peripheral / Synthesis Clues:</span> ${esc(curSys.key_clues)}</div>
@@ -3263,8 +3334,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
             <div class="flex items-center gap-2 bg-slate-900 text-white px-3.5 py-2 rounded-xl">
               <span id="osceTimerDisplay" class="font-mono font-bold text-amber-300">${formatMMSS(activeOsce.timerSec)}</span>
-              <button type="button" id="osceTimerToggle" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-semibold">${activeOsce.timerRunning ? 'Pause' : 'Start Timer'}</button>
-              <button type="button" id="osceTimerReset" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs">Reset</button>
+              <button type="button" id="osceTimerToggle" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-xs font-semibold min-h-[44px]">${activeOsce.timerRunning ? 'Pause' : 'Start Timer'}</button>
+              <button type="button" id="osceTimerReset" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs min-h-[44px]">Reset</button>
             </div>
           </div>
 
@@ -3476,8 +3547,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-500 uppercase">Study Streak &amp; Daily Target</span><span class="text-xl font-extrabold text-amber-600">${state.streakDays || 1} day${(state.streakDays || 1) === 1 ? '' : 's'}</span></div>
                   <div class="flex items-center gap-2 text-xs text-slate-600">
                     <span>Goal:</span>
-                    <input type="number" min="5" max="200" value="${state.dailyGoalMcqs || 25}" onchange="HUB.setDailyGoals(this.value, null)" class="w-16 px-2 py-0.5 rounded border border-slate-200 text-xs" /> MCQs /
-                    <input type="number" min="10" max="300" value="${state.dailyGoalMins || 45}" onchange="HUB.setDailyGoals(null, this.value)" class="w-16 px-2 py-0.5 rounded border border-slate-200 text-xs" /> min
+                    <input type="text" inputmode="decimal" min="5" max="200" value="${state.dailyGoalMcqs || 25}" onchange="HUB.setDailyGoals(this.value, null)" class="w-16 px-2 py-0.5 rounded border border-slate-200 text-xs" /> MCQs /
+                    <input type="text" inputmode="decimal" min="10" max="300" value="${state.dailyGoalMins || 45}" onchange="HUB.setDailyGoals(null, this.value)" class="w-16 px-2 py-0.5 rounded border border-slate-200 text-xs" /> min
                   </div>
                 </div>
                 <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
@@ -3485,7 +3556,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     <span class="text-xs font-bold text-slate-500 uppercase">Weakness-Based Revision</span>
                     <p class="text-xs text-slate-700 mt-1">${st.weakSpecs.length ? `Priority gaps: <b>${st.weakSpecs.slice(0, 3).map(w => esc(w.name) + ' (' + w.acc + '%)').join(', ')}</b>` : 'Answer more MCQs across specialties to unlock weakness targeting.'}</p>
                   </div>
-                  <button type="button" onclick="HUB.startQuiz('revision', 'all')" class="mt-2 w-full py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold">Launch Targeted Weakness Quiz</button>
+                  <button type="button" onclick="HUB.startQuiz('revision', 'all')" class="mt-2 w-full py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold min-h-[44px]">Launch Targeted Weakness Quiz</button>
                 </div>
               </div>
             `;
@@ -3512,7 +3583,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       <div class="font-semibold text-slate-900 truncate">${esc(q.stem)}</div>
                       <div class="text-rose-700 mt-0.5">${esc(specName(q.specialty_id))} • Missed ${state.attempts[q.id].wrongCount}x</div>
                     </div>
-                    <button type="button" onclick="HUB.practiceSpecialty('${q.specialty_id}')" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold shrink-0">Review</button>
+                    <button type="button" onclick="HUB.practiceSpecialty('${q.specialty_id}')" class="px-3 py-1.5 rounded-lg bg-rose-700 text-white font-semibold shrink-0 min-h-[44px]">Review</button>
                   </div>
                 `).join('')}
               </div>
@@ -3687,7 +3758,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                         <div class="text-xs font-bold text-slate-900 truncate">${esc(item.title)}</div>
                         <div class="text-[11px] text-slate-600 truncate">${esc(item.sectionLabel)}</div>
                       </div>
-                      <button type="button" onclick="HUB.openSavedStudySection('${esc(item.key)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shrink-0">Open →</button>
+                      <button type="button" onclick="HUB.openSavedStudySection('${esc(item.key)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shrink-0 min-h-[44px]">Open →</button>
                     </div>
                   `).join('')}
                 </div>
@@ -3706,8 +3777,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       <div class="text-teal-700">Study Compendium • ${esc(specName(n.specialty_id))}</div>
                     </div>
                     <div class="flex gap-2">
-                      <button type="button" onclick="HUB.openSpecialty('${n.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-semibold">Open</button>
-                      <button type="button" onclick="HUB.toggleBookmark('${n.id}', 'note')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700">Remove</button>
+                      <button type="button" onclick="HUB.openSpecialty('${n.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-semibold min-h-[44px]">Open</button>
+                      <button type="button" onclick="HUB.toggleBookmark('${n.id}', 'note')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 min-h-[44px]">Remove</button>
                     </div>
                   </div>
                 `).join('')}
@@ -3718,8 +3789,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       <div class="text-slate-500 mt-0.5">${esc(specName(q.specialty_id))} • Q${q.source_question_number} (p.${q.source_page})</div>
                     </div>
                     <div class="flex gap-2 shrink-0">
-                      <button type="button" onclick="HUB.practiceSpecialty('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold">Open</button>
-                      <button type="button" onclick="HUB.toggleBookmark('${q.id}', 'mcq')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700">Remove</button>
+                      <button type="button" onclick="HUB.practiceSpecialty('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-semibold min-h-[44px]">Open</button>
+                      <button type="button" onclick="HUB.toggleBookmark('${q.id}', 'mcq')" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 min-h-[44px]">Remove</button>
                     </div>
                   </div>
                 `).join('')}
@@ -4057,7 +4128,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             ${mods.map(m => {
               const active = m.id === cur.id;
               const mDone = neoDoneModules.includes(m.id);
-              return `<button type="button" onclick="HUB.setNeoModule('${m.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${active ? 'bg-white text-cyan-950 shadow' : 'bg-white/10 text-cyan-100 hover:bg-white/20'}">
+              return `<button type="button" onclick="HUB.setNeoModule('${m.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${active ? 'bg-white text-cyan-950 shadow' : 'bg-white/10 text-cyan-100 hover:bg-white/20'} min-h-[44px]">
                 ${mDone ? '<span class="text-emerald-500 font-bold">✓</span>' : ''}<span>${esc(m.short_title)}</span>
               </button>`;
             }).join('')}
@@ -4082,7 +4153,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </div>
               <div class="flex items-center gap-2">
                 <label class="text-xs font-bold text-cyan-950" for="neoWeightInput">Weight (kg):</label>
-                <input id="neoWeightInput" type="number" step="0.1" min="0.4" max="6.0" value="${w.toFixed(1)}" onchange="HUB.setNeoWeight(this.value)" class="w-24 px-2.5 py-1.5 rounded-lg border border-cyan-300 bg-white text-sm font-bold text-slate-900" />
+                <input id="neoWeightInput" type="text" inputmode="decimal" step="0.1" min="0.4" max="6.0" value="${w.toFixed(1)}" onchange="HUB.setNeoWeight(this.value)" class="w-24 px-2.5 py-1.5 rounded-lg border border-cyan-300 bg-white text-sm font-bold text-slate-900" />
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
@@ -4285,7 +4356,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">ZERO → PAEDIATRIC CARDIOLOGIST</span>
               <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/10 text-slate-200">Mikrou 2021 • Deal Atlas • UTSW Bootcamp</span>
             </div>
-            <button type="button" onclick="HUB.openEcgScanner()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm transition">
+            <button type="button" onclick="HUB.openEcgScanner()" class="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm transition min-h-[44px]">
               Photo &amp; Analyse ECG (9-Step Book Review) →
             </button>
           </div>
@@ -4333,11 +4404,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">R–R Interval (small squares / mm)</label>
-                <input type="number" inputmode="decimal" min="4" max="50" step="0.1" value="${rr}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.updateEcgCalc('rrMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
+                <input type="text" inputmode="decimal" min="4" max="50" step="0.1" value="${rr}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.updateEcgCalc('rrMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">QT Interval in Lead II (small squares / mm)</label>
-                <input type="number" inputmode="decimal" min="4" max="25" step="0.1" value="${qt}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.updateEcgCalc('qtMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
+                <input type="text" inputmode="decimal" min="4" max="25" step="0.1" value="${qt}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.updateEcgCalc('qtMm', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold" />
               </div>
               <div class="p-3.5 rounded-xl bg-slate-900 text-white space-y-1">
                 <div class="flex justify-between text-xs"><span class="text-slate-300">Heart Rate:</span><span class="font-extrabold text-teal-300">${hr} bpm</span></div>
@@ -4409,7 +4480,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <h3 class="text-base font-bold text-slate-900 mb-1">Interactive Age-Adjusted Paediatric ECG Normal Values (Rijnbeek / Mikrou Tables 1–7)</h3>
             <p class="text-xs text-slate-500 mb-3">Select the patient's age band to see exact 2nd–98th centile limits:</p>
             <div class="flex flex-wrap gap-1.5 mb-4">
-              ${norms.map(n => `<button type="button" onclick="HUB.updateEcgCalc('ageId', '${n.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${selNorm && selNorm.id === n.id ? 'bg-rose-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(n.label)}</button>`).join('')}
+              ${norms.map(n => `<button type="button" onclick="HUB.updateEcgCalc('ageId', '${n.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${selNorm && selNorm.id === n.id ? 'bg-rose-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'} min-h-[44px]">${esc(n.label)}</button>`).join('')}
             </div>
             ${selNorm ? `
               <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
@@ -4429,7 +4500,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <h3 class="text-base font-bold text-slate-900 mb-1">Real Normal 12-Lead ECG Evolution Atlas (Deal, Johnsrude &amp; Buck)</h3>
             <p class="text-xs text-slate-500 mb-3">Train your eye by stepping through real normal tracings from Day 1 of life → 5 Years old:</p>
             <div class="flex flex-wrap gap-2 mb-4">
-              ${atlas.map((a, idx) => `<button type="button" onclick="HUB.setEcgAtlas(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${activeEcgAtlasIdx === idx ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">${esc(a.age)}</button>`).join('')}
+              ${atlas.map((a, idx) => `<button type="button" onclick="HUB.setEcgAtlas(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${activeEcgAtlasIdx === idx ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'} min-h-[44px]">${esc(a.age)}</button>`).join('')}
             </div>
             ${selAtlas ? `
               <div class="space-y-3">
@@ -4589,7 +4660,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
             <div class="flex items-center gap-3">
               <span class="text-xs font-bold px-3 py-1.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-200">Score: ${correctCount}/${answeredCount} answered</span>
-              ${answeredCount > 0 ? `<button type="button" data-reset-proc-quiz="${mod.id}" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">Reset Quiz</button>` : ''}
+              ${answeredCount > 0 ? `<button type="button" data-reset-proc-quiz="${mod.id}" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 min-h-[44px]">Reset Quiz</button>` : ''}
             </div>
           </div>
           <div class="space-y-4">
@@ -4638,9 +4709,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <p class="text-xs text-slate-600 mt-1">High-yield reference tables and exam traps integrated directly from Park's Ch 2, 3, 24 &amp; 25.</p>
               </div>
               <div class="flex flex-wrap gap-2 shrink-0">
-                <button type="button" onclick="HUB.openEcgFlashcards()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">ECG Flashcards</button>
-                <button type="button" onclick="HUB.openEcgMcqs()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">Cardiology &amp; ECG MCQs</button>
-                <button type="button" onclick="HUB.openSpecialty('cardiology')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">Park's Study Notes</button>
+                <button type="button" onclick="HUB.openEcgFlashcards()" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition min-h-[44px]">ECG Flashcards</button>
+                <button type="button" onclick="HUB.openEcgMcqs()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition min-h-[44px]">Cardiology &amp; ECG MCQs</button>
+                <button type="button" onclick="HUB.openSpecialty('cardiology')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition min-h-[44px]">Park's Study Notes</button>
               </div>
             </div>
 
@@ -4709,8 +4780,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
     function renderProcedures() {
       const proc = CURATED.procedures_imaging || { modules: [] };
-      const mods = proc.modules || [];
-      const mod = mods.find(m => m.id === activeProcMod) || mods[0];
+      const mods = (proc.modules || []).filter(m => m.id !== 'paediatric-dka');
+      const mod = mods.find(m => m.id === activeProcMod) || mods.find(m => m.id === 'bedside-procedures') || mods[0];
       if (!mod) return `<div class="p-6 bg-white rounded-xl border border-slate-200">No procedures loaded.</div>`;
 
       const imgTag = (fname, caption, cls = 'w-full rounded-lg border border-slate-200 bg-black object-contain max-h-72 cursor-zoom-in') => {
@@ -4826,9 +4897,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <p class="text-xs text-slate-500">Rijnbeek / Fleming age &amp; sex norms + manual Bazett formula <code class="bg-slate-100 px-1.5 py-0.5 rounded">QTc = QT / √RR</code> (always measure yourself!)</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5 text-[11px]">
-                  <button type="button" data-ecg-preset="lqts" class="px-2 py-1 rounded bg-rose-100 text-rose-900 hover:bg-rose-200 font-medium">Case 1 LQTS (540ms)</button>
-                  <button type="button" data-ecg-preset="norm5" class="px-2 py-1 rounded bg-emerald-100 text-emerald-900 hover:bg-emerald-200 font-medium">Normal 5-yr-old</button>
-                  <button type="button" data-ecg-preset="sqt" class="px-2 py-1 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 font-medium">Short QT (&lt;370ms)</button>
+                  <button type="button" data-ecg-preset="lqts" class="px-2 py-1 rounded bg-rose-100 text-rose-900 hover:bg-rose-200 font-medium min-h-[44px]">Case 1 LQTS (540ms)</button>
+                  <button type="button" data-ecg-preset="norm5" class="px-2 py-1 rounded bg-emerald-100 text-emerald-900 hover:bg-emerald-200 font-medium min-h-[44px]">Normal 5-yr-old</button>
+                  <button type="button" data-ecg-preset="sqt" class="px-2 py-1 rounded bg-amber-100 text-amber-900 hover:bg-amber-200 font-medium min-h-[44px]">Short QT (&lt;370ms)</button>
                 </div>
               </div>
 
@@ -4848,11 +4919,11 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">R–R Interval (small boxes)</span>
-                  <input id="ecgRr" type="number" step="0.1" value="${esc(ecgCalc.rrMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="ecgRr" type="text" inputmode="decimal" step="0.1" value="${esc(ecgCalc.rrMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">QT Interval (small boxes)</span>
-                  <input id="ecgQt" type="number" step="0.1" value="${esc(ecgCalc.qtMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="ecgQt" type="text" inputmode="decimal" step="0.1" value="${esc(ecgCalc.qtMm)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
               </div>
 
@@ -4929,7 +5000,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </div>
               <div class="flex items-center gap-3">
                 <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">Score: ${correct}/${attempted} (${attempted ? Math.round((correct/attempted)*100) : 0}%)</span>
-                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium">Reset Quiz</button>
+                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium min-h-[44px]">Reset Quiz</button>
               </div>
             </div>
             <div class="space-y-5">
@@ -5040,7 +5111,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <h3 class="font-bold text-base text-slate-900">Interactive Bedside DKA Management Checklist</h3>
                 <div class="flex items-center gap-3">
                   <span class="text-xs font-bold text-teal-700">${doneCount}/${mod.monitoring_checklist.length} (${pctDone}%)</span>
-                  <button type="button" id="procResetCheckBtn" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600">Reset</button>
+                  <button type="button" id="procResetCheckBtn" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 min-h-[44px]">Reset</button>
                 </div>
               </div>
               <div class="space-y-2">
@@ -5113,7 +5184,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </div>
               <div class="flex items-center gap-3">
                 <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">Score: ${correct}/${attempted} (${attempted ? Math.round((correct/attempted)*100) : 0}%)</span>
-                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium">Reset Quiz</button>
+                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium min-h-[44px]">Reset Quiz</button>
               </div>
             </div>
             <div class="space-y-4">
@@ -5407,7 +5478,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </div>
               <div class="flex items-center gap-3">
                 <span class="text-xs font-bold px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200">Score: ${correctCount}/${answeredCount} answered</span>
-                ${answeredCount > 0 ? `<button type="button" data-reset-proc-quiz="${mod.id}" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50">Reset Quiz</button>` : ''}
+                ${answeredCount > 0 ? `<button type="button" data-reset-proc-quiz="${mod.id}" class="text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 min-h-[44px]">Reset Quiz</button>` : ''}
               </div>
             </div>
             <div class="space-y-4">
@@ -5472,7 +5543,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
             <div class="flex flex-wrap gap-1.5">
               ${cats.map(c => `
-                <button type="button" data-proc-cat="${esc(c)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${procBookCat === c ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                <button type="button" data-proc-cat="${esc(c)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${procBookCat === c ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">
                   ${c === 'all' ? `All (${procs.length})` : esc(c)}
                 </button>
               `).join('')}
@@ -5581,7 +5652,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <h3 class="font-bold text-base text-slate-900">ACPC Segmental Pediatric TTE Checklist (Table 10)</h3>
                 <div class="flex items-center gap-3">
                   <span class="text-xs font-bold text-teal-700">${doneCount}/${mod.segmental_checklist.length} (${pctDone}%)</span>
-                  <button type="button" id="procResetCheckBtn" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600">Reset</button>
+                  <button type="button" id="procResetCheckBtn" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 min-h-[44px]">Reset</button>
                 </div>
               </div>
               <div class="space-y-2">
@@ -5631,7 +5702,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </div>
               <div class="flex items-center gap-3">
                 <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">Score: ${correct}/${attempted} (${attempted ? Math.round((correct/attempted)*100) : 0}%)</span>
-                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium">Reset Quiz</button>
+                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium min-h-[44px]">Reset Quiz</button>
               </div>
             </div>
             <div class="space-y-5">
@@ -5771,7 +5842,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </div>
                 <div class="flex items-center gap-3">
                   <span class="text-xs font-bold text-teal-700">${doneCount}/${hp.bedside_checklist.length} (${pctDone}%)</span>
-                  <button type="button" id="procResetCheckBtn" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600">Reset</button>
+                  <button type="button" id="procResetCheckBtn" class="text-xs px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 min-h-[44px]">Reset</button>
                 </div>
               </div>
               <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-teal-600 transition-all" style="width:${pctDone}%"></div></div>
@@ -5851,10 +5922,10 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                   <p class="text-xs text-slate-500">Formula: <code class="bg-slate-100 px-1.5 py-0.5 rounded">RI = (PSV − EDV) / PSV</code> (sampled along genu of corpus callosum in midline sagittal view)</p>
                 </div>
                 <div class="flex flex-wrap gap-1.5 text-[11px]">
-                  <button type="button" data-ri-preset="preterm" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-medium">Preterm Normal</button>
-                  <button type="button" data-ri-preset="hii" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium">Acute HII</button>
-                  <button type="button" data-ri-preset="icp" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-900 font-medium">Raised ICP</button>
-                  <button type="button" data-ri-preset="pda" class="px-2 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-900 font-medium">PDA Pitfall</button>
+                  <button type="button" data-ri-preset="preterm" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 font-medium min-h-[44px]">Preterm Normal</button>
+                  <button type="button" data-ri-preset="hii" class="px-2 py-1 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium min-h-[44px]">Acute HII</button>
+                  <button type="button" data-ri-preset="icp" class="px-2 py-1 rounded bg-rose-100 hover:bg-rose-200 text-rose-900 font-medium min-h-[44px]">Raised ICP</button>
+                  <button type="button" data-ri-preset="pda" class="px-2 py-1 rounded bg-purple-100 hover:bg-purple-200 text-purple-900 font-medium min-h-[44px]">PDA Pitfall</button>
                 </div>
               </div>
               <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
@@ -5869,19 +5940,19 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">PSV (cm/s)</span>
-                  <input id="riPsv" type="number" step="0.1" value="${esc(riCalc.psv)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="riPsv" type="text" inputmode="decimal" step="0.1" value="${esc(riCalc.psv)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">EDV (cm/s)</span>
-                  <input id="riEdv" type="number" step="0.1" value="${esc(riCalc.edv)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="riEdv" type="text" inputmode="decimal" step="0.1" value="${esc(riCalc.edv)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">Compression RI (opt)</span>
-                  <input id="riComp" type="number" step="0.01" placeholder="e.g. 0.91" value="${esc(riCalc.compRi)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="riComp" type="text" inputmode="decimal" step="0.01" placeholder="e.g. 0.91" value="${esc(riCalc.compRi)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
                 <label class="space-y-1">
                   <span class="font-semibold text-slate-700">Duration &gt;5s? (sec)</span>
-                  <input id="riSec" type="number" step="1" placeholder="e.g. 10" value="${esc(riCalc.compSec)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
+                  <input id="riSec" type="text" inputmode="decimal" step="1" placeholder="e.g. 10" value="${esc(riCalc.compSec)}" class="w-full px-2.5 py-2 rounded-lg border border-slate-300" />
                 </label>
               </div>
               <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
@@ -6081,7 +6152,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               </div>
               <div class="flex items-center gap-3">
                 <span class="px-3 py-1 rounded-full bg-teal-50 text-teal-800 text-xs font-bold">Score: ${correct}/${attempted} (${attempted ? Math.round((correct/attempted)*100) : 0}%)</span>
-                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium">Reset Quiz</button>
+                <button type="button" id="procQuizResetBtn" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 font-medium min-h-[44px]">Reset Quiz</button>
               </div>
             </div>
 
@@ -6269,9 +6340,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <h3 class="text-xl font-extrabold text-slate-900">${esc(spec.name)} — Structured Revision Document</h3>
             </div>
             <div class="flex flex-wrap gap-2 no-print">
-              <button type="button" onclick="HUB.toggleEditGenNote()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold hover:bg-slate-50">${v9Ui.editingGenNote ? 'Done Editing' : 'Add / Edit Personal Notes'}</button>
-              <button type="button" onclick="HUB.exportTopicPdf()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">Print / Save PDF</button>
-              <button type="button" onclick="HUB.closeGenNote()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-500 hover:bg-slate-50">Hide</button>
+              <button type="button" onclick="HUB.toggleEditGenNote()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold hover:bg-slate-50 min-h-[44px]">${v9Ui.editingGenNote ? 'Done Editing' : 'Add / Edit Personal Notes'}</button>
+              <button type="button" onclick="HUB.exportTopicPdf()" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 min-h-[44px]">Print / Save PDF</button>
+              <button type="button" onclick="HUB.closeGenNote()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-500 hover:bg-slate-50 min-h-[44px]">Hide</button>
             </div>
           </div>
 
@@ -6343,7 +6414,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
 
           <div class="flex flex-wrap gap-2">
             ${list.map(d => `
-              <button type="button" onclick="HUB.setDdx('${d.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${d.id === cur.id ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+              <button type="button" onclick="HUB.setDdx('${d.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${d.id === cur.id ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} min-h-[44px]">
                 ${esc(d.complaint)}
               </button>
             `).join('')}
@@ -6423,9 +6494,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 max-w-xl">
               <h3 class="font-bold text-sm text-teal-800">NICU / PICU Oxygenation Index (OI)</h3>
               <div class="grid grid-cols-3 gap-2 text-xs">
-                <label>FiO2 (0.21–1.0)<input type="number" inputmode="decimal" step="0.05" min="0.21" max="1" value="${v9Ui.calcFio2}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcFio2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
-                <label>MAP (cmH2O)<input type="number" inputmode="decimal" min="1" max="50" value="${v9Ui.calcMap}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcMap', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
-                <label>PaO2 (mmHg)<input type="number" inputmode="decimal" min="10" max="600" value="${v9Ui.calcPao2}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcPao2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
+                <label>FiO2 (0.21–1.0)<input type="text" inputmode="decimal" step="0.05" min="0.21" max="1" value="${v9Ui.calcFio2}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcFio2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
+                <label>MAP (cmH2O)<input type="text" inputmode="decimal" min="1" max="50" value="${v9Ui.calcMap}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcMap', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
+                <label>PaO2 (mmHg)<input type="text" inputmode="decimal" min="10" max="600" value="${v9Ui.calcPao2}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.setCalc('calcPao2', this.value)" class="mt-1 w-full px-2 py-1.5 rounded-lg border border-slate-300" /></label>
               </div>
               <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs flex items-center justify-between">
                 <span>Oxygenation Index = (FiO2 × MAP × 100) / PaO2</span>
@@ -6459,8 +6530,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                       <p class="text-slate-900 font-medium">${esc(q.stem)}</p>
                       <p class="text-emerald-900 bg-white p-2.5 rounded-lg border border-emerald-200"><b>Correct (${esc(q.correct_key)}):</b> ${esc(corr ? corr.text : '')} — ${esc(q.explanation_correct)}</p>
                       <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="HUB.openTopicRevisionNote('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-semibold">Open Topic Note</button>
-                        <button type="button" onclick="HUB.openRelatedFlashcards('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-semibold">Related Flashcards</button>
+                        <button type="button" onclick="HUB.openTopicRevisionNote('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-semibold min-h-[44px]">Open Topic Note</button>
+                        <button type="button" onclick="HUB.openRelatedFlashcards('${q.specialty_id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-white font-semibold min-h-[44px]">Related Flashcards</button>
                       </div>
                     </div>
                   `;
@@ -6599,8 +6670,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     <div class="text-slate-600 mt-1">${esc(String(d.summary || '').slice(0, 180))}</div>
                   </div>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="HUB.approveDraftItem('${d.id}')" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold">Approve &amp; Publish</button>
-                    <button type="button" onclick="HUB.rejectDraftItem('${d.id}')" class="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-700 font-semibold">Reject</button>
+                    <button type="button" onclick="HUB.approveDraftItem('${d.id}')" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold min-h-[44px]">Approve &amp; Publish</button>
+                    <button type="button" onclick="HUB.rejectDraftItem('${d.id}')" class="px-2.5 py-1 rounded-lg border border-rose-300 text-rose-700 font-semibold min-h-[44px]">Reject</button>
                   </div>
                 </div>
               `).join('') : '<p class="text-xs text-slate-500">No draft items pending administrator review. Any AI-generated MCQ or flashcard appears here before publishing.</p>'}
@@ -6609,7 +6680,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
               <h4 class="font-bold text-xs uppercase text-slate-500 mb-2">User-Flagged Questions (${flags.length})</h4>
               ${flags.length ? flags.map(([qid, info]) => {
                 const q = getAllQuestions().find(x => x.id === qid);
-                return `<div class="p-3 rounded-xl border border-amber-200 bg-amber-50/50 text-xs mb-2 flex justify-between gap-3"><div><b>${esc(qid)}</b> (${q ? esc(specName(q.specialty_id)) : ''}): ${esc(info.reason)}<div class="text-slate-600 mt-0.5">${q ? esc(q.stem.slice(0, 140)) + '...' : ''}</div></div><button type="button" onclick="HUB.resolveFlag('${qid}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold h-fit">Resolve</button></div>`;
+                return `<div class="p-3 rounded-xl border border-amber-200 bg-amber-50/50 text-xs mb-2 flex justify-between gap-3"><div><b>${esc(qid)}</b> (${q ? esc(specName(q.specialty_id)) : ''}): ${esc(info.reason)}<div class="text-slate-600 mt-0.5">${q ? esc(q.stem.slice(0, 140)) + '...' : ''}</div></div><button type="button" onclick="HUB.resolveFlag('${qid}')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold h-fit min-h-[44px]">Resolve</button></div>`;
               }).join('') : '<p class="text-xs text-slate-500">No questions currently flagged. Use "Flag for QA" on any MCQ to queue it for editorial review.</p>'}
             </div>
           </div>
@@ -6680,8 +6751,8 @@ create policy "Users manage own progress only"
               <div class="flex items-center justify-between">
                 <h3 class="font-bold text-base text-slate-900">${cloudReady ? 'Cloud Account (Email & Password)' : 'Multi-User Account (Local / Cloud Ready)'}</h3>
                 <div class="flex gap-1 text-xs">
-                  <button type="button" onclick="HUB.setAuthTab('login')" class="px-2.5 py-1 rounded-lg font-semibold ${v9Ui.authTab === 'login' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'}">Log In</button>
-                  <button type="button" onclick="HUB.setAuthTab('signup')" class="px-2.5 py-1 rounded-lg font-semibold ${v9Ui.authTab === 'signup' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'}">Create Account</button>
+                  <button type="button" onclick="HUB.setAuthTab('login')" class="px-2.5 py-1 rounded-lg font-semibold ${v9Ui.authTab === 'login' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'} min-h-[44px]">Log In</button>
+                  <button type="button" onclick="HUB.setAuthTab('signup')" class="px-2.5 py-1 rounded-lg font-semibold ${v9Ui.authTab === 'signup' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-700'} min-h-[44px]">Create Account</button>
                 </div>
               </div>
               <div class="space-y-2.5 text-xs">
@@ -6689,10 +6760,10 @@ create policy "Users manage own progress only"
                 <input id="authEmail" type="email" placeholder="Email address" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
                 <div class="relative">
                   <input id="authPass" type="password" aria-label="Password" placeholder="Password (min 6 characters)" class="w-full px-3 py-2 pr-16 rounded-xl border border-slate-300" />
-                  <button id="toggleAuthPassBtn" type="button" onclick="HUB.togglePasswordVisibility()" aria-label="Show password" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100">Show</button>
+                  <button id="toggleAuthPassBtn" type="button" onclick="HUB.togglePasswordVisibility()" aria-label="Show password" aria-pressed="false" class="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:bg-slate-100 min-h-[44px]">Show</button>
                 </div>
                 <button type="button" onclick="HUB.submitAuth('${v9Ui.authTab}')" class="w-full py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold">${v9Ui.authTab === 'signup' ? 'Create Account & Isolate Progress' : 'Log In'}</button>
-                ${cloudReady ? `<button type="button" onclick="HUB.requestPasswordReset()" class="w-full py-1.5 text-teal-700 font-semibold hover:underline">Forgot password? Send Cloud Recovery Email</button>` : ''}
+                ${cloudReady ? `<button type="button" onclick="HUB.requestPasswordReset()" class="w-full py-1.5 text-teal-700 font-semibold hover:underline min-h-[44px]">Forgot password? Send Cloud Recovery Email</button>` : ''}
               </div>
               ${localAccounts.length ? `
                 <div class="pt-3 border-t border-slate-100">
@@ -7107,6 +7178,98 @@ create policy "Users manage own progress only"
         render();
       },
       openMcqCategory(catId) { activeBankFilters.exactId = null; activeBankFilters.spec = catId || 'all'; activeBankFilters.subspec = 'all'; activeBankFilters.mode = 'all'; activeBankFilters.tier = 'all'; activeBankFilters.query = ''; activeBankFilters.page = 1; render(); },
+      toggleCustomExamSheet() {
+        v39ExamBuilder.open = !v39ExamBuilder.open;
+        render();
+      },
+      toggleCustomExamCat(catId) {
+        if (!catId || catId === 'all') {
+          v39ExamBuilder.specs = [];
+        } else {
+          const i = v39ExamBuilder.specs.indexOf(catId);
+          if (i >= 0) v39ExamBuilder.specs.splice(i, 1);
+          else v39ExamBuilder.specs.push(catId);
+        }
+        render();
+      },
+      setCustomExamOpt(k, v) {
+        v39ExamBuilder[k] = v;
+        render();
+      },
+      launchV39CustomExam() {
+        const count = Number(v39ExamBuilder.count) || 20;
+        const mins = Math.max(10, Math.round(count * 1.2));
+        const specLabel = v39ExamBuilder.specs.length
+          ? `${v39ExamBuilder.specs.length} Selected Categor${v39ExamBuilder.specs.length === 1 ? 'y' : 'ies'}`
+          : 'All Categories';
+        v39ExamBuilder.open = false;
+        this.startV39Exam({
+          mode: v39ExamBuilder.mode || 'timed',
+          count,
+          mins,
+          specs: v39ExamBuilder.specs.slice(),
+          pool: v39ExamBuilder.pool || 'all',
+          title: `Custom Exam · ${specLabel} (${count} Q)`
+        });
+      },
+      startV39Exam(opts) {
+        const cfg = opts || {};
+        const specs = Array.isArray(cfg.specs) ? cfg.specs.filter(s => s && s !== 'all') : [];
+        const poolMode = cfg.pool || 'all';
+        const count = Number(cfg.count) || 20;
+        const mode = cfg.mode || 'timed';
+        let pool = (DB.questions || []).slice();
+        if (specs.length) pool = pool.filter(q => specs.includes(q.specialty_id));
+        if (poolMode === 'unseen') pool = pool.filter(q => !state.attempts[q.id]);
+        else if (poolMode === 'incorrect') pool = pool.filter(q => state.attempts[q.id] && !state.attempts[q.id].correct);
+        if (!pool.length) {
+          showToast('No questions match that selection — try switching pool to All.');
+          return;
+        }
+        const selected = shuffleArr(pool).slice(0, Math.min(count, pool.length));
+        const shuffleMap = {};
+        selected.forEach(q => { shuffleMap[q.id] = safeShuffleOptions(q.options); });
+        if (mode === 'instant') {
+          activeQuiz = {
+            title: cfg.title || `Custom Instant Feedback (${selected.length} Q)`,
+            mode: 'practice',
+            questions: selected,
+            idx: 0,
+            answers: {},
+            shuffleMap
+          };
+          navigate('quizzes');
+          return;
+        }
+        const mins = Number(cfg.mins) || Math.max(10, Math.round(selected.length * 1.2));
+        if (activeExam && activeExam.timerHandle) clearInterval(activeExam.timerHandle);
+        activeExam = {
+          id: 'exam-' + Date.now(),
+          scope: specs.length === 1 ? specs[0] : (specs.length > 1 ? specs.join(', ') : 'all'),
+          title: cfg.title || `Timed Exam (${selected.length} Q)`,
+          questions: selected,
+          shuffleMap,
+          idx: 0,
+          answers: {},
+          flagged: {},
+          totalSec: mins * 60,
+          remainingSec: mins * 60,
+          submitted: false,
+          reviewFilter: 'all',
+          timerHandle: null
+        };
+        activeExam.timerHandle = setInterval(() => {
+          if (!activeExam || activeExam.submitted) { clearInterval(activeExam.timerHandle); return; }
+          activeExam.remainingSec--;
+          const el = document.getElementById('examCountdown');
+          if (el) el.textContent = formatMMSS(activeExam.remainingSec);
+          if (activeExam.remainingSec <= 0) {
+            clearInterval(activeExam.timerHandle);
+            window.HUB.submitMockExam(true);
+          }
+        }, 1000);
+        navigate('mock-exam');
+      },
       setMcqBankTier(tier) {
         activeBankFilters.tier = tier || 'all';
         activeBankFilters.page = 1;
@@ -7163,8 +7326,6 @@ create policy "Users manage own progress only"
           });
         }
         if (fromGate) {
-          const gate = document.getElementById('modeGateModal');
-          if (gate) gate.classList.add('hidden');
           currentView = 'dashboard';
         }
         if (isWork && window.WARD_BEDS_MODULE && typeof window.WARD_BEDS_MODULE.syncActiveBedToModules === 'function') {
@@ -7184,7 +7345,8 @@ create policy "Users manage own progress only"
       },
       onWardBedChanged() {
         const stripRoot = document.getElementById('wardBedStripRoot');
-        if (stripRoot && document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && currentView !== 'dashboard' && currentView !== 'account') {
+        const isCockpit = !!(document.body && document.body.classList && document.body.classList.contains('v37-cockpit-active'));
+        if (stripRoot && isCockpit) { stripRoot.innerHTML = ''; } else if (stripRoot && document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && currentView !== 'dashboard' && currentView !== 'account') {
           stripRoot.innerHTML = window.WARD_BEDS_MODULE.renderBedStrip();
         }
         if (currentView === 'dashboard' || ['dosing-calculator', 'fluids-dka', 'crash-card', 'abx-stewardship', 'paed-protocols', 'realtime-pt'].includes(currentView)) {
@@ -7307,10 +7469,7 @@ create policy "Users manage own progress only"
             });
           }
         }
-        if (!seenGate) {
-          const gate = document.getElementById('modeGateModal');
-          if (gate) gate.classList.remove('hidden');
-        }
+        // v39.0: Open straight into the app — no blocking startup modal.
       } catch (e) {}
 
       const WORKBENCH_INDEX = [
@@ -7449,7 +7608,7 @@ create policy "Users manage own progress only"
         body = `
           <div class="space-y-4">
             <div class="flex flex-wrap gap-1.5">
-              ${list.map((d, i) => `<button type="button" onclick="HUB.setDataStation(${i})" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${i === v10Ui.dataIdx ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">S${i + 1}: ${esc(d.category)}</button>`).join('')}
+              ${list.map((d, i) => `<button type="button" onclick="HUB.setDataStation(${i})" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${i === v10Ui.dataIdx ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} min-h-[44px]">S${i + 1}: ${esc(d.category)}</button>`).join('')}
             </div>
             ${cur ? `
               <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -7460,8 +7619,8 @@ create policy "Users manage own progress only"
                   </div>
                   <div class="flex items-center gap-2">
                     <span id="dataTimerDisp" class="font-mono text-sm font-bold px-3 py-1 rounded-xl bg-slate-900 text-teal-300">${formatMMSS(v10Ui.dataTimerSec)}</span>
-                    <button type="button" onclick="HUB.toggleDataTimer()" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">${v10Ui.dataTimerHandle ? 'Pause' : 'Start 10m Timer'}</button>
-                    <button type="button" onclick="HUB.resetDataTimer()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs">Reset</button>
+                    <button type="button" onclick="HUB.toggleDataTimer()" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold min-h-[44px]">${v10Ui.dataTimerHandle ? 'Pause' : 'Start 10m Timer'}</button>
+                    <button type="button" onclick="HUB.resetDataTimer()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs min-h-[44px]">Reset</button>
                   </div>
                 </div>
                 <p class="text-sm text-slate-800 leading-relaxed">${esc(cur.vignette)}</p>
@@ -7497,7 +7656,7 @@ create policy "Users manage own progress only"
         body = `
           <div class="space-y-4">
             <div class="flex flex-wrap gap-2">
-              ${list.map((v, i) => `<button type="button" onclick="HUB.setVivaIdx(${i})" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${i === v10Ui.vivaIdx ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200'}">${esc(v.type)}</button>`).join('')}
+              ${list.map((v, i) => `<button type="button" onclick="HUB.setVivaIdx(${i})" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${i === v10Ui.vivaIdx ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200'} min-h-[44px]">${esc(v.type)}</button>`).join('')}
             </div>
             ${cur ? `
               <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -7508,9 +7667,9 @@ create policy "Users manage own progress only"
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <span id="vivaTimerDisp" class="font-mono text-sm font-bold px-3 py-1 rounded-xl bg-slate-900 text-amber-300">${formatMMSS(v10Ui.vivaSec)}</span>
-                    <button type="button" onclick="HUB.startVivaTimer(60)" class="px-2.5 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">60s Summary</button>
-                    <button type="button" onclick="HUB.startVivaTimer(300)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">5m Viva</button>
-                    <button type="button" onclick="HUB.toggleVivaRecord()" class="px-3 py-1.5 rounded-xl ${v10Ui.vivaRecording ? 'bg-rose-600 text-white animate-pulse' : 'bg-rose-100 text-rose-900'} text-xs font-bold">${v10Ui.vivaRecording ? 'Stop Recording' : 'Record Voice'}</button>
+                    <button type="button" onclick="HUB.startVivaTimer(60)" class="px-2.5 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold min-h-[44px]">60s Summary</button>
+                    <button type="button" onclick="HUB.startVivaTimer(300)" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold min-h-[44px]">5m Viva</button>
+                    <button type="button" onclick="HUB.toggleVivaRecord()" class="px-3 py-1.5 rounded-xl ${v10Ui.vivaRecording ? 'bg-rose-600 text-white animate-pulse' : 'bg-rose-100 text-rose-900'} text-xs font-bold min-h-[44px]">${v10Ui.vivaRecording ? 'Stop Recording' : 'Record Voice'}</button>
                   </div>
                 </div>
                 <p class="text-sm text-slate-800 leading-relaxed bg-slate-50 p-4 rounded-xl border border-slate-200">${esc(cur.prompt)}</p>
@@ -7640,8 +7799,8 @@ create policy "Users manage own progress only"
               <p class="text-xs text-slate-500">Grounded in your ${getHubCounts().mcqs.toLocaleString()} MCQs, ${getHubCounts().notes} SA Compendia &amp; specialist notes, ${getHubCounts().cases} cases &amp; ${getHubCounts().guidelines} SA guidelines — works offline immediately, with optional live Gemini API mode</p>
             </div>
             <div class="flex items-center gap-2 text-xs">
-              <button type="button" onclick="HUB.setTutorDepth('simple')" class="px-3 py-1.5 rounded-xl border font-semibold ${v10Ui.tutorDepth === 'simple' ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300'}">Simpler Explanation</button>
-              <button type="button" onclick="HUB.setTutorDepth('fellowship')" class="px-3 py-1.5 rounded-xl border font-semibold ${v10Ui.tutorDepth === 'fellowship' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'}">Fellowship Deep-Dive</button>
+              <button type="button" onclick="HUB.setTutorDepth('simple')" class="px-3 py-1.5 rounded-xl border font-semibold ${v10Ui.tutorDepth === 'simple' ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300'} min-h-[44px]">Simpler Explanation</button>
+              <button type="button" onclick="HUB.setTutorDepth('fellowship')" class="px-3 py-1.5 rounded-xl border font-semibold ${v10Ui.tutorDepth === 'fellowship' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-300'} min-h-[44px]">Fellowship Deep-Dive</button>
             </div>
           </div>
 
@@ -7661,7 +7820,7 @@ create policy "Users manage own progress only"
               <summary class="cursor-pointer font-semibold text-slate-600">Optional: Connect Live Gemini API Key (for open-ended conversational tutoring)</summary>
               <div class="mt-2 flex gap-2">
                 <input id="tutorApiKeyInput" type="password" value="${esc(v10Ui.tutorApiKey || '')}" placeholder="Paste Gemini API Key (stored in browser memory only)" class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs" />
-                <button type="button" onclick="HUB.saveTutorApiKey()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold">Set Key</button>
+                <button type="button" onclick="HUB.saveTutorApiKey()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold min-h-[44px]">Set Key</button>
               </div>
             </details>
           </div>
@@ -7697,7 +7856,7 @@ create policy "Users manage own progress only"
             <p class="text-xs text-slate-500">Registrar-to-fellowship subspecialty chapters with South African clinical considerations, examination pearls, and direct MCQ links</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            ${mods.map(m => `<button type="button" onclick="HUB.setSpecMod('${m.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${cur && m.id === cur.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${esc(m.title)}</button>`).join('')}
+            ${mods.map(m => `<button type="button" onclick="HUB.setSpecMod('${m.id}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold border ${cur && m.id === cur.id ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} min-h-[44px]">${esc(m.title)}</button>`).join('')}
           </div>
           ${cur ? `
             <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
@@ -7707,9 +7866,9 @@ create policy "Users manage own progress only"
                   <h3 class="text-xl font-extrabold text-slate-900 mt-1">${esc(cur.title)}</h3>
                 </div>
                 <div class="flex flex-wrap gap-2 no-print">
-                  <button type="button" onclick="HUB.startQuiz('random20', '${cur.specialty_id}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold">Practice MCQs</button>
-                  <button type="button" onclick="HUB.openRelatedFlashcards('${cur.specialty_id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">Flashcards</button>
-                  <button type="button" onclick="HUB.exportTopicPdf()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold">Print PDF</button>
+                  <button type="button" onclick="HUB.startQuiz('random20', '${cur.specialty_id}')" class="px-3 py-1.5 rounded-xl bg-teal-700 text-white text-xs font-bold min-h-[44px]">Practice MCQs</button>
+                  <button type="button" onclick="HUB.openRelatedFlashcards('${cur.specialty_id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold min-h-[44px]">Flashcards</button>
+                  <button type="button" onclick="HUB.exportTopicPdf()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold min-h-[44px]">Print PDF</button>
                 </div>
               </div>
               <div class="study-reader sz-${state.readerSize || 'md'} space-y-4">
@@ -8134,7 +8293,7 @@ create policy "Users manage own progress only"
             </div>
             <div class="flex items-center gap-2">
               <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-extrabold">Score: ${secCorrect} / ${quizList.length} ${secAnswered < quizList.length ? '(' + secAnswered + ' answered)' : '✓'}</span>
-              ${secAnswered > 0 ? `<button type="button" onclick="HUB.resetNelsonQuiz(${activeSec.secNum})" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">Reset</button>` : ''}
+              ${secAnswered > 0 ? `<button type="button" onclick="HUB.resetNelsonQuiz(${activeSec.secNum})" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold min-h-[44px]">Reset</button>` : ''}
             </div>
           </div>
 
@@ -8145,7 +8304,7 @@ create policy "Users manage own progress only"
               return `
       <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
         <div><strong>🇿🇦 SA Guideline Precedence Notice — US Reference (Nelson 7e):</strong> Verify US drug names (<em>epinephrine→adrenaline, acetaminophen→paracetamol, albuterol→salbutamol, meperidine→pethidine</em>) and US units (<em>mg/dL, mEq/L, °F</em>) against <strong>SA Paediatric STG/EML (2026)</strong> &amp; <strong>CHBAH 2024</strong>.</div>
-        <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px]">Open SA STG</button>
+        <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px] min-h-[44px]">Open SA STG</button>
       </div>
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                   <div class="text-sm font-bold text-slate-900 leading-snug">
@@ -8208,10 +8367,10 @@ create policy "Users manage own progress only"
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-teal-200 border border-white/15">Chapters: ${totalStudied}/204</span>
                 <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-emerald-300 border border-emerald-400/30">Quizzes: ${completedQuizzes}/26</span>
-                <button type="button" onclick="HUB.toggleNelsonRecall()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition border ${nelsonRecallMode ? 'bg-amber-400 text-slate-950 border-amber-300 shadow' : 'bg-white/10 hover:bg-white/20 text-white border-white/20'}">
+                <button type="button" onclick="HUB.toggleNelsonRecall()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition border ${nelsonRecallMode ? 'bg-amber-400 text-slate-950 border-amber-300 shadow' : 'bg-white/10 hover:bg-white/20 text-white border-white/20'} min-h-[44px]">
                   ${nelsonRecallMode ? 'Active Recall: ON (Click Blurred Terms)' : 'Active Recall Blur: OFF'}
                 </button>
-                <button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold shadow">Section ${activeSec.secNum} Quiz</button>
+                <button type="button" onclick="HUB.scrollToNelsonQuiz()" class="px-3 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-extrabold shadow min-h-[44px]">Section ${activeSec.secNum} Quiz</button>
               </div>
             </div>
             <div class="relative">
@@ -8256,8 +8415,8 @@ create policy "Users manage own progress only"
                 </div>
               </div>
               <div class="flex flex-wrap gap-2">
-                ${activeSec.secNum > 1 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum - 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700">← Sec ${activeSec.secNum - 1}</button>` : ''}
-                ${activeSec.secNum < 26 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum + 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700">Sec ${activeSec.secNum + 1} →</button>` : ''}
+                ${activeSec.secNum > 1 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum - 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 min-h-[44px]">← Sec ${activeSec.secNum - 1}</button>` : ''}
+                ${activeSec.secNum < 26 ? `<button type="button" onclick="HUB.setNelsonSec(${activeSec.secNum + 1})" class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-700 min-h-[44px]">Sec ${activeSec.secNum + 1} →</button>` : ''}
               </div>
             </div>
 
@@ -8278,12 +8437,12 @@ create policy "Users manage own progress only"
                   const isActCh = activeChapNum === ch.num;
                   const isDone = !!nelsonStudiedChaps[ch.num];
                   return `
-                    <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${isActCh ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm' : (isDone ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100' : 'bg-slate-100 border-slate-200 hover:bg-slate-200 text-slate-700')}">
+                    <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${isActCh ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm' : (isDone ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100' : 'bg-slate-100 border-slate-200 hover:bg-slate-200 text-slate-700')} min-h-[44px]">
                       ${isDone ? '✓ ' : ''}Ch ${ch.num}: ${esc(ch.title)}${ch.saStgNote ? ' 🇿🇦' : ''}
                     </button>
                   `;
                 }).join('')}
-                <button type="button" onclick="HUB.setNelsonChap('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${activeChapNum === 'ALL' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 hover:bg-slate-100 text-slate-700'}">Show All ${activeSec.chapters.length}</button>
+                <button type="button" onclick="HUB.setNelsonChap('ALL')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${activeChapNum === 'ALL' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 hover:bg-slate-100 text-slate-700'} min-h-[44px]">Show All ${activeSec.chapters.length}</button>
               </div>
             </div>
           </div>
@@ -8302,9 +8461,9 @@ create policy "Users manage own progress only"
                       <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${esc(ch.title)}</h3>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <button type="button" onclick="HUB.setAllNelsonCards(${ch.num}, true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
-                      <button type="button" onclick="HUB.setAllNelsonCards(${ch.num}, false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
-                      <button type="button" onclick="HUB.toggleNelsonStudied(${ch.num})" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${isDone ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'}">${isDone ? '✓ Studied' : 'Mark Studied'}</button>
+                      <button type="button" onclick="HUB.setAllNelsonCards(${ch.num}, true)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold min-h-[44px]">Expand All</button>
+                      <button type="button" onclick="HUB.setAllNelsonCards(${ch.num}, false)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold min-h-[44px]">Collapse All</button>
+                      <button type="button" onclick="HUB.toggleNelsonStudied(${ch.num})" class="px-3 py-1 rounded-lg text-xs font-extrabold transition ${isDone ? 'bg-emerald-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'} min-h-[44px]">${isDone ? '✓ Studied' : 'Mark Studied'}</button>
                     </div>
                   </div>
 
@@ -8427,7 +8586,7 @@ create policy "Users manage own progress only"
                   <div class="text-xs font-bold uppercase tracking-wide text-emerald-700">Consultant asks:</div>
                   <div class="text-sm font-bold text-slate-900">${esc(coldCallItem.question)}</div>
                   <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="HUB.toggleBmTemplate(${bmColdCallIdx})" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">${bmRevealedTemplates[bmColdCallIdx] ? 'Hide Model Verbal Opening' : 'Reveal Model Verbal Opening'}</button>
+                    <button type="button" onclick="HUB.toggleBmTemplate(${bmColdCallIdx})" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold min-h-[44px]">${bmRevealedTemplates[bmColdCallIdx] ? 'Hide Model Verbal Opening' : 'Reveal Model Verbal Opening'}</button>
                   </div>
                   ${bmRevealedTemplates[bmColdCallIdx] ? `<div class="p-3.5 rounded-lg bg-white border border-emerald-200 text-sm text-slate-800 leading-relaxed">${esc(coldCallItem.template)}</div>` : ''}
                 </div>
@@ -8462,8 +8621,8 @@ create policy "Users manage own progress only"
                   <p class="text-xs text-slate-600 mt-0.5">Practice your response first, then reveal the exact consultant-grade verbal bridge.</p>
                 </div>
                 <div class="flex gap-2">
-                  <button type="button" onclick="HUB.revealAllBmTemplates(true)" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Reveal All</button>
-                  <button type="button" onclick="HUB.revealAllBmTemplates(false)" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100">Hide All</button>
+                  <button type="button" onclick="HUB.revealAllBmTemplates(true)" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 min-h-[44px]">Reveal All</button>
+                  <button type="button" onclick="HUB.revealAllBmTemplates(false)" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 min-h-[44px]">Hide All</button>
                 </div>
               </div>
               <div class="space-y-2.5">
@@ -8553,7 +8712,7 @@ create policy "Users manage own progress only"
             <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
               <div class="flex flex-wrap gap-2">
                 ${age.chapters.map(c => `
-                  <button type="button" onclick="HUB.setBmAge('${esc(c.code)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${c.code === activeCh.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">${esc(c.title)}</button>
+                  <button type="button" onclick="HUB.setBmAge('${esc(c.code)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${c.code === activeCh.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'} min-h-[44px]">${esc(c.title)}</button>
                 `).join('')}
               </div>
               <div class="pt-1">
@@ -8579,7 +8738,7 @@ create policy "Users manage own progress only"
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
             <div class="flex flex-wrap gap-2">
               ${M.systematicExams.map(s => `
-                <button type="button" onclick="HUB.setBmSys('${esc(s.code)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${s.code === activeSys.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">${esc(s.title)}</button>
+                <button type="button" onclick="HUB.setBmSys('${esc(s.code)}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${s.code === activeSys.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'} min-h-[44px]">${esc(s.title)}</button>
               `).join('')}
             </div>
             <div class="space-y-4 pt-1">
@@ -8672,9 +8831,9 @@ create policy "Users manage own progress only"
               <input id="bmPresSearch" aria-label="Search presenting complaints" type="search" value="${esc(bmQuery)}" oninput="HUB.setBmQuery(this.value)" placeholder="Search e.g. stridor, bilious vomiting, DKA, murmur, jaundice, seizure, SAM..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
             </div>
             <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="HUB.setBmDomain('ALL')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === 'ALL' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">All Domains (${M.presentations.length})</button>
+              <button type="button" onclick="HUB.setBmDomain('ALL')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === 'ALL' ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'} min-h-[44px]">All Domains (${M.presentations.length})</button>
               ${M.domains.map(d => `
-                <button type="button" onclick="HUB.setBmDomain('${esc(d.code)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === d.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'}">${esc(d.code)} ${esc(d.name)}</button>
+                <button type="button" onclick="HUB.setBmDomain('${esc(d.code)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === d.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'} min-h-[44px]">${esc(d.code)} ${esc(d.name)}</button>
               `).join('')}
             </div>
             <div class="space-y-2.5">
@@ -9052,7 +9211,7 @@ create policy "Users manage own progress only"
             </div>
             <div class="flex flex-wrap gap-1.5 text-[11px]">
               ${['all','not_started','in_progress','needs_revision','confident','mastered'].map(k => `
-                <button type="button" onclick="HUB.setLetsStudyFilter('${k}')" class="px-2.5 py-1.5 rounded-lg font-semibold border transition ${sf === k ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${k === 'all' ? 'All (25)' : statusMeta[k].label}</button>
+                <button type="button" onclick="HUB.setLetsStudyFilter('${k}')" class="px-2.5 py-1.5 rounded-lg font-semibold border transition ${sf === k ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'} min-h-[44px]">${k === 'all' ? 'All (25)' : statusMeta[k].label}</button>
               `).join('')}
             </div>
           </div>
@@ -9082,9 +9241,9 @@ create policy "Users manage own progress only"
                     </div>
                   </div>
                   <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
-                    <button type="button" onclick="HUB.openLetsStudyChapter(${ch.ch})" class="flex-1 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition">Study Notes</button>
-                    <button type="button" onclick="HUB.practiceErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition" title="Chapter MCQs">MCQs</button>
-                    <button type="button" onclick="HUB.flashcardsErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition" title="Chapter Flashcards">Cards</button>
+                    <button type="button" onclick="HUB.openLetsStudyChapter(${ch.ch})" class="flex-1 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs transition min-h-[44px]">Study Notes</button>
+                    <button type="button" onclick="HUB.practiceErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition min-h-[44px]" title="Chapter MCQs">MCQs</button>
+                    <button type="button" onclick="HUB.flashcardsErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition min-h-[44px]" title="Chapter Flashcards">Cards</button>
                   </div>
                 </div>
               `;
@@ -9140,9 +9299,9 @@ create policy "Users manage own progress only"
                     <div class="text-xs text-slate-500 mt-0.5">Book Chapter Authors: ${esc(ch.authors)} • Original Registrar Synthesis + SA/Current Guidelines</div>
                   </div>
                   <div class="flex items-center gap-1.5">
-                    ${prevCh ? `<button type="button" onclick="HUB.openLetsStudyChapter(${prevCh})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">← Ch. ${prevCh}</button>` : ''}
-                    ${nextCh ? `<button type="button" onclick="HUB.openLetsStudyChapter(${nextCh})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Ch. ${nextCh} →</button>` : ''}
-                    <button type="button" onclick="HUB.printErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Print</span></button>
+                    ${prevCh ? `<button type="button" onclick="HUB.openLetsStudyChapter(${prevCh})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 min-h-[44px]">← Ch. ${prevCh}</button>` : ''}
+                    ${nextCh ? `<button type="button" onclick="HUB.openLetsStudyChapter(${nextCh})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 min-h-[44px]">Ch. ${nextCh} →</button>` : ''}
+                    <button type="button" onclick="HUB.printErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1 min-h-[44px]"><i data-lucide="printer" class="w-3.5 h-3.5"></i><span>Print</span></button>
                   </div>
                 </div>
 
@@ -9150,7 +9309,7 @@ create policy "Users manage own progress only"
                 <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100 text-xs">
                   <span class="font-bold text-slate-500 mr-1">My Progress:</span>
                   ${['not_started','in_progress','needs_revision','confident','mastered'].map(k => `
-                    <button type="button" onclick="HUB.setErnStatus(${ch.ch}, '${k}')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${st.p.status === k ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${statusMeta[k].label}</button>
+                    <button type="button" onclick="HUB.setErnStatus(${ch.ch}, '${k}')" class="px-2.5 py-1 rounded-lg font-semibold border transition ${st.p.status === k ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'} min-h-[44px]">${statusMeta[k].label}</button>
                   `).join('')}
                 </div>
 
@@ -9158,10 +9317,10 @@ create policy "Users manage own progress only"
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
                   <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Integrated Topic Launchpad (Linked MCQs, Flashcards, Cases &amp; Existing Hub Modules)</div>
                   <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="HUB.practiceErnChapter(${ch.ch})" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition">Practice Ch. ${ch.ch} ERN MCQs (${st.mTotal})</button>
-                    <button type="button" onclick="HUB.practiceSpecialty('${ch.mapped_specialty_id}')" class="px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-bold transition">All ${esc(specName(ch.mapped_specialty_id))} MCQs</button>
-                    <button type="button" onclick="HUB.flashcardsErnChapter(${ch.ch})" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Study Ch. ${ch.ch} Flashcards (${st.fTotal})</button>
-                    ${linkedCases.map(lc => `<button type="button" onclick="HUB.openLinkedCase('${lc.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">Case: ${esc(lc.title.length > 38 ? lc.title.slice(0,38)+'…' : lc.title)}</button>`).join('')}
+                    <button type="button" onclick="HUB.practiceErnChapter(${ch.ch})" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition min-h-[44px]">Practice Ch. ${ch.ch} ERN MCQs (${st.mTotal})</button>
+                    <button type="button" onclick="HUB.practiceSpecialty('${ch.mapped_specialty_id}')" class="px-3 py-1.5 rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-50 text-xs font-bold transition min-h-[44px]">All ${esc(specName(ch.mapped_specialty_id))} MCQs</button>
+                    <button type="button" onclick="HUB.flashcardsErnChapter(${ch.ch})" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition min-h-[44px]">Study Ch. ${ch.ch} Flashcards (${st.fTotal})</button>
+                    ${linkedCases.map(lc => `<button type="button" onclick="HUB.openLinkedCase('${lc.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition min-h-[44px]">Case: ${esc(lc.title.length > 38 ? lc.title.slice(0,38)+'…' : lc.title)}</button>`).join('')}
                   </div>
                   ${(ch.existing_hub_links && ch.existing_hub_links.length) ? `
                     <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/80 text-[11px]">
@@ -9205,7 +9364,7 @@ create policy "Users manage own progress only"
                     <div id="ern-sec-${ch.ch}-${idx}" class="bg-white border ${isRead ? 'border-emerald-300' : 'border-slate-200'} ${mcqHighlightTarget && mcqHighlightTarget.domId === ('ern-sec-' + ch.ch + '-' + idx) ? 'mcq-target-highlight' : ''} rounded-2xl p-5 space-y-3 shadow-sm">
                       <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                         <h3 class="font-extrabold text-slate-900 text-base">${esc(sec.heading)}</h3>
-                        <button type="button" onclick="HUB.toggleErnSection(${ch.ch}, ${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${isRead ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${isRead ? '✓ Studied' : 'Mark Studied'}</button>
+                        <button type="button" onclick="HUB.toggleErnSection(${ch.ch}, ${idx})" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${isRead ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'} min-h-[44px]">${isRead ? '✓ Studied' : 'Mark Studied'}</button>
                       </div>
                       ${sec.bullets ? `
                         <ul class="space-y-2 text-sm text-slate-700 leading-relaxed list-disc pl-5">
@@ -9302,7 +9461,7 @@ create policy "Users manage own progress only"
                         <td class="px-3 py-2.5 text-slate-600 whitespace-nowrap">${st.mTotal} MCQs • ${st.fTotal} Cards • ${(ch.linked_case_ids||[]).length} Case(s)</td>
                         <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold border border-amber-200">${(ch.sa_guideline_deltas||[]).length} flagged</span></td>
                         <td class="px-3 py-2.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold border ${sm.cls}">${sm.label}</span></td>
-                        <td class="px-3 py-2.5 whitespace-nowrap"><button type="button" onclick="HUB.openLetsStudyChapter(${ch.ch})" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px]">Study →</button></td>
+                        <td class="px-3 py-2.5 whitespace-nowrap"><button type="button" onclick="HUB.openLetsStudyChapter(${ch.ch})" class="px-2.5 py-1 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px] min-h-[44px]">Study →</button></td>
                       </tr>
                     `;
                   }).join('')}
@@ -9339,9 +9498,9 @@ create policy "Users manage own progress only"
                         <div class="text-xs text-slate-500 mt-0.5">${esc(specName(ch.mapped_specialty_id))} • ${esc(ch.pdf_pages)} • ${(ch.sa_guideline_deltas||[]).length} SA guideline alerts</div>
                       </div>
                       <div class="flex flex-wrap gap-1.5 shrink-0">
-                        <button type="button" onclick="HUB.openLetsStudyChapter(${ch.ch})" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold">Revise Notes</button>
-                        <button type="button" onclick="HUB.practiceErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-bold">MCQs</button>
-                        <button type="button" onclick="HUB.flashcardsErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-bold">Cards</button>
+                        <button type="button" onclick="HUB.openLetsStudyChapter(${ch.ch})" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold min-h-[44px]">Revise Notes</button>
+                        <button type="button" onclick="HUB.practiceErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-bold min-h-[44px]">MCQs</button>
+                        <button type="button" onclick="HUB.flashcardsErnChapter(${ch.ch})" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-800 hover:bg-slate-100 text-xs font-bold min-h-[44px]">Cards</button>
                       </div>
                     </div>
                   `;
@@ -9493,7 +9652,7 @@ create policy "Users manage own progress only"
             </div>
             <div class="flex flex-wrap gap-1.5">
               ${simData.map((c, idx) => `
-                <button type="button" onclick="HUB.v12SelectSim(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${idx === v12Ui.simIdx ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
+                <button type="button" onclick="HUB.v12SelectSim(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${idx === v12Ui.simIdx ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} min-h-[44px]">
                   ${esc(c.type)}: ${esc(c.specialty)}
                 </button>
               `).join('')}
@@ -9606,7 +9765,7 @@ create policy "Users manage own progress only"
           </div>
 
           <div class="flex flex-wrap gap-1.5">
-            ${cats.map(c => `<button type="button" onclick="HUB.v12SetSpotCat('${c.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${v12Ui.spotCat === c ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${esc(c)}</button>`).join('')}
+            ${cats.map(c => `<button type="button" onclick="HUB.v12SetSpotCat('${c.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${v12Ui.spotCat === c ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} min-h-[44px]">${esc(c)}</button>`).join('')}
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -9649,8 +9808,8 @@ create policy "Users manage own progress only"
                 `}
               </div>
               <div class="flex justify-between pt-3 border-t border-slate-100">
-                <button type="button" onclick="HUB.v12NavSpot(-1, ${list.length})" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">← Prev Slide</button>
-                <button type="button" onclick="HUB.v12NavSpot(1, ${list.length})" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50">Next Slide →</button>
+                <button type="button" onclick="HUB.v12NavSpot(-1, ${list.length})" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 min-h-[44px]">← Prev Slide</button>
+                <button type="button" onclick="HUB.v12NavSpot(1, ${list.length})" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 min-h-[44px]">Next Slide →</button>
               </div>
             </div>
           </div>
@@ -9706,11 +9865,11 @@ create policy "Users manage own progress only"
               <h3 class="font-extrabold text-slate-900 text-base">Dynamic 48-Hour Serial Lab Trend Interpreter</h3>
               <p class="text-xs text-slate-600">Every clinical management choice dynamically alters the next 6-hour lab trajectory on the live SVG chart.</p>
             </div>
-            <button type="button" onclick="HUB.v12ResetSerialLab('${cur.id}')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">Restart Scenario</button>
+            <button type="button" onclick="HUB.v12ResetSerialLab('${cur.id}')" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 min-h-[44px]">Restart Scenario</button>
           </div>
 
           <div class="flex flex-wrap gap-1.5">
-            ${scens.map((s, i) => `<button type="button" onclick="HUB.v12SetSerialLab(${i})" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${i === v12Ui.labScenIdx ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${i+1}. ${esc(s.specialty)}</button>`).join('')}
+            ${scens.map((s, i) => `<button type="button" onclick="HUB.v12SetSerialLab(${i})" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${i === v12Ui.labScenIdx ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} min-h-[44px]">${i+1}. ${esc(s.specialty)}</button>`).join('')}
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -9881,10 +10040,10 @@ create policy "Users manage own progress only"
                   </select>
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Weight (kg)
-                  <input id="cgInoWeight" type="number" inputmode="decimal" step="0.1" min="0.5" value="${esc(cgUi.inoWeight)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                  <input id="cgInoWeight" type="text" inputmode="decimal" step="0.1" min="0.5" value="${esc(cgUi.inoWeight)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
                 </label>
                 <label class="text-xs font-semibold text-slate-700">Dose (mcg/kg/min)
-                  <input id="cgInoDose" type="number" inputmode="decimal" step="0.05" min="0.01" value="${esc(cgUi.inoDose)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
+                  <input id="cgInoDose" type="text" inputmode="decimal" step="0.05" min="0.01" value="${esc(cgUi.inoDose)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="HUB.cgUpdateIno()" class="mt-1 w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-900" />
                 </label>
                 <div class="p-2.5 rounded-lg bg-slate-900 text-white text-center">
                   <div class="text-[10px] uppercase tracking-wider text-sky-300 font-bold">Infusion Rate</div>
@@ -10107,7 +10266,7 @@ create policy "Users manage own progress only"
             <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h4 class="font-extrabold text-base text-slate-900">${esc(t7.title)}</h4>
-                <button type="button" onclick="HUB.cgResetHarris()" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Reset Worksheet</button>
+                <button type="button" onclick="HUB.cgResetHarris()" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 min-h-[44px]">Reset Worksheet</button>
               </div>
               <p class="text-xs text-slate-600">Interactive practice datasheet: click findings below to structure a reproducible, observer-independent cranial US report.</p>
               <div class="space-y-2">
@@ -10117,7 +10276,7 @@ create policy "Users manage own progress only"
                     <div class="flex flex-wrap gap-1.5">
                       ${it.options.map(opt => {
                         const sel = cgUi.harrisChecks[idx] === opt;
-                        return `<button type="button" onclick="HUB.cgToggleHarris(${idx}, '${opt.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${sel ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${esc(opt)}</button>`;
+                        return `<button type="button" onclick="HUB.cgToggleHarris(${idx}, '${opt.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${sel ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'} min-h-[44px]">${esc(opt)}</button>`;
                       }).join('')}
                     </div>
                   </div>
@@ -10169,7 +10328,7 @@ create policy "Users manage own progress only"
                   <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                     <div class="flex items-start justify-between gap-3">
                       <div class="font-bold text-sm text-slate-900">${si + 1}. ${esc(sc.q)}</div>
-                      <button type="button" onclick="HUB.cgToggleViva('${key}')" class="px-3 py-1 rounded-lg text-xs font-bold shrink-0 ${open ? 'bg-slate-900 text-white' : 'bg-teal-700 text-white hover:bg-teal-600'}">${open ? 'Hide Answer' : 'Reveal Answer'}</button>
+                      <button type="button" onclick="HUB.cgToggleViva('${key}')" class="px-3 py-1 rounded-lg text-xs font-bold shrink-0 ${open ? 'bg-slate-900 text-white' : 'bg-teal-700 text-white hover:bg-teal-600'} min-h-[44px]">${open ? 'Hide Answer' : 'Reveal Answer'}</button>
                     </div>
                     ${open ? `<div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-950 leading-relaxed">${cgFmt(sc.a)}</div>` : ''}
                   </div>
@@ -10196,7 +10355,7 @@ create policy "Users manage own progress only"
             <h3 class="text-xl font-extrabold text-slate-900">${esc(g.title)}</h3>
             <p class="text-xs text-slate-600">${esc(g.subtitle)}</p>
             <div class="flex flex-wrap gap-1.5 pt-1">
-              ${subTabs.map(([id, lbl]) => `<button type="button" onclick="HUB.cgSetCranialSub('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${cgUi.cranialSub === id ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${lbl}</button>`).join('')}
+              ${subTabs.map(([id, lbl]) => `<button type="button" onclick="HUB.cgSetCranialSub('${id}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${cgUi.cranialSub === id ? 'bg-sky-700 text-white border-sky-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'} min-h-[44px]">${lbl}</button>`).join('')}
             </div>
           </div>
           ${subBody}
@@ -10244,7 +10403,7 @@ create policy "Users manage own progress only"
                 <h5 class="font-extrabold text-base">${esc(guide.title)}</h5>
                 <p class="text-xs text-slate-300 mt-0.5">${esc(guide.source)}</p>
               </div>
-              <button type="button" onclick="HUB.toggleBookmark('${guide.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[guide.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}">
+              <button type="button" onclick="HUB.toggleBookmark('${guide.id}', 'note')" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.bookmarks[guide.id] ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'} min-h-[44px]">
                 ${state.bookmarks[guide.id] ? '★ Bookmarked' : '☆ Bookmark'}
               </button>
             </div>
@@ -10252,9 +10411,9 @@ create policy "Users manage own progress only"
             <div class="px-5 py-3 bg-white border-b border-slate-100 flex flex-wrap gap-1.5 items-center">
               <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">Jump to:</span>
               ${guide.sections.map(sec => `
-                <button type="button" data-jump-page="cg-${guide.id}-${sec.id}" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-100 text-xs font-semibold transition">${esc(sec.code)}: ${esc(sec.title.slice(0, 28))}${sec.title.length > 28 ? '…' : ''}</button>
+                <button type="button" data-jump-page="cg-${guide.id}-${sec.id}" class="px-2.5 py-1 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-100 text-xs font-semibold transition min-h-[44px]">${esc(sec.code)}: ${esc(sec.title.slice(0, 28))}${sec.title.length > 28 ? '…' : ''}</button>
               `).join('')}
-              ${isMen ? `<button type="button" data-jump-page="cg-${guide.id}-viva" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-bold transition">6. Viva Traps (5)</button>` : ''}
+              ${isMen ? `<button type="button" data-jump-page="cg-${guide.id}-viva" class="px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 text-xs font-bold transition min-h-[44px]">6. Viva Traps (5)</button>` : ''}
             </div>
             <div class="divide-y divide-slate-200 bg-slate-50/50">
               ${guide.sections.map((sec, si) => `
@@ -10293,7 +10452,7 @@ create policy "Users manage own progress only"
                                 <div class="text-xs font-extrabold uppercase text-rose-800">${esc(tr.title)}</div>
                                 <p class="text-sm font-semibold text-slate-900 mt-0.5">"${esc(tr.scenario)}"</p>
                               </div>
-                              <button type="button" onclick="HUB.cgToggleViva('${key}')" class="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${open ? 'bg-slate-900 text-white' : 'bg-teal-700 text-white hover:bg-teal-600'}">${open ? 'Hide Perfect Answer' : 'Reveal Perfect Answer'}</button>
+                              <button type="button" onclick="HUB.cgToggleViva('${key}')" class="px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${open ? 'bg-slate-900 text-white' : 'bg-teal-700 text-white hover:bg-teal-600'} min-h-[44px]">${open ? 'Hide Perfect Answer' : 'Reveal Perfect Answer'}</button>
                             </div>
                             ${open ? `<div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-950 leading-relaxed"><strong>Perfect Registrar Answer:</strong> "${esc(tr.answer)}"</div>` : ''}
                           </div>
@@ -10425,7 +10584,7 @@ create policy "Users manage own progress only"
               ${curMod.id === 4 ? `
                 <div class="p-4 rounded-xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2">
                   <div class="text-xs text-sky-950"><strong>ASUM CCPU Cranial Ultrasound Style Guide (06/24):</strong> Complete 6-step approach, Coronal C1–C6 &amp; Sagittal/Supplemental Tables 1–3, PVL/Papile/Harris Tables 4–7, 10 variants &amp; 37-figure atlas.</div>
-                  <button type="button" onclick="HUB.v12SetNeoTab('cranial-us')" class="px-3 py-1.5 rounded-lg bg-sky-700 text-white text-xs font-bold hover:bg-sky-600 shrink-0">Open ASUM Cranial US Guide →</button>
+                  <button type="button" onclick="HUB.v12SetNeoTab('cranial-us')" class="px-3 py-1.5 rounded-lg bg-sky-700 text-white text-xs font-bold hover:bg-sky-600 shrink-0 min-h-[44px]">Open ASUM Cranial US Guide →</button>
                 </div>
               ` : ''}
               <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-100">
@@ -10450,14 +10609,14 @@ create policy "Users manage own progress only"
               <div class="flex flex-wrap gap-1.5">
                 ${icases.map((c, idx) => {
                   const st = state.neoImgProgress.imgScores[c.id];
-                  return `<button type="button" onclick="HUB.v12SetImgCase(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${idx === v12Ui.imgCaseIdx ? 'bg-slate-900 text-white border-slate-900' : (st === true ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : st === false ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-white border-slate-200 text-slate-700')}">#${idx+1}</button>`;
+                  return `<button type="button" onclick="HUB.v12SetImgCase(${idx})" class="px-2.5 py-1 rounded-lg text-xs font-bold border ${idx === v12Ui.imgCaseIdx ? 'bg-slate-900 text-white border-slate-900' : (st === true ? 'bg-emerald-50 border-emerald-300 text-emerald-800' : st === false ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-white border-slate-200 text-slate-700')} min-h-[44px]">#${idx+1}</button>`;
                 }).join('')}
               </div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="HUB.v12ToggleBlinded()" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${v12Ui.imgBlinded ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-sky-50 border-sky-300 text-sky-900'}">
+                <button type="button" onclick="HUB.v12ToggleBlinded()" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${v12Ui.imgBlinded ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-sky-50 border-sky-300 text-sky-900'} min-h-[44px]">
                   Mode: ${v12Ui.imgBlinded ? 'Blinded Exam' : 'Guided Labels'}
                 </button>
-                ${cmpSrc ? `<button type="button" onclick="HUB.v12ToggleCompare()" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${v12Ui.imgCompare ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200'}">Side-by-Side Compare</button>` : ''}
+                ${cmpSrc ? `<button type="button" onclick="HUB.v12ToggleCompare()" class="px-3 py-1.5 rounded-xl text-xs font-bold border ${v12Ui.imgCompare ? 'bg-teal-700 text-white border-teal-700' : 'bg-white text-slate-700 border-slate-200'} min-h-[44px]">Side-by-Side Compare</button>` : ''}
               </div>
             </div>
 
@@ -10513,8 +10672,8 @@ create policy "Users manage own progress only"
                   </div>
                 ` : ''}
                 <div class="flex justify-between pt-2 border-t border-slate-100">
-                  <button type="button" onclick="HUB.v12SetImgCase(${(v12Ui.imgCaseIdx - 1 + icases.length) % icases.length})" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold">← Prev Image</button>
-                  <button type="button" onclick="HUB.v12SetImgCase(${(v12Ui.imgCaseIdx + 1) % icases.length})" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">Next Image →</button>
+                  <button type="button" onclick="HUB.v12SetImgCase(${(v12Ui.imgCaseIdx - 1 + icases.length) % icases.length})" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold min-h-[44px]">← Prev Image</button>
+                  <button type="button" onclick="HUB.v12SetImgCase(${(v12Ui.imgCaseIdx + 1) % icases.length})" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold min-h-[44px]">Next Image →</button>
                 </div>
               </div>
             </div>
@@ -10532,7 +10691,7 @@ create policy "Users manage own progress only"
                 </div>
                 <div class="flex items-center justify-between pt-2 border-t border-slate-100">
                   <span class="text-[11px] text-slate-500">${c.stages.length} interactive stages</span>
-                  <button type="button" onclick="HUB.openCaseById('${c.id}')" class="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold">Launch Case →</button>
+                  <button type="button" onclick="HUB.openCaseById('${c.id}')" class="px-3.5 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold min-h-[44px]">Launch Case →</button>
                 </div>
               </div>
             `).join('')}
@@ -10551,8 +10710,8 @@ create policy "Users manage own progress only"
                   <h4 class="font-extrabold text-slate-900 text-sm mt-1">${esc(q.section)}</h4>
                 </div>
                 <div class="flex gap-1.5">
-                  <button type="button" onclick="HUB.v12NavNeoMcq(-1, ${neoMcqs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold">←</button>
-                  <button type="button" onclick="HUB.v12NavNeoMcq(1, ${neoMcqs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold">→</button>
+                  <button type="button" onclick="HUB.v12NavNeoMcq(-1, ${neoMcqs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold min-h-[44px]">←</button>
+                  <button type="button" onclick="HUB.v12NavNeoMcq(1, ${neoMcqs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold min-h-[44px]">→</button>
                 </div>
               </div>
               ${q.images && q.images[0] && IMAGES[q.images[0]] ? `<img loading="lazy" src="${IMAGES[q.images[0]]}" alt="Clinical image" class="max-h-48 w-auto mx-auto rounded-lg border border-slate-200" />` : ''}
@@ -10575,8 +10734,8 @@ create policy "Users manage own progress only"
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">Flashcard ${v12Ui.neoFcIdx+1}/${neoFcs.length} • ${esc(fc.section)}</span>
                   <div class="flex gap-1.5">
-                    <button type="button" onclick="HUB.v12NavNeoFc(-1, ${neoFcs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold">←</button>
-                    <button type="button" onclick="HUB.v12NavNeoFc(1, ${neoFcs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold">→</button>
+                    <button type="button" onclick="HUB.v12NavNeoFc(-1, ${neoFcs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold min-h-[44px]">←</button>
+                    <button type="button" onclick="HUB.v12NavNeoFc(1, ${neoFcs.length})" class="px-2.5 py-1 rounded-lg border text-xs font-bold min-h-[44px]">→</button>
                   </div>
                 </div>
                 <div onclick="HUB.v12FlipNeoFc()" class="cursor-pointer min-h-[240px] p-6 rounded-2xl border-2 flex flex-col justify-center items-center text-center transition ${v12Ui.neoFcFlipped ? 'bg-teal-950 text-white border-teal-700' : 'bg-gradient-to-br from-sky-50 to-white border-sky-200 text-slate-900'}">
@@ -10614,7 +10773,7 @@ create policy "Users manage own progress only"
               ${weakMods.length ? weakMods.map(m => `
                 <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                   <div><span class="font-bold text-sky-800">Mod ${m.id} (${esc(m.chapters)}):</span> ${esc(m.title)}</div>
-                  <button type="button" onclick="HUB.v12OpenNeoMod(${m.id})" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold">Study Now →</button>
+                  <button type="button" onclick="HUB.v12OpenNeoMod(${m.id})" class="px-3 py-1 rounded-lg bg-slate-900 text-white font-bold min-h-[44px]">Study Now →</button>
                 </div>
               `).join('') : '<div class="text-xs text-emerald-700 font-bold">All 10 Neonatal Imaging modules completed! Practice the 60-Second Visual Spotter for exam speed.</div>'}
             </div>
@@ -10829,7 +10988,10 @@ create policy "Users manage own progress only"
       }
       const stripRoot = document.getElementById('wardBedStripRoot');
       if (stripRoot) {
-        if (document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && currentView !== 'dashboard' && currentView !== 'account') {
+        const isCockpit = !!(document.body && document.body.classList && document.body.classList.contains('v37-cockpit-active'));
+        if (isCockpit) {
+          stripRoot.innerHTML = '';
+        } else if (document.documentElement.classList.contains('ward-mode') && window.WARD_BEDS_MODULE && currentView !== 'dashboard' && currentView !== 'account') {
           stripRoot.innerHTML = window.WARD_BEDS_MODULE.renderBedStrip();
         } else {
           stripRoot.innerHTML = '';
@@ -10928,7 +11090,7 @@ create policy "Users manage own progress only"
         btn.onclick = () => { if (btn.dataset.procMod === 'paediatric-ecg') { navigate('ecg'); return; } activeProcMod = btn.dataset.procMod; render(); };
       });
       document.querySelectorAll('[data-proc-tab]').forEach(btn => {
-        btn.onclick = () => { activeProcTab = btn.dataset.procTab; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+        btn.onclick = () => { activeProcTab = btn.dataset.procTab; render(); };
       });
       document.querySelectorAll('[data-proc-probe]').forEach(btn => {
         btn.onclick = () => { activeProcProbe = btn.dataset.procProbe; render(); };

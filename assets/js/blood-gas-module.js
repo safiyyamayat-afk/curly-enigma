@@ -887,6 +887,15 @@
               </div>
             ` : ''}
 
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox && res.metrics ? window.HUB_CALC.calcWorkingBox('bg-full-work', [
+              `Altitude Barometric Pressure: Patm = ${res.metrics.patm} mmHg (expected PaCO2 ~${res.metrics.normPaCO2} mmHg, PaO2 ~${res.metrics.normPaO2} mmHg)`,
+              `Gas values: pCO2 = ${res.metrics.pco2MmHg != null ? res.metrics.pco2MmHg.toFixed(1) + ' mmHg (' + (res.metrics.pco2Kpa != null ? res.metrics.pco2Kpa.toFixed(2) : '—') + ' kPa)' : '—'} • pO2 = ${res.metrics.po2MmHg != null ? res.metrics.po2MmHg.toFixed(1) + ' mmHg' : '—'} • HCO3 = ${res.metrics.actualHco3 != null ? res.metrics.actualHco3.toFixed(1) + ' mmol/L' : '—'}`,
+              res.metrics.measuredAG != null ? `Anion Gap: measured ${res.metrics.measuredAG.toFixed(1)} mmol/L${res.metrics.correctedAG != null ? ', albumin-corrected ' + res.metrics.correctedAG.toFixed(1) + ' mmol/L' : ''}` : null,
+              res.metrics.deltaRatio != null ? `Delta-Delta Ratio: ${res.metrics.deltaRatio.toFixed(2)} (${res.metrics.deltaClass || '—'})` : null,
+              res.metrics.pfRatio != null ? `P/F Ratio: ${res.metrics.pfRatio.toFixed(0)} mmHg${res.metrics.aaGradient != null ? ' • A-a gradient: ' + res.metrics.aaGradient.toFixed(1) + ' mmHg' : ''}` : null
+            ].filter(Boolean)) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • CHBAH PICU Highveld Protocol • APLS 7e') : ''}
+
             <!-- NDoH Actions & Linked STG Sections -->
             ${res.actions.length ? `
               <div class="bg-teal-50/70 rounded-2xl border border-teal-200 p-4 space-y-2.5">
@@ -913,7 +922,7 @@
     return `
       <label class="block">
         <span class="font-bold text-slate-600 block mb-1 truncate">${esc(label)}</span>
-        <input type="number" step="${step}" value="${val === '' || val === null || val === undefined ? '' : esc(val)}" placeholder="${esc(placeholder)}"
+        <input type="text" inputmode="decimal" step="${step}" value="${val === '' || val === null || val === undefined ? '' : esc(val)}" placeholder="${esc(placeholder)}"
           onchange="BLOOD_GAS_MODULE.setField('${key}', this.value)"
           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono text-xs focus:outline-none focus:border-teal-600" />
       </label>
@@ -1038,7 +1047,8 @@
             </div>
           </div>
 
-          <div class="overflow-x-auto bg-slate-50 rounded-xl border border-slate-200 p-3">
+          <div class="v40-scroll-hint">← Swipe horizontally to view full diagram →</div>
+          <div class="max-w-full overflow-x-auto v40-scroll-wrap bg-slate-50 rounded-xl border border-slate-200 p-3">
             <svg viewBox="0 0 820 340" class="w-full min-w-[640px] h-auto select-none" role="img" aria-label="Integrated Acid-Base Diagnostic Pathway Flowchart">
               <defs>
                 <marker id="bgArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">

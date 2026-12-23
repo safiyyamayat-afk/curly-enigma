@@ -701,7 +701,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
             <div>
               <label class="block text-[10px] font-extrabold uppercase text-emerald-900 mb-1">Child Weight (kg) — Auto-Highlights Band</label>
-              <input id="phcApp4Weight" type="number" inputmode="decimal" step="0.1" min="1" max="120" value="${esc(ui.phcWeightKg)}"
+              <input id="phcApp4Weight" type="text" inputmode="decimal" step="0.1" min="1" max="120" value="${esc(ui.phcWeightKg)}"
                 oninput="STG_MODULE.setPhcField('phcWeightKg', this.value, 'phcApp4Weight')"
                 placeholder="e.g. 12.5" class="w-full px-3 py-1.5 rounded-lg border border-emerald-300 bg-white text-sm font-bold text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
             </div>
@@ -824,7 +824,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[10px] font-extrabold uppercase text-sky-900 mb-1">Height (100–180 cm)</label>
-              <input id="phcPefCmInput" type="number" inputmode="numeric" min="100" max="180" step="1" value="${esc(ui.phcPefCm)}"
+              <input id="phcPefCmInput" type="text" inputmode="numeric" min="100" max="180" step="1" value="${esc(ui.phcPefCm)}"
                 oninput="STG_MODULE.setPhcField('phcPefCm', this.value, 'phcPefCmInput')"
                 class="w-full px-3 py-1.5 rounded-lg border border-sky-300 bg-white text-sm font-bold text-slate-900">
             </div>
@@ -839,7 +839,7 @@
             </div>
             <div>
               <label class="block text-[10px] font-extrabold uppercase text-sky-900 mb-1">Best Observed PEF (L/min)</label>
-              <input id="phcPefObsInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefObs)}"
+              <input id="phcPefObsInput" type="text" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefObs)}"
                 oninput="STG_MODULE.setPhcField('phcPefObs', this.value, 'phcPefObsInput')"
                 placeholder="Pre-BD best of 3" class="w-full px-3 py-1.5 rounded-lg border border-sky-300 bg-white text-sm font-bold text-slate-900">
             </div>
@@ -848,19 +848,19 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             <div>
               <label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Post-BD PEF (15 min post 400 µg salbutamol)</label>
-              <input id="phcPefPostBdInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefPostBd)}"
+              <input id="phcPefPostBdInput" type="text" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefPostBd)}"
                 oninput="STG_MODULE.setPhcField('phcPefPostBd', this.value, 'phcPefPostBdInput')"
                 placeholder="Optional (L/min)" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900">
             </div>
             <div>
               <label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Diurnal Highest PEF (L/min)</label>
-              <input id="phcPefHighInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefHigh)}"
+              <input id="phcPefHighInput" type="text" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefHigh)}"
                 oninput="STG_MODULE.setPhcField('phcPefHigh', this.value, 'phcPefHighInput')"
                 placeholder="Optional" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900">
             </div>
             <div>
               <label class="block text-[10px] font-extrabold uppercase text-slate-600 mb-1">Diurnal Lowest PEF (L/min)</label>
-              <input id="phcPefLowInput" type="number" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefLow)}"
+              <input id="phcPefLowInput" type="text" inputmode="decimal" min="30" max="900" value="${esc(ui.phcPefLow)}"
                 oninput="STG_MODULE.setPhcField('phcPefLow', this.value, 'phcPefLowInput')"
                 placeholder="Optional" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-900">
             </div>
@@ -1475,7 +1475,7 @@
             ${!isFixedNoWeight ? `
               <div class="space-y-1">
                 <label class="text-xs font-bold text-slate-700">3. Patient Weight (kg)</label>
-                <input id="stgCalcWeightInput" type="number" inputmode="decimal" step="0.1" min="0.5" max="150" value="${esc(ui.calcWeight)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_MODULE.setCalcWeight(this.value)" placeholder="e.g. 12.5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                <input id="stgCalcWeightInput" type="text" inputmode="decimal" step="0.1" min="0.5" max="150" value="${esc(ui.calcWeight)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_MODULE.setCalcWeight(this.value)" placeholder="e.g. 12.5" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
               </div>
             ` : `
               <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-900">
@@ -1486,7 +1486,7 @@
             ${needsAgeMonths ? `
               <div class="space-y-1">
                 <label class="text-xs font-bold text-rose-800">4. Patient Age in Months (Required Safety Check)</label>
-                <input id="stgCalcAgeInput" type="number" inputmode="decimal" step="1" min="0" max="216" value="${esc(ui.calcAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_MODULE.setCalcAgeMonths(this.value)" placeholder="e.g. 36 (for 3 years)" class="w-full px-3 py-2 rounded-xl border border-rose-300 text-sm font-bold focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                <input id="stgCalcAgeInput" type="text" inputmode="decimal" step="1" min="0" max="216" value="${esc(ui.calcAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="STG_MODULE.setCalcAgeMonths(this.value)" placeholder="e.g. 36 (for 3 years)" class="w-full px-3 py-2 rounded-xl border border-rose-300 text-sm font-bold focus:ring-2 focus:ring-rose-500 focus:outline-none">
                 <p class="text-[11px] text-rose-700">${esc(ind.ageRestriction)}</p>
               </div>
             ` : ''}

@@ -294,7 +294,13 @@
     { view: 'safety-triage', title: 'Spot the Fatal Order & 5-Bed Emergency Triage Sorter', kw: 'fatal order ward round safety radar 5 bed triage sorter nicu picu prioritisation' },
     { view: 'iv-clash-guard', title: 'Live IV Y-Site & PK Interaction Clash Guard', kw: 'iv y site compatibility precipitation ceftriaxone calcium dtg rifampicin magnesium adrenaline bicarbonate valproate' },
     { view: 'trajectory-engine', title: 'Serial Trajectory Engine (Time-1 vs Time-2 Delta Brain)', kw: 'serial trajectory delta abg dka anion gap sodium correction rate palf alt inr' },
-    { view: 'growth-detective', title: 'Growth & OFC Curve Detective (20s WHO Pattern Drill)', kw: 'growth curve ofc head circumference hydrocephalus tbm faltering short stature microcephaly' }
+    { view: 'growth-detective', title: 'Growth & OFC Curve Detective (20s WHO Pattern Drill)', kw: 'growth curve ofc head circumference hydrocephalus tbm faltering short stature microcephaly' },
+    { view: 'abg-analyser', title: '6. ABG Analyser (Thermal Printout Upload, Winters & SA PICU Recipe)', kw: 'abg analyser arterial blood gas venous blood gas vbg acid base hagma nagma anion gap winters lactate thermal printout kpa mmhg' },
+    { view: 'cxr-snap', title: 'Chest X-Ray (CXR) Snap — Paediatric CXR Systematic Reader', kw: 'cxr snap chest x-ray chest radiograph neonatal rds mas ttn thymic sail ett position pneumothorax effusion' },
+    { view: 'ecg-snap', title: 'ECG Snap — Paediatric ECG & Park Age-Based Intervals', kw: 'ecg snap ekg rhythm rate axis qtc bazett pr interval hypertrophy paediatric intervals svt' },
+    { view: 'road-to-health', title: 'Road to Health Booklet (RtHB) & Live WHO/Fenton Growth Graph', kw: 'rthb road to health growth chart z-score waz haz whz wfa wfh lfa muac ofc fenton epi catch up' },
+    { view: 'mindmap', title: 'Visual Mind Maps & Concept Maps', kw: 'mind map mindmap concept map visual summary overview diagram' },
+    { view: 'stock-converter', title: 'Stock Converter (Syrup mL, mg to mL & Vial Dilution)', kw: 'stock converter syrup ml mg to ml vial dilution concentration suspension draw up' }
   ];
 
   function buildIndex() {
@@ -1774,12 +1780,32 @@
       { title: 'Blood Gas Lab (ABG / VBG)', subtitle: 'Anion gap, Winter formula, corrected Na+ & compensation', view: 'blood-gas', kw: 'blood gas abg vbg acidosis alkalosis anion gap lactate potassium sodium dka ketoacidosis' },
       { title: 'Growth, BP & Renal (SI eGFR)', subtitle: 'Z-scores, BP centiles & Revised Schwartz (36.5) eGFR', view: 'growth-bp', kw: 'growth bp blood pressure egfr renal aki schwartz kdigo z-score sam malnutrition' },
       { title: 'HIV / ART & TB Weight-Band Dosing', subtitle: 'SA 2026 paediatric ART & TB weight-band regimens', view: 'hiv-tb', kw: 'hiv art arv tb tuberculosis dolutegravir rifampicin weight band' },
-      { title: 'Neonatology Workbench (NICU)', subtitle: 'Neonatal fluids, phototherapy, glucose GIR & resuscitation', view: 'neonatal-workbench', kw: 'neonate neonatal nicu bilirubin phototherapy gir rds hie surfactant psbi' }
+      { title: 'Neonatology Workbench (NICU)', subtitle: 'Neonatal fluids, phototherapy, glucose GIR & resuscitation', view: 'neonatal-workbench', kw: 'neonate neonatal nicu bilirubin phototherapy gir rds hie surfactant psbi' },
+      { title: 'Road to Health (RtHB) Live Growth Graph', subtitle: 'Clean WHO/Fenton Z-scores (WFA, WFH, LFA, MUAC, OFC)', view: 'road-to-health', kw: 'rthb road to health growth chart z-score wfa wfh lfa waz haz whz muac ofc fenton' },
+      { title: 'Stock Converter (Syrup mL / Vial Dilution)', subtitle: 'Convert target mg/mcg into exact mL from SA syrups & vials', view: 'stock-converter', kw: 'stock converter syrup ml mg to ml vial dilution suspension draw up' },
+      { title: '6. ABG Analyser (mmHg & kPa)', subtitle: 'Blood gas printout OCR, Winters’ formula & SA STG/PICU recipe', view: 'abg-analyser', kw: 'abg analyser arterial blood gas venous blood gas vbg acid base thermal printout kpa mmhg winters' },
+      { title: 'Chest X-Ray (CXR) Snap', subtitle: 'Systematic paediatric CXR reader (lines, thymus, RDS/MAS/TTN)', view: 'cxr-snap', kw: 'cxr snap chest x-ray chest radiograph neonatal rds mas ttn thymic sail' },
+      { title: 'ECG Snap (Paediatric Intervals)', subtitle: 'Rate, rhythm, axis, QTc & Park’s age-based normal ranges', view: 'ecg-snap', kw: 'ecg snap ekg rhythm qtc paediatric intervals pr qrs' },
+      { title: 'Visual Mind Maps & Concept Maps', subtitle: 'Interactive visual summaries across paediatric topics', view: 'mindmap', kw: 'mind map mindmap concept map visual summary' }
     ];
-    calcModules.forEach(c => {
-      if (matchTermsDynamic(c.title + ' ' + c.subtitle + ' ' + c.kw, terms)) {
-        pushUnique(res.calculators, seenC, { title: c.title, subtitle: c.subtitle, view: c.view }, 10);
-      }
+    const qLow = q.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+    const qTokens = qLow.split(' ').filter(Boolean);
+    const scoredCalcs = [];
+    calcModules.forEach((c, idx) => {
+      const hay = c.title + ' ' + c.subtitle + ' ' + c.kw;
+      if (!matchTermsDynamic(hay, terms)) return;
+      const tLow = c.title.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+      const kwLow = c.kw.toLowerCase();
+      let sc = 10;
+      if (tLow === qLow || tLow.includes(qLow) || kwLow.includes(qLow)) sc += 50;
+      if (qTokens.length > 0 && qTokens.every(tok => tLow.includes(tok))) sc += 30;
+      else if (qTokens.length > 0 && qTokens.every(tok => kwLow.includes(tok))) sc += 20;
+      if (c.view === qLow.replace(/\s+/g, '-')) sc += 50;
+      scoredCalcs.push({ c, sc, idx });
+    });
+    scoredCalcs.sort((a, b) => (b.sc - a.sc) || (a.idx - b.idx));
+    scoredCalcs.forEach(({ c }) => {
+      pushUnique(res.calculators, seenC, { title: c.title, subtitle: c.subtitle, view: c.view }, 10);
     });
     const formDrugs = (window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs) || [];
     for (const dr of formDrugs) {

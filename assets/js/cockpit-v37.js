@@ -4,7 +4,7 @@
  *   • Slim Header (App mark + Sun/Moon Dark Mode toggle + Global Search ⌘K)
  *   • Persistent Collapsible Active Patient Bar (localStorage + dynamic Calcs sync)
  *   • Dedicated How To Hub (Examine, ECGs, CXRs, Imaging, 50 Procedures)
- *   • Calm Study Hub (Continue where you left off + Wits MMed + Core Library/Van Wyk + Library)
+ *   • Calm Study Hub (Hero Search + Continue where you left off + Must-Knows & Charts + Core Library / Van Wyk → Wits MMed last)
  *   • Cross-Hub Grouped Global Search (Calculators | Notes & Uploads | How To | MCQs)
  *   • Preserves HUB_CALC.requireWeight (zero unsafe default weights!)
  * ============================================================================ */
@@ -41,7 +41,8 @@
         { view: 'dosing-calculator', subKey: 'converter', label: 'Stock Converter', desc: 'Syrup & vial mL' },
         { view: 'fluids-dka', subKey: 'dka', label: 'Fluids & DKA', desc: '2-Bag · electrolytes' },
         { view: 'fluids-dka', subKey: 'sam', label: 'SAM (Malnutrition)', desc: '15 mL/kg SAM lock' },
-        { view: 'blood-gas', label: 'Blood Gas / ABG', desc: 'Anion gap · Winter’s' },
+        { view: 'abg-analyser', label: '6. ABG Analyser (Snap)', desc: 'Printout OCR · Winters’' },
+        { view: 'blood-gas', label: 'Blood Gas Lab', desc: 'Anion gap · 7-step ABG' },
         { view: 'iv-clash-guard', label: 'IV Y-Site Clash Guard', desc: 'Compatibility & PK' },
         { view: 'neonatal-workbench', label: 'NICU Calcs', desc: 'GIR · bili · fluids' },
         { view: 'road-to-health', label: 'RTHB / Road to Health', desc: 'Growth · MUAC · EPI' },
@@ -70,6 +71,9 @@
         { view: 'neonatal-imaging', label: 'CXRs & Imaging', desc: '17 imaging chapters' },
         { view: 'procedures', label: '50 Procedures', desc: 'LP · UVC · IO steps' },
         { view: 'apls', label: 'APLS (7th Ed)', desc: '35 emergency algorithms' },
+        { view: 'abg-analyser', label: '6. ABG Analyser', desc: 'Printout upload · Winters’' },
+        { view: 'cxr-snap', label: 'CXR Snap Reader', desc: 'Isolated CXR checklist' },
+        { view: 'ecg-snap', label: 'ECG Snap Reader', desc: 'Isolated age-based ECG' },
         { view: 'sound-lab', label: 'Sound Lab', desc: 'Heart & lung sounds' }
       ]
     },
@@ -106,8 +110,8 @@
     'blood-gas': 'calcs', 'iv-clash-guard': 'calcs', 'neonatal-workbench': 'calcs', 'road-to-health': 'calcs',
     'growth-bp': 'calcs', 'hiv-tb': 'calcs', 'bedside-scores': 'calcs', 'tox-blood': 'calcs',
     'abx-stewardship': 'calcs', 'specialty-emergencies': 'calcs', 'paed-protocols': 'calcs',
-    'trajectory-engine': 'calcs', 'palf-guide': 'calcs',
-    'howto-hub': 'howto', 'apls': 'howto', 'clinical-skills': 'howto', 'bedside-manual': 'howto', 'exam-lab': 'howto',
+    'trajectory-engine': 'calcs', 'palf-guide': 'calcs', 'stock-converter': 'calcs',
+    'howto-hub': 'howto', 'abg-analyser': 'howto', 'cxr-snap': 'howto', 'ecg-snap': 'howto', 'apls': 'howto', 'clinical-skills': 'howto', 'bedside-manual': 'howto', 'exam-lab': 'howto',
     'ecg': 'howto', 'neonatal-imaging': 'howto', 'procedures': 'howto', 'sound-lab': 'howto',
     'growth-detective': 'howto', 'toolkit': 'howto',
     'study-hub': 'study', 'vanwyk-hub': 'study', 'dashboard': 'study', 'library': 'study', 'stg-eml': 'study', 'chbah-2024': 'study',
@@ -115,7 +119,7 @@
     'nelson-7e': 'study', 'neonatal': 'study', 'specialists': 'study', 'wits-mmed': 'study',
     'biostats-ebm': 'study', 'ddx-framework': 'study', 'high-yield': 'study', 'flashcards': 'study',
     'cases': 'study', 'osce': 'study', 'ai-tutor': 'study', 'bookmarks': 'study', 'tracker': 'study',
-    'planner': 'study', 'account': 'study',
+    'planner': 'study', 'account': 'study', 'mindmap': 'study',
     'mcq-bank': 'mcqs', 'quizzes': 'mcqs', 'mock-exam': 'mcqs'
   };
 
@@ -282,12 +286,18 @@
   function openView(viewId, opts) {
     const prevView = _activeView;
     const preserveScroll = opts && opts.preserveScroll;
-    if (viewId === 'howto-hub' || viewId === 'study-hub' || viewId === 'vanwyk-hub') {
+    if (viewId === 'howto-hub' || viewId === 'study-hub' || viewId === 'vanwyk-hub' || viewId === 'abg-analyser' || viewId === 'cxr-snap' || viewId === 'ecg-snap') {
       _activeView = viewId;
       renderAllChrome();
       const root = document.getElementById('viewRoot');
       if (root) {
-        root.innerHTML = viewId === 'howto-hub' ? renderHowToHub() : (viewId === 'vanwyk-hub' ? renderVanWykHub() : renderStudyHub());
+        if ((viewId === 'abg-analyser' || viewId === 'cxr-snap' || viewId === 'ecg-snap') && window.BEDSIDE_ANALYSERS) {
+          if (prevView !== viewId) window.BEDSIDE_ANALYSERS.resetOnSwitch(viewId);
+          root.innerHTML = viewId === 'abg-analyser' ? window.BEDSIDE_ANALYSERS.renderAbgAnalyser()
+            : (viewId === 'cxr-snap' ? window.BEDSIDE_ANALYSERS.renderCxrSnap() : window.BEDSIDE_ANALYSERS.renderEcgSnap());
+        } else {
+          root.innerHTML = viewId === 'howto-hub' ? renderHowToHub() : (viewId === 'vanwyk-hub' ? renderVanWykHub() : renderStudyHub());
+        }
       }
       if (!preserveScroll && prevView !== viewId) {
         window.scrollTo({ top: 0, behavior: 'instant' });
@@ -396,7 +406,7 @@
         <span class="v37-pt-pill">${active ? 'Active Patient' : 'Set Patient'}</span>
         <span class="truncate">${esc(ActivePatient.summaryText(pt))}</span>
       </div>
-      <span style="font-size:0.75rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Edit ⌄</span>
+      <span class="v40-accent-link">Edit ⌄</span>
     `;
   }
 
@@ -435,7 +445,7 @@
               const act = isActivePill(p);
               return `
                 <button type="button" role="menuitem" onclick="COCKPIT_V37.openPill('${p.view}', '${p.subKey || ''}')" class="v37-selector-item ${act ? 'active' : ''}">
-                  <div style="min-width:0;">
+                  <div class="v40-min0">
                     <div class="v37-selector-item-title">${esc(p.label)}</div>
                     ${p.desc ? `<div class="v37-selector-item-desc">${esc(p.desc)}</div>` : ''}
                   </div>
@@ -499,39 +509,39 @@
           <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.closePatientSheet()">Close</button>
         </div>
         <div style="padding:16px;overflow-y:auto;" class="space-y-3">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="v40-grid-2">
             <div>
-              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Weight (kg · 0.4–130)</label>
+              <label class="v40-field-label-md">Weight (kg · 0.4–130)</label>
               <input id="v37PtWeight" type="text" inputmode="decimal" step="0.1" min="0.4" max="130" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.weightKg)}" placeholder="e.g. 9.2" />
             </div>
             <div>
-              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Age / PMA</label>
+              <label class="v40-field-label-md">Age / PMA</label>
               <input id="v37PtAge" class="v37-input" value="${esc(pt.age)}" placeholder="e.g. 14 mo or 32w" />
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="v40-grid-2">
             <div>
-              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Height / IBW (cm)</label>
+              <label class="v40-field-label-md">Height / IBW (cm)</label>
               <input id="v37PtHeight" type="text" inputmode="decimal" step="0.5" min="30" max="200" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.heightCm || '')}" placeholder="Optional" />
             </div>
             <div>
-              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">eGFR (mL/min/1.73m²)</label>
+              <label class="v40-field-label-md">eGFR (mL/min/1.73m²)</label>
               <input id="v37PtEgfr" type="text" inputmode="decimal" step="1" min="5" max="200" class="v37-input tabular-num" style="text-align:left;" value="${esc(pt.egfr || '')}" placeholder="Optional" />
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="v40-grid-2">
             <div>
-              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Bed / Location</label>
+              <label class="v40-field-label-md">Bed / Location</label>
               <input id="v37PtBed" class="v37-input" value="${esc(pt.bed)}" placeholder="e.g. Bed 4" />
             </div>
             <div>
-              <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Condition / Diagnosis</label>
+              <label class="v40-field-label-md">Condition / Diagnosis</label>
               <input id="v37PtDx" class="v37-input" value="${esc(pt.diagnosis)}" placeholder="e.g. DKA, SAM, Sepsis" />
             </div>
           </div>
           <div>
             <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:6px;">Clinical Safety Flags</label>
-            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <div class="v40-row-wrap">
               <button type="button" class="v37-flag-chip ${f.allergyBetaLactam ? 'active' : ''}" onclick="COCKPIT_V37.toggleSheetFlag('allergyBetaLactam')">${f.allergyBetaLactam ? '✓ ' : ''}Allergy / β-Lactam</button>
               <button type="button" class="v37-flag-chip ${f.g6pd ? 'active' : ''}" onclick="COCKPIT_V37.toggleSheetFlag('g6pd')">${f.g6pd ? '✓ ' : ''}G6PD</button>
               <button type="button" class="v37-flag-chip ${f.activeBleed ? 'active' : ''}" onclick="COCKPIT_V37.toggleSheetFlag('activeBleed')">${f.activeBleed ? '✓ ' : ''}Active Bleed</button>
@@ -539,7 +549,7 @@
             </div>
           </div>
           <div>
-            <label style="display:block;font-size:0.75rem;font-weight:700;color:var(--text-secondary);margin-bottom:4px;">Key Vitals / Labs</label>
+            <label class="v40-field-label-md">Key Vitals / Labs</label>
             <input id="v37PtVitals" class="v37-input" value="${esc(pt.vitals)}" placeholder="e.g. HR 156, RR 44, SpO2 94%, pH 7.12" />
           </div>
           <div style="padding:10px 12px;border-radius:10px;background:var(--bg-subtle);border:1px solid var(--border-subtle);">
@@ -548,12 +558,12 @@
               <button type="button" class="v37-btn-ghost" style="min-height:36px;padding:4px 10px;font-size:0.74rem;" onclick="COCKPIT_V37.closePatientSheet(); COCKPIT_V37.openView('ward-rounds');">+ Ward Beds →</button>
             </div>
             ${savedBeds.length ? `
-              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <div class="v40-row-wrap">
                 ${savedBeds.map((b, idx) => `
                   <button type="button" class="v37-btn-ghost" style="min-height:40px;font-size:0.75rem;" onclick="COCKPIT_V37.selectWorkBed(${idx})">${esc(b.label || ('Bed ' + (idx + 1)))}${b.weightKg ? ' · ' + esc(b.weightKg) + ' kg' : ''}</button>
                 `).join('')}
               </div>
-            ` : '<div style="font-size:0.75rem;color:var(--text-secondary);">No saved @Work Beds yet — add beds in the Ward tab to switch here in 1 tap.</div>'}
+            ` : '<div class="v40-muted-sm">No saved @Work Beds yet — add beds in the Ward tab to switch here in 1 tap.</div>'}
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:8px;padding-top:6px;">
             <button type="button" class="v37-btn-primary" style="flex:1;" onclick="COCKPIT_V37.savePatientSheet(false)">Save Patient</button>
@@ -613,66 +623,74 @@
     const sections = [
       {
         title: '1. Examine a Patient',
-        sub: 'Talley & O’Connor neonatal & paediatric exam steps, Dangor clinical skills, developmental milestones & normal vs. abnormal cues.',
+        sub: 'Talley & O’Connor neonatal & paediatric exam steps, Dangor clinical skills, developmental milestones & normal cues.',
         actions: [
-          { label: 'Clinical Skills (Dangor) →', view: 'clinical-skills' },
-          { label: 'How to Approach a Patient →', view: 'bedside-manual' },
-          { label: 'Clinical Exam Lab →', view: 'exam-lab' },
-          { label: 'Auscultation Sound Lab →', view: 'sound-lab' }
+          { label: 'Clinical Skills (Dangor)', desc: 'Wits bedside checklists', view: 'clinical-skills' },
+          { label: 'How to Approach a Patient', desc: '11-module registrar guide', view: 'bedside-manual' },
+          { label: 'Clinical Exam Lab', desc: 'Interactive OSCE signs', view: 'exam-lab' },
+          { label: 'Auscultation Sound Lab', desc: 'Heart & lung audio', view: 'sound-lab' }
         ],
         pearls: [
           'General inspection first (work of breathing, perfusion, interaction, nutrition/MUAC) before touching the child.',
-          'Always anchor heart rate, respiratory rate, BP centiles, and head circumference (OFC) to exact age-specific norms.',
-          'Neonatal exam: screen red reflex, palate, femoral pulses, hips (Barlow/Ortolani), spine, and primitive reflexes.'
+          'Always anchor heart rate, respiratory rate, BP centiles, and head circumference (OFC) to exact age-specific norms.'
         ]
       },
       {
         title: '2. ECGs',
-        sub: 'Systematic paediatric ECG reading framework, age-based intervals & axes, arrhythmias (SVT, LQTS, CHB), and visual traces.',
+        sub: 'Systematic paediatric ECG reading framework, Park’s age-based intervals & axes, arrhythmias, and isolated ECG Snap.',
         actions: [
-          { label: 'Open ECG Mastery (0→Pro) →', view: 'ecg' },
-          { label: 'Snap & Analyze ECG →', view: 'scanner' }
+          { label: 'ECG Snap Reader (Isolated)', desc: 'Upload 12-lead · Park’s norms', view: 'ecg-snap' },
+          { label: 'ECG Mastery (0→Pro)', desc: 'Interactive wave & rhythm guide', view: 'ecg' }
         ],
         pearls: [
-          'Read systematically: Calibration (25 mm/s, 10 mm/mV) → Rate → Rhythm → P axis → PR → QRS axis/duration → QTc (Bazett & Fridericia) → Hypertrophy → ST/T.',
-          'Right-axis deviation and RV dominance are physiological in newborns; upright T wave in V1 after Day 7 until ~8 years suggests RVH.'
+          'Read systematically: Calibration (25 mm/s, 10 mm/mV) → Rate → Rhythm → P axis → PR → QRS → QTc → Hypertrophy → ST/T.',
+          'Upright T wave in V1 after Day 7 until ~8 years suggests RVH until proven otherwise.'
         ]
       },
       {
         title: '3. Chest X-Rays (CXRs)',
-        sub: 'Systematic paediatric CXR reading: tubes/lines, thymic sail sign, cardiothoracic ratio, infiltrates, TB hilar patterns, and RDS/MAS/TTN.',
+        sub: 'Systematic paediatric CXR reading: projection, tubes/lines, thymic sail sign, CTR, infiltrates, TB & RDS/MAS/TTN.',
         actions: [
-          { label: 'Neonatal & Paediatric CXR Atlas →', view: 'neonatal-imaging' },
-          { label: 'Snap & Analyze CXR →', view: 'scanner' }
+          { label: 'CXR Snap Reader (Isolated)', desc: 'Upload CXR · RDS/MAS/TTN', view: 'cxr-snap' },
+          { label: 'Neonatal & Paediatric CXR Atlas', desc: '17-chapter imaging atlas', view: 'neonatal-imaging' }
         ],
         pearls: [
-          'Check rotation (medial clavicles equidistant) and inspiration (6 anterior ribs) before calling cardiomegaly or infiltrates.',
-          'ETT tip sits mid-trachea (T2–T3); UVC tip at IVC–RA junction (T8–T9); UAC high tip at T6–T9 (never T11–L2 renal arteries).'
+          'Check rotation (medial clavicles equidistant) and inspiration (≥6 anterior ribs) before calling cardiomegaly.',
+          'ETT tip sits mid-trachea (T2–T3); UVC at IVC–RA junction (T8–T9); UAC high tip at T6–T9.'
         ]
       },
       {
         title: '4. Imaging (Ultrasound, CT & MRI)',
         sub: 'Cranial ultrasound (IVH/PVL), abdominal US (intussusception, pyloric stenosis), renal/VCUG, and neuroimaging cues.',
         actions: [
-          { label: 'Open 17-Chapter Imaging Guide →', view: 'neonatal-imaging' },
-          { label: 'Growth & OFC Detective →', view: 'growth-detective' }
+          { label: '17-Chapter Imaging Guide', desc: 'CUS · abdominal · neuro', view: 'neonatal-imaging' },
+          { label: 'Growth & OFC Detective', desc: 'Head circumference trends', view: 'growth-detective' }
         ],
         pearls: [
-          'Prioritise radiation-free ultrasound first in children (intussusception target sign, pyloric muscle ≥3 mm / length ≥15 mm, cranial US).',
-          'Never delay emergent resuscitation or IV antibiotics for neuroimaging in unstable meningitis or raised ICP.'
+          'Prioritise radiation-free ultrasound first in children (intussusception target sign, pyloric muscle >3 mm / length >15 mm).'
         ]
       },
       {
-        title: '5. 50 Procedures',
-        sub: 'Step-by-step checklists (indications, contraindications, sizing/landmarks, equipment, complications): LP, UVC/UAC, IO, chest drain, intubation, central line, suprapubic tap.',
+        title: '5. 50 Procedures & APLS (7th Ed)',
+        sub: 'Step-by-step procedural checklists (LP, UVC/UAC, IO, chest drain, intubation) and 35 APLS 7e emergency algorithms.',
         actions: [
-          { label: 'Open 50+ Procedures Checklists →', view: 'procedures' },
-          { label: 'Airway / ETT Sizing Calc →', view: 'crash-card' },
-          { label: 'Registrar Toolkit →', view: 'toolkit' }
+          { label: '50 Paediatric & Neonatal Procedures', desc: 'LP · UVC/UAC · ICD · IO', view: 'procedures' },
+          { label: 'APLS (7th Ed) — 35 Algorithms', desc: 'Resus · choking · anaphylaxis', view: 'apls' }
         ],
         pearls: [
-          'Lumbar puncture: L3–L4 or L4–L5 interspace; check contraindications (shock, focal signs, papilloedema, coagulopathy) first.',
-          'Intraosseous (IO) access: proximal tibia 1–2 cm below tibial tuberosity on flat anteromedial surface; flush with 5–10 mL 0.9% NaCl.'
+          'Always verify contraindications before LP (raised ICP, focal neurology, coagulopathy, cardiorespiratory instability).'
+        ]
+      },
+      {
+        title: '6. ABG Analyser',
+        sub: 'Upload ABG thermal printout or enter values manually for HAGMA/NAGMA, Winters’ compensation & SA NDoH STG/PICU recipe.',
+        actions: [
+          { label: 'Open ABG Analyser (Isolated)', desc: 'Printout upload · Winters’ · STG recipe', view: 'abg-analyser' },
+          { label: '7-Step Blood Gas Lab', desc: 'Reference acid-base zones', view: 'blood-gas' }
+        ],
+        pearls: [
+          'Winters’ formula: Expected pCO₂ = (1.5 × HCO₃⁻ + 8) ± 2 mmHg. Measured pCO₂ above expected = respiratory fatigue/failure.',
+          'Do NOT give NaHCO₃ routinely in metabolic acidosis unless pH < 6.9 with refractory shock.'
         ]
       }
     ];
@@ -680,37 +698,45 @@
     return `
       <div class="space-y-4">
         <div>
-          <h1 style="font-size:1.25rem;font-weight:800;color:var(--text-primary);">How To — Practical Clinical Skills</h1>
-          <p style="font-size:0.82rem;color:var(--text-secondary);">Five calm, scannable practical hubs with step-by-step checklists and mapped clinical visuals.</p>
+          <h1 style="font-size:1.25rem;font-weight:800;color:var(--text-primary);">How To — Practical Clinical Skills &amp; Analysers</h1>
+          <p style="font-size:0.82rem;color:var(--text-secondary);">Clean, isolated step-by-step guides and bedside analysers with zero cross-leak.</p>
         </div>
-        ${sections.map((s, idx) => `
-          <div class="v37-card">
-            <div class="v37-card-header">
-              <div>
-                <div style="font-size:0.95rem;font-weight:800;color:var(--text-primary);">${esc(s.title)}</div>
-                <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">${esc(s.sub)}</div>
-              </div>
+        ${sections.map(sec => `
+          <div class="v37-card" style="padding:16px;">
+            <div style="padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
+              <div style="font-size:0.96rem;font-weight:800;color:var(--text-primary);">${esc(sec.title)}</div>
+              <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:2px;">${esc(sec.sub)}</div>
             </div>
-            <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
-              ${s.actions.map(a => `
-                <button type="button" class="v37-btn-primary" style="min-height:44px;font-size:0.8rem;" onclick="COCKPIT_V37.openView('${a.view}')">${esc(a.label)}</button>
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+              ${sec.actions.map(a => `
+                <button type="button" onclick="COCKPIT_V37.openView('${a.view}')"
+                  style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-app);text-align:left;cursor:pointer;gap:10px;">
+                  <div class="v40-min0">
+                    <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(a.label)}</div>
+                    <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(a.desc)}</div>
+                  </div>
+                  <span style="font-size:0.88rem;font-weight:800;color:var(--accent-text);flex-shrink:0;">→</span>
+                </button>
               `).join('')}
             </div>
-            <details class="v37-disclosure" ${idx === 0 ? '' : ''}>
-              <summary>Quick bedside checklist &amp; key cues ⌄</summary>
-              <div class="v37-disclosure-body">
-                <ul class="list-disc pl-5 space-y-1">
-                  ${s.pearls.map(p => `<li>${esc(p)}</li>`).join('')}
+            <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
+              <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false"
+                style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:6px 4px;background:transparent;border:none;cursor:pointer;font-size:0.76rem;font-weight:700;color:var(--accent-text);">
+                <span>Show bedside pearls</span>
+                <span data-chev="1">▾</span>
+              </button>
+              <div class="hidden" style="padding:4px 4px 2px;">
+                <ul class="list-disc pl-5 space-y-1 text-xs" style="color:var(--text-secondary);">
+                  ${sec.pearls.map(p => `<li>${esc(p)}</li>`).join('')}
                 </ul>
               </div>
-            </details>
+            </div>
           </div>
         `).join('')}
       </div>
     `;
   }
 
-  // ---- Dedicated STUDY Tab (Continue Where You Left Off + MMed/Van Wyk + Core Library & All Uploads) ----
   // ---- Dedicated Dr van Wyk's Clinical Notes & Wits Teaching View (Separate from Wits MMed) ----
   function renderVanWykHub() {
     const refEntries = ((window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [])
@@ -738,7 +764,7 @@
           </div>
           <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openPill('fluids-dka', 'dka')">Open Fluids &amp; DKA 2-Bag Calculator →</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('procedures')">RMMCH DKA Masterclass &amp; Quiz</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('mcq-bank')">Endocrinology Part II MCQs</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">CHBAH 2024 DKA Protocol</button>
           </div>
         </div>
@@ -749,12 +775,12 @@
           </div>
           <div class="divide-y" style="border-color:var(--border-subtle);">
             ${dbNotes.map(n => `
-              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
-                <div style="min-width:0;">
+              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+                <div class="v40-min0">
                   <div style="font-size:0.86rem;font-weight:700;color:var(--text-primary);">${esc(n.title)}</div>
-                  <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(n.specialty_id || 'Endocrinology & DKA')}</div>
+                  <div class="v40-muted-sm">${esc(n.specialty_id || 'Endocrinology & DKA')}</div>
                 </div>
-                <span style="font-size:0.75rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Read →</span>
+                <span class="v40-accent-link">Read →</span>
               </button>
             `).join('')}
           </div>
@@ -766,12 +792,12 @@
           </div>
           <div class="divide-y" style="border-color:var(--border-subtle);">
             ${refEntries.map(r => `
-              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
-                <div style="min-width:0;">
+              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+                <div class="v40-min0">
                   <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(r.title || r.filename)}</div>
                   <div style="font-size:0.74rem;color:var(--text-secondary);">${esc(r.filename || '')}</div>
                 </div>
-                <span style="font-size:0.75rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Library →</span>
+                <span class="v40-accent-link">Library →</span>
               </button>
             `).join('')}
           </div>
@@ -992,7 +1018,7 @@
     modal.innerHTML = `
       <div class="v37-sheet" role="dialog" aria-modal="true" aria-label="${esc(c.title)}" style="max-width:720px;max-height:88vh;">
         <div class="v37-card-header">
-          <div style="min-width:0;">
+          <div class="v40-min0">
             <div style="font-size:0.7rem;font-weight:800;text-transform:uppercase;color:var(--accent-text);">Must-Know Reference Chart</div>
             <div style="font-size:1rem;font-weight:800;color:var(--text-primary);">${esc(c.title)}</div>
             <div style="font-size:0.76rem;color:var(--text-secondary);">${esc(c.sub)}</div>
@@ -1053,8 +1079,8 @@
         <div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--accent-text);margin-bottom:4px;">${esc(g.title)} (${g.items.length})</div>
         <div class="v37-card">
           ${g.items.slice(0, 5).map((it, idx) => `
-            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left" style="background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
-              <div style="min-width:0;">
+            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+              <div class="v40-min0">
                 <div style="font-size:0.83rem;font-weight:700;color:var(--text-primary);">${esc(it.title)}</div>
                 <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(it.subtitle || '')}</div>
               </div>
@@ -1132,6 +1158,7 @@
           <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('stg-eml')">SA STG &amp; EML + PHC Apps →</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
+              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('mindmap')">Visual Mind Maps</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">Bara (CHBAH) 2024</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('nelson-7e')">Nelson’s Essentials</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('clinical-skills')">Dangor Clinical Skills</button>
@@ -1170,14 +1197,14 @@
                 entries.forEach(e => { const c = classifyShelf(e); (byCat[c] = byCat[c] || []).push(e); });
                 return Object.keys(byCat).sort().map(cat => `
                   <div style="border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);overflow:hidden;">
-                    <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2" style="background:transparent;border:none;cursor:pointer;">
+                    <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2" class="v40-btn-plain">
                       <span style="font-weight:700;font-size:0.8rem;color:var(--text-primary);">${esc(cat)}</span>
                       <span class="tabular-num" style="font-size:0.72rem;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;flex-shrink:0;">${byCat[cat].length}</span>
                     </button>
                     <div class="hidden px-3 pb-2.5 divide-y" style="border-top:1px solid var(--border-subtle);border-color:var(--border-subtle);">
                       ${byCat[cat].map(it => {
                         const targetView = (Array.isArray(it.topics) && it.topics[0] && it.topics[0].view) ? it.topics[0].view : 'ref-library';
-                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80" style="background:transparent;border:none;cursor:pointer;">
+                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80" class="v40-btn-plain">
                           <span><b style="color:var(--text-primary);">${esc(it.title || it.filename)}</b>${it.author ? '<span style="color:var(--text-muted);"> · ' + esc(it.author) + '</span>' : ''}</span>
                           <span style="color:var(--accent-text);font-weight:700;white-space:nowrap;">Open →</span>
                         </button>`;
@@ -1192,10 +1219,10 @@
 
         <!-- 4. WITS MMED RESEARCH (STRICTLY LAST ON THE PAGE — COLLAPSED BY DEFAULT) -->
         <section class="v37-card" aria-label="Wits MMed Research">
-          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[52px] px-4 py-3 text-left flex items-center justify-between gap-2" style="background:transparent;border:none;cursor:pointer;">
+          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[52px] px-4 py-3 text-left flex items-center justify-between gap-2" class="v40-btn-plain">
             <div>
               <div style="font-size:0.92rem;font-weight:800;color:var(--text-primary);">Wits MMed Research</div>
-              <div style="font-size:0.75rem;color:var(--text-secondary);">Research methodology, biostatistics, HREC protocol checklists &amp; dissertation prep.</div>
+              <div class="v40-muted-sm">Research methodology, biostatistics, HREC protocol checklists &amp; dissertation prep.</div>
             </div>
             <span data-chev="1" style="font-size:0.88rem;color:var(--accent-text);font-weight:800;flex-shrink:0;">▾</span>
           </button>
@@ -1258,9 +1285,9 @@
               <div class="v37-card">
                 ${g.items.map((it, idx) => `
                   <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row" style="width:100%;text-align:left;background:transparent;border-left:none;border-right:none;border-top:none;cursor:pointer;">
-                    <div style="min-width:0;">
+                    <div class="v40-min0">
                       <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(it.title)}</div>
-                      <div style="font-size:0.75rem;color:var(--text-secondary);">${esc(it.subtitle || '')}</div>
+                      <div class="v40-muted-sm">${esc(it.subtitle || '')}</div>
                     </div>
                     <span style="font-size:0.72rem;font-weight:700;color:var(--accent-text);flex-shrink:0;">Open →</span>
                   </button>

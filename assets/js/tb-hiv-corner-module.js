@@ -228,19 +228,19 @@
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Age (y)</label>
-                <input type="number" min="0" max="20" step="1" value="${esc(state.egfrAgeY)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrAgeY', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                <input type="text" inputmode="decimal" min="0" max="20" step="1" value="${esc(state.egfrAgeY)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrAgeY', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Weight (kg)</label>
-                <input type="number" min="1" max="120" step="0.1" value="${esc(state.egfrWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                <input type="text" inputmode="decimal" min="1" max="120" step="0.1" value="${esc(state.egfrWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Height (cm)</label>
-                <input type="number" min="50" max="200" step="1" value="${esc(state.egfrHeightCm)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrHeightCm', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                <input type="text" inputmode="decimal" min="50" max="200" step="1" value="${esc(state.egfrHeightCm)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrHeightCm', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Creatinine (µmol/L)</label>
-                <input type="number" min="10" max="1000" step="1" value="${esc(state.egfrCrUmol)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrCrUmol', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                <input type="text" inputmode="decimal" min="10" max="1000" step="1" value="${esc(state.egfrCrUmol)}" onchange="TB_HIV_CORNER_MODULE.setEgfrField('egfrCrUmol', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>
               <div class="px-3 py-2 rounded-xl bg-teal-50 border border-teal-200">
                 <div class="text-[10px] font-bold uppercase text-teal-800">eGFR</div>
@@ -337,11 +337,11 @@
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-1">Weight (kg)</label>
-                  <input type="number" min="1" max="100" step="0.1" value="${esc(state.tbmWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setTbmField('tbmWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                  <input type="text" inputmode="decimal" min="1" max="100" step="0.1" value="${esc(state.tbmWeightKg)}" onchange="TB_HIV_CORNER_MODULE.setTbmField('tbmWeightKg', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-1">Serum Na⁺ (mmol/L)</label>
-                  <input type="number" min="100" max="139" step="1" value="${esc(state.tbmNa)}" onchange="TB_HIV_CORNER_MODULE.setTbmField('tbmNa', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                  <input type="text" inputmode="decimal" min="100" max="139" step="1" value="${esc(state.tbmNa)}" onchange="TB_HIV_CORNER_MODULE.setTbmField('tbmNa', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
                 </div>
               </div>
               <div class="grid grid-cols-2 gap-2.5 text-xs">
@@ -379,7 +379,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center text-xs">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Age (months)</label>
-                <input type="number" min="0" max="216" value="${esc(state.shineAgeMo)}" onchange="TB_HIV_CORNER_MODULE.setShine('shineAgeMo', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+                <input type="text" inputmode="decimal" min="0" max="216" value="${esc(state.shineAgeMo)}" onchange="TB_HIV_CORNER_MODULE.setShine('shineAgeMo', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
               </div>
               <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer">
                 <input type="checkbox" ${state.shineHasCxr ? 'checked' : ''} onchange="TB_HIV_CORNER_MODULE.setShine('shineHasCxr', this.checked)" class="accent-teal-600" />

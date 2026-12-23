@@ -272,10 +272,10 @@
           SAM (½ DD 15 mL/kg/1h — NO 20 mL/kg bolus), Cardiac/Meningitis (60–80% maint), Oliguric AKI (20–30 mL/kg/d insensible), &amp; DKA ISPAD Table 2 caps.
         </div>
         <button type="button" onclick="setView('chbah-2024');if(window.CHBAH_MODULE)CHBAH_MODULE.setSubtab('calculators')"
-          class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-extrabold shrink-0">Open Safety-Gated Locks →</button>
+          class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-400 text-white font-extrabold shrink-0 min-h-[44px]">Open Safety-Gated Locks →</button>
       </div>
               <span>⚠ <strong>Obesity / Adult Fluid Cap Guardrail:</strong> ${esc(ob.note)}</span>
-              ${ob.ibw ? `<button type="button" onclick="FLUIDS_DKA_MODULE.set('wt', '${ob.ibw}')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] font-extrabold shrink-0">Use IBW (${ob.ibw} kg)</button>` : ''}
+              ${ob.ibw ? `<button type="button" onclick="FLUIDS_DKA_MODULE.set('wt', '${ob.ibw}')" class="px-2.5 py-1 rounded-lg bg-amber-700 text-white text-[11px] font-extrabold shrink-0 min-h-[44px]">Use IBW (${ob.ibw} kg)</button>` : ''}
             </div>`;
           })()}
           ${!r.valid ? `<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(r.error)}</div>` : (
@@ -307,7 +307,14 @@
                   <div class="text-slate-700">Q2H: <strong>${r.sam.f75Q2H} mL</strong> • Q3H: <strong>${r.sam.f75Q3H} mL</strong><br/>Rehab F-100: ${r.sam.f100MinDay}–${r.sam.f100MaxDay} mL/day</div>
                 </div>
               </div>
-              <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+              ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+                `Weight: ${r.wt} kg (SAM Safety Mode — ${ui.samOedema ? 'Severe Oedema +++' : 'No Severe Oedema'})`,
+                `ReSoMal initial: 5 mL/kg × ${r.wt} kg = ${r.sam.resomal30Min} mL Q30min × 2h`,
+                `ReSoMal follow-on: 5–10 mL/kg/hr × ${r.wt} kg = ${r.sam.resomalHrMin}–${r.sam.resomalHrMax} mL/hr (4–10h)`,
+                `True Shock IV ONLY: 15 mL/kg × ${r.wt} kg = ${r.sam.shockBolus1Hr} mL over 1 hour`,
+                `F-75 Stabilisation: ${r.sam.f75PerKg} mL/kg/d × ${r.wt} kg = ${r.sam.f75Day} mL/day (${r.sam.f75Q2H} mL Q2H / ${r.sam.f75Q3H} mL Q3H)`
+              ], ['SAM 15 mL/kg slow IV lock', 'No routine 20 mL/kg bolus', 'HUB_CALC 0.4–130 kg']) : ''}
+              ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 (Ch. 2.4.1) • WHO 10-Step SAM • Bara') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
             ` : `
               <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                 <div class="p-3.5 rounded-xl bg-teal-50 border border-teal-200"><div class="text-teal-700 font-semibold">Total IV Rate</div><div class="text-2xl font-extrabold text-teal-950">${r.totalHr} mL/hr</div><div class="text-[11px] text-teal-700">Maint ${r.maintHr} + Def ${r.deficitHr}${r.ongoing ? ' + Loss ' + r.ongoing : ''}</div></div>
@@ -318,7 +325,13 @@
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 font-semibold">
                 Safety Caps: Max peripheral KCl ≤40 mmol/L • Max Na⁺ shift ≤8–10 mmol/L per 24h • Use isotonic maintenance fluid (0.9% NaCl / 5% Dex or balanced).
               </div>
-              <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+              ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+                `Maintenance (Holliday-Segar, ${r.wt} kg): ${r.wt <= 10 ? `100 mL/kg × ${r.wt} kg` : (r.wt <= 20 ? `1000 + 50 × (${r.wt} − 10)` : `1500 + 20 × (${r.wt} − 20)`)} = ${r.maintDay} mL/24h (${r.maintHr} mL/hr)`,
+                `Deficit (${r.defPct}%): ${r.defPct} × ${r.wt} kg × 10 = ${r.deficitMl} mL ÷ ${r.hrs}h = ${r.deficitHr} mL/hr`,
+                `Total IV Rate: ${r.maintHr} + ${r.deficitHr}${r.ongoing ? ` + ${r.ongoing} (ongoing)` : ''} = ${r.totalHr} mL/hr`,
+                `Shock Bolus (Non-SAM): 10–20 mL/kg × ${r.wt} kg = ${r.stdBolus10}–${r.stdBolus20} mL`
+              ], [r.maintCapped ? 'Maintenance capped at 2 400 mL/24h' : null, 'Max peripheral KCl ≤40 mmol/L', 'HUB_CALC 0.4–130 kg']) : ''}
+              ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • Bara • APLS 7e') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
             `
           )}
         </div>
@@ -332,7 +345,7 @@
               <h3 class="font-extrabold text-base text-slate-900">Paediatric DKA Two-Bag System Calculator (SA STG Sec 7.5.2.2)</h3>
               <p class="text-xs text-slate-500">NO insulin bolus • Start Actrapid 1–2h after fluids • Bag A (0% Dex) + Bag B (10% Dex) via 3-way tap</p>
             </div>
-            <button type="button" onclick="HUB.navigate('apls')" class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold hover:bg-rose-100">View APLS DKA Chart →</button>
+            <button type="button" onclick="HUB.navigate('apls')" class="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold hover:bg-rose-100 min-h-[44px]">View APLS DKA Chart →</button>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 text-xs">
@@ -386,7 +399,15 @@
                 <div class="text-[11px] font-bold text-rose-800">Cerebral Oedema Rescue: 3% NaCl ${r.hts3Ml} mL (5 mL/kg, max 250 mL) OR 20% Mannitol ${r.mannitol20Ml}–${Math.min(500, r.mannitol20Ml * 2)} mL IV (max 500 mL).</div>
               </div>
             </div>
-            <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+              `Maintenance (Holliday-Segar, ${r.wt} kg): ${r.maintHr} mL/hr`,
+              `Deficit (${r.defPct}% over ${r.hrs}h): (${r.defPct} × ${r.wt} × 10) ÷ ${r.hrs}h = ${r.defHr} mL/hr`,
+              `Total IV Fluid Rate: ${r.totalHr} mL/hr → Bag A (${r.bagAPct}%): ${r.bagAHr} mL/hr + Bag B (${r.bagBPct}%): ${r.bagBHr} mL/hr`,
+              `Actrapid Infusion (NO bolus): ${r.ins} U/kg/hr × ${r.wt} kg = ${r.insulinUnitsHr} U/hr`,
+              `Corrected Na⁺: Na + 0.3 × (HGT − 5.5) = ${r.corrNa} mmol/L • Eff. Osmo = ${r.effOsmo} mOsm/kg`,
+              `Cerebral Oedema 3% NaCl: 5 mL/kg × ${r.wt} kg = ${r.hts3Ml} mL (max 250 mL)`
+            ], [r.cappedAt2x ? 'Fluid rate capped at 2× maintenance' : null, 'Hold insulin if K⁺ < 3.0 mmol/L', 'HUB_CALC 0.4–130 kg']) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('ISPAD 2022 • RMMCH 2026 • SA STG/EML Jul 2026 (Sec 7.5.2.2)') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
           `}
         </div>
       `;
@@ -430,7 +451,7 @@
                 <div class="text-lg font-extrabold">${r.kclConc} mmol/L</div>
                 <div class="font-semibold">${r.kclCentralUnsafe ? '⛔ EXCEEDS EVEN CENTRAL LINE CAP (>80 mmol/L) — Dilute!' : (r.kclPeripheralUnsafe ? '⚠ EXCEEDS PERIPHERAL CAP (>40 mmol/L) — Central line + continuous ECG required.' : '✓ Safe for peripheral IV infusion (≤40 mmol/L). Never give KCl as IV push.')}</div>
               </div>
-              <div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>
+              ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • Bara PICU') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
             ` : ''}
           </div>
         </div>

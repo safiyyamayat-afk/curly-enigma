@@ -737,6 +737,14 @@
             </div>
             <button type="button" onclick="DOSING_CALC.copyWardOrder()" class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white font-bold text-[11px]">Copy Ward Order (mg / mL)</button>
           </div>
+          ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+            `Drug: ${activeDrug ? activeDrug.name : 'Selected Drug'} — ${activeInd && activeInd.label ? activeInd.label : 'Standard Indication'}`,
+            `Formula: ${activeInd && activeInd.doseText ? activeInd.doseText : 'Weight-based'} × ${res.ibwApplied ? res.ibwKg + ' kg (IBW)' : ui.weightKg + ' kg (Actual Wt)'}`,
+            res.singleDoseLow != null ? `Calculated Single Dose: ${res.singleDoseLow}${res.singleDoseHigh && res.singleDoseHigh !== res.singleDoseLow ? '–' + res.singleDoseHigh : ''} ${res.unit || 'mg'} (${res.freq || 'per protocol'})` : null,
+            res.dailyDoseLow != null ? `Total Daily Dose: ${res.dailyDoseLow}${res.dailyDoseHigh && res.dailyDoseHigh !== res.dailyDoseLow ? '–' + res.dailyDoseHigh : ''} ${res.unit || 'mg'}/day` : null,
+            `Volume Conversion (mg → mL): Target dose ÷ Stock concentration (mg/mL) = mL to draw up`
+          ], [res.maxCapApplied ? 'Adult/Max Cap Applied: ' + res.maxCapApplied : null, res.ibwApplied ? 'IBW Adjustment Applied' : null, 'HUB_CALC 0.4–130 kg']) : ''}
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • SA PHC 2025–2029 • Bara Formulary') : ''}
         ` : ''}
 
         <!-- SA STG vs Bara PICU / APLS 7e / Neurodev Clinic Protocol Variances -->

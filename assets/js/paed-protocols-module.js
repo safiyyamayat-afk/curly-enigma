@@ -12,7 +12,7 @@
 
   const state = {
     activeTab: 'burns', // burns | nai-pep | arf-kawasaki | pain-sedation
-    weightKg: '15',
+    weightKg: '',
     burnAgeBand: '1to4',
     hoursSinceBurn: '1',
     fluidsAlreadyGivenMl: '0',
@@ -32,8 +32,20 @@
   }
 
   function num(v, fb) {
-    const n = parseFloat(v);
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      const n = window.HUB_CALC.safeNum(v, 0);
+      return n !== null ? n : fb;
+    }
+    const n = Number(String(v == null ? '' : v).replace(',', '.').trim());
     return Number.isFinite(n) && n >= 0 ? n : fb;
+  }
+  function reqWt(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(v, 0.4, 130);
+    }
+    const n = Number(String(v == null ? '' : v).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    return { valid: true, weightKg: n };
   }
 
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -48,7 +60,9 @@
    * Deterministic Lund–Browder + Parkland Burns Calculator
    */
   function calcBurnsParkland(params) {
-    const wt = Math.max(1, num(params.weightKg, 15));
+    const w = reqWt(params && params.weightKg);
+    if (!w.valid) return { valid: false, error: w.error };
+    const wt = w.weightKg;
     const hrs = Math.min(23.5, Math.max(0, num(params.hoursSinceBurn, 1)));
     const alreadyMl = Math.max(0, num(params.fluidsAlreadyGivenMl, 0));
 
@@ -79,6 +93,7 @@
     const maintRateMlHr = r1(maintDayMl / 24);
 
     return {
+      valid: true,
       weightKg: r1(wt),
       tbsa,
       total24hRlMl,
@@ -94,13 +109,16 @@
   }
 
   function calcProtocolsDoses(weightKg) {
-    const wt = Math.max(1, num(weightKg, 15));
+    const w = reqWt(weightKg);
+    if (!w.valid) return { valid: false, error: w.error };
+    const wt = w.weightKg;
     const pepRegimen = wt >= 30
       ? 'TLD (TDF/3TC/DTG 300/300/50 mg) 1 tab OD × 28 d (if ≥ 10 y & eGFR > 80)'
       : wt >= 25
         ? 'ALD (ABC/3TC/DTG 600/300/50 mg) 1 tab OD × 28 d'
         : 'pALD (ABC/3TC/DTG 60/30/5 mg DT in water) weight-band OD × 28 d';
     return {
+      valid: true,
       weightKg: r1(wt),
       pepRegimen,
       ceftriaxoneStiMg: Math.min(500, Math.round(wt * 50)),
@@ -141,7 +159,9 @@
     const d = calcProtocolsDoses(state.weightKg);
     let body = '';
 
-    if (state.activeTab === 'burns') {
+    if (!d.valid && ['burns', 'nai-pep', 'arf-kawasaki', 'pain-sedation'].includes(state.activeTab)) {
+      body = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(d.error)}</div>`;
+    } else if (state.activeTab === 'burns') {
       const band = data.burns.lundBrowderAgeBands.find(b => b.id === state.burnAgeBand) || data.burns.lundBrowderAgeBands[1];
       const b = calcBurnsParkland(state);
       body = `
@@ -166,11 +186,11 @@
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Hours Since Burn</label>
-                <input type="number" min="0" max="23" step="0.1" value="${esc(state.hoursSinceBurn)}" onchange="PAED_PROTOCOLS_MODULE.setField('hoursSinceBurn', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+                <input type="text" inputmode="decimal" min="0" max="23" step="0.1" value="${esc(state.hoursSinceBurn)}" onchange="PAED_PROTOCOLS_MODULE.setField('hoursSinceBurn', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">RL Already Given (mL)</label>
-                <input type="number" min="0" max="10000" step="50" value="${esc(state.fluidsAlreadyGivenMl)}" onchange="PAED_PROTOCOLS_MODULE.setField('fluidsAlreadyGivenMl', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+                <input type="text" inputmode="decimal" min="0" max="10000" step="50" value="${esc(state.fluidsAlreadyGivenMl)}" onchange="PAED_PROTOCOLS_MODULE.setField('fluidsAlreadyGivenMl', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
               </div>
               <div class="rounded-xl bg-teal-50 border border-teal-200 p-2">
                 <div class="text-[10px] font-bold uppercase text-teal-800">Target Urine Output</div>
@@ -190,7 +210,7 @@
               ].map(f => `
                 <div>
                   <label class="block text-[10px] font-bold text-slate-600 mb-0.5">${esc(f.label)}</label>
-                  <input type="number" min="0" max="${f.max}" step="0.1" value="${esc(state[f.k])}" onchange="PAED_PROTOCOLS_MODULE.setField('${f.k}', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-mono font-bold" />
+                  <input type="text" inputmode="decimal" min="0" max="${f.max}" step="0.1" value="${esc(state[f.k])}" onchange="PAED_PROTOCOLS_MODULE.setField('${f.k}', this.value)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 font-mono font-bold" />
                 </div>
               `).join('')}
             </div>
@@ -363,7 +383,7 @@
             </div>
             <div class="flex items-center gap-2 bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
               <label class="text-[11px] font-bold text-teal-300 uppercase">Weight (kg):</label>
-              <input type="number" min="1" max="120" step="0.1" value="${esc(state.weightKg)}" onchange="PAED_PROTOCOLS_MODULE.setField('weightKg', this.value)" class="w-20 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-sm font-mono font-extrabold" />
+              <input type="text" inputmode="decimal" min="1" max="120" step="0.1" value="${esc(state.weightKg)}" onchange="PAED_PROTOCOLS_MODULE.setField('weightKg', this.value)" class="w-20 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-sm font-mono font-extrabold" />
             </div>
           </div>
         </div>
@@ -378,6 +398,16 @@
         </div>
 
         ${body}
+        ${d.valid && window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? (() => {
+          const bW = calcBurnsParkland(state);
+          return window.HUB_CALC.calcWorkingBox('paed-proto-work', [
+            `Active Weight: ${d.weightKg} kg (HUB_CALC bounds 0.4–130 kg)`,
+            state.activeTab === 'burns' && bW.valid
+              ? `Parkland RL (24h): 4 mL × ${d.weightKg} kg × ${bW.tbsa}% TBSA = ${bW.total24hMl} mL (First 8h: ${bW.first8hTargetMl} mL → ${bW.first8hRateMlHr} mL/h; Next 16h: ${bW.next16hRateMlHr} mL/h)`
+              : `Kawasaki IVIG (2 g/kg): ${d.ivigGrams} g • High-dose Aspirin: ${d.aspirinHighDayMg} mg/day • Paracetamol (15 mg/kg): ${d.paracetamolMg} mg`
+          ]);
+        })() : ''}
+        ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • Bara • Red Cross Burns • Revised Jones / AHA') : ''}
       </div>
     `;
   }

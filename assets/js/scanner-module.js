@@ -3749,7 +3749,7 @@
                   </label>
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">FiO₂ (%)</span>
-                    <input type="number" inputmode="decimal" min="21" max="100" value="${esc(state.bgFio2)}" placeholder="21" onkeydown="if(event.key==='Enter')this.blur()" onchange="SCANNER_MODULE.setBgFio2(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
+                    <input type="text" inputmode="decimal" min="21" max="100" value="${esc(state.bgFio2)}" placeholder="21" onkeydown="if(event.key==='Enter')this.blur()" onchange="SCANNER_MODULE.setBgFio2(this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-mono" />
                   </label>
                   <label class="block">
                     <span class="block text-[10px] font-bold text-slate-600">MAP (cmH₂O, opt)</span>

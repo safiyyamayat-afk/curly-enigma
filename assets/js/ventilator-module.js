@@ -61,10 +61,10 @@
     activeTab: 'understand', // understand | initial | niv | hfov | adjust | calc
     // Tab 2: SA Initial Settings
     initAgeGroup: 'toddler',
-    initWeightKg: '14',
+    initWeightKg: '',
     initPathology: 'restrictive',
     // Tab 3: HFNC Calculator
-    hfncWeightKg: '12',
+    hfncWeightKg: '',
     // Tab 5: Live Bedside Adjuster + Extubation Checklist
     adjMode: 'conventional', // niv | conventional | hfov
     adjProblem: 'low_pao2',  // low_pao2 | high_pao2 | high_pco2 | low_pco2 | high_pressure | on_target
@@ -81,7 +81,7 @@
     calcVtMl: '90',
     calcPaco2: '45',
     calcRr: '24',
-    calcWeightKg: '15',
+    calcWeightKg: '',
     calcAltitude: 'highveld', // highveld (PB 625 mmHg) | sea_level (PB 760 mmHg)
     // Bridge banner state
     bridgeNote: '',
@@ -147,8 +147,20 @@
   }
 
   function num(val) {
-    const n = parseFloat(val);
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      return window.HUB_CALC.safeNum(val);
+    }
+    if (val === '' || val === null || val === undefined) return null;
+    const n = Number(String(val).replace(',', '.').trim());
     return Number.isFinite(n) ? n : null;
+  }
+  function reqWt(val) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(val, 0.4, 130);
+    }
+    const n = num(val);
+    if (n === null || n < 0.4 || n > 130) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    return { valid: true, weightKg: n };
   }
 
   function round1(n) {
@@ -182,8 +194,11 @@
     const ageObj = ageList.find((a) => a.id === o.ageGroup) || ageList[3] || {
       id: 'toddler', label: 'Young Child (1–5 y)', defaultWt: 14, rrBase: 22, rrRange: '20–28', tiBase: 0.7, tiRange: '0.60–0.80', spo2Target: '92–97%', ettUncuffed: 'Age/4 + 4 mm', ettCuffed: 'Age/4 + 3.5 mm', depthRule: 'Age/2 + 12 cm (or ID × 3)'
     };
-    const rawWt = num(o.weightKg);
-    const wt = (rawWt && rawWt > 0.3 && rawWt <= 150) ? rawWt : ageObj.defaultWt;
+    const wChk = reqWt(o.weightKg);
+    if (!wChk.valid) {
+      return { valid: false, error: wChk.error, warnings: [wChk.error], ageLabel: ageObj.label, weightKg: null };
+    }
+    const wt = wChk.weightKg;
     const pathology = o.pathology || 'normal';
 
     let mode = (ageObj.id === 'preterm' || ageObj.id === 'term')
@@ -290,6 +305,7 @@
     }
 
     return {
+      valid: true,
       ageGroup: ageObj.id,
       ageLabel: ageObj.label,
       weightKg: round1(wt),
@@ -323,10 +339,11 @@
    *    2 L/kg/min for first 10 kg + 0.5 L/kg/min for each kg > 10 kg (cap 60 L/min)
    */
   function calcHfncFlow(weightKg) {
-    const wt = num(weightKg);
-    if (!wt || wt <= 0) {
-      return { valid: false, error: 'Enter a valid weight in kg (> 0).' };
+    const wChk = reqWt(weightKg);
+    if (!wChk.valid) {
+      return { valid: false, error: wChk.error };
     }
+    const wt = wChk.weightKg;
     let flow = wt <= 10 ? wt * 2 : (20 + (wt - 10) * 0.5);
     const capped = flow > 60;
     if (capped) flow = 60;
@@ -1052,7 +1069,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Weight (kg)</label>
-              <input type="number" inputmode="decimal" step="0.1" min="0.4" max="150" value="${esc(state.initWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setInitWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-900" />
+              <input type="text" inputmode="decimal" value="${esc(state.initWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setInitWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Primary Lung Pathology</label>
@@ -1064,6 +1081,7 @@
         </div>
 
         <!-- Deterministic Settings Output Card -->
+        ${!res.valid ? `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(res.error)}</div>` : `
         <div class="bg-white rounded-2xl border-2 ${res.co2Tone === 'red' ? 'border-rose-300' : res.co2Tone === 'amber' ? 'border-amber-300' : 'border-teal-300'} p-4 sm:p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div>
@@ -1119,8 +1137,17 @@
             </ul>
           ` : ''}
 
-          <div class="text-[11px] text-slate-500">Source: ${esc(res.source)}</div>
+          ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+            `Patient: ${res.ageLabel} • Weight: ${res.weightKg} kg • Mode: ${res.mode}`,
+            `Tidal Volume (Vₜ): ${res.vtPerKg} × ${res.weightKg} kg = ${res.vtMlRange}`,
+            `Pressures: Starting PIP ${res.pipStart} (${res.pipCap}) • PEEP ${res.peep}`,
+            `Rate & Timing: RR ${res.rr} • Tᵢ ${res.ti} • Target I:E ${res.ieTarget}`,
+            `Airway (Mogane Ch. 13): ETT ${res.ettEst} • Oral Depth ${res.depthEst}`
+          ], ['Keep driving pressure ΔP ≤ 15 cmH₂O', 'Cuff pressure < 20 cmH₂O', 'HUB_CALC 0.4–130 kg']) : ''}
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 (Ch. 23) • Mogane Ch. 13 • PALICC-2 • Bara PICU') : `<div class="text-[11px] text-slate-500">Source: ${esc(res.source)}</div>`}
         </div>
+
+        `}
 
         <!-- RSI & Sedation Quick Reference + 1-Click Dosing Calculator Link -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
@@ -1170,7 +1197,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">Child Weight (kg)</label>
-              <input type="number" inputmode="decimal" step="0.1" min="1" max="120" value="${esc(state.hfncWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setHfncWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900" />
+              <input type="text" inputmode="decimal" step="0.1" min="1" max="120" value="${esc(state.hfncWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setHfncWeight(this.value)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-bold text-slate-900" />
             </div>
             <div class="sm:col-span-2 p-3.5 rounded-xl bg-teal-50 border border-teal-200">
               ${hfncCalc.valid ? `
@@ -1543,15 +1570,15 @@
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
             <div>
               <label class="block text-[11px] font-bold text-slate-600">MAP (cmH₂O)</label>
-              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcMap)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcMap', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcMap)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcMap', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">FiO₂ (%)</label>
-              <input type="number" inputmode="decimal" min="21" max="100" value="${esc(state.calcFio2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcFio2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" min="21" max="100" value="${esc(state.calcFio2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcFio2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">PaO₂ (${esc(state.calcPao2Unit)})</label>
-              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPao2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPao2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcPao2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPao2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Gas Unit</label>
@@ -1562,7 +1589,7 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">SpO₂ (%)</label>
-              <input type="number" inputmode="decimal" min="50" max="100" value="${esc(state.calcSpo2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcSpo2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" min="50" max="100" value="${esc(state.calcSpo2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcSpo2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Altitude (A–a)</label>
@@ -1573,27 +1600,27 @@
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Pplat (cmH₂O)</label>
-              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPplat)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPplat', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcPplat)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPplat', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">PEEP (cmH₂O)</label>
-              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPeep)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPeep', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcPeep)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPeep', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Vₜ (mL)</label>
-              <input type="number" inputmode="decimal" step="1" value="${esc(state.calcVtMl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcVtMl', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="1" value="${esc(state.calcVtMl)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcVtMl', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">PaCO₂ (${esc(state.calcPao2Unit)})</label>
-              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcPaco2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPaco2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcPaco2)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcPaco2', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">RR (/min)</label>
-              <input type="number" inputmode="decimal" step="1" value="${esc(state.calcRr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcRr', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="1" value="${esc(state.calcRr)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcRr', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
             <div>
               <label class="block text-[11px] font-bold text-slate-600">Weight (kg)</label>
-              <input type="number" inputmode="decimal" step="0.1" value="${esc(state.calcWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcWeightKg', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(state.calcWeightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="VENTILATOR_MODULE.setCalcField('calcWeightKg', this.value)" class="mt-0.5 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono font-bold" />
             </div>
           </div>
         </div>
@@ -1905,7 +1932,7 @@
     applyBridgePayload,
     setTab(t) { state.activeTab = t; rerender(); },
     syncWeight(w) { state.weightKg = String(w); },
-    resetFromPatient() { state.weightKg = ''; state.initWeightKg = '12'; state.hfncWeightKg = '10'; },
+    resetFromPatient() { state.weightKg = ''; state.initWeightKg = ''; state.hfncWeightKg = ''; state.calcWeightKg = ''; },
     setInitAgeGroup(id) {
       state.initAgeGroup = id;
       const data = window.HUB_VENTILATORS;

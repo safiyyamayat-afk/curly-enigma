@@ -286,4 +286,126 @@ test('16. Stock Converter handles liquid/solid math, edge-weight doses & invalid
   assert.strictEqual(SC.computeConversion().status, 'awaiting');
 });
 
+
+// === Batch 1 (v39.1): Clinical Safety & Precision Edge-Case Tests ===
+const vmB1 = require('vm');
+const ROOT_B1 = path.join(__dirname, '..');
+const b1Sandbox = {
+  window: {},
+  document: { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], body: { classList: { contains: () => false } } },
+  localStorage: { _d: {}, getItem(k){return this._d[k]||null;}, setItem(k,v){this._d[k]=String(v);}, removeItem(k){delete this._d[k];} },
+  navigator: { clipboard: {} },
+  console, Math, Date, Number, String, Array, Object, JSON, RegExp, Error, parseFloat, parseInt, isNaN, isFinite
+};
+b1Sandbox.window = b1Sandbox;
+const b1Files = [
+  'assets/js/hub-calc-utils.js',
+  ...fs.readdirSync(path.join(ROOT_B1, 'assets/data')).filter(f => f.endsWith('.js') && !f.includes('hub-db') && !f.includes('nelson') && !f.includes('intense')).map(f => 'assets/data/' + f),
+  'assets/data/paed-protocols-data.js',
+  'assets/data/specialty-emergencies-data.js',
+  'assets/data/ventilator-data.js',
+  'assets/data/neonatal-v30-data.js',
+  'assets/js/abx-stewardship-module.js',
+  'assets/js/neonatal-module.js',
+  'assets/js/ventilator-module.js',
+  'assets/js/tox-blood-module.js',
+  'assets/js/paed-protocols-module.js',
+  'assets/js/specialty-emergencies-module.js',
+  'assets/js/hiv-tb-module.js'
+];
+for (const bf of b1Files) {
+  const fp = path.join(ROOT_B1, bf);
+  if (fs.existsSync(fp)) {
+    vmB1.runInNewContext(fs.readFileSync(fp, 'utf8'), b1Sandbox, { filename: bf });
+  }
+}
+const ABX = b1Sandbox.ABX_STEWARDSHIP_MODULE;
+const NEO = b1Sandbox.NEONATAL_MODULE;
+const VENT = b1Sandbox.VENTILATOR_MODULE;
+const TOX = b1Sandbox.TOX_BLOOD_MODULE;
+const PP = b1Sandbox.PAED_PROTOCOLS_MODULE;
+const SE = b1Sandbox.SPECIALTY_EMERGENCIES_MODULE;
+const HTB = b1Sandbox.HIV_TB_MODULE;
+
+test('17. Empiric Sepsis (abx-stewardship) rejects invalid weights & parses SA comma decimals ("3,5")', () => {
+  for (const bad of [0, -5, '', 150]) {
+    assert.strictEqual(ABX.calcScenarioDoses('neo_early', bad).valid, false, `Expected invalid for weight=${JSON.stringify(bad)}`);
+  }
+  const c04 = ABX.calcScenarioDoses('neo_early', 0.4);
+  assert.strictEqual(c04.valid, true);
+  assert.strictEqual(c04.weightKg, 0.4);
+  const c35 = ABX.calcScenarioDoses('neo_early', '3,5');
+  assert.strictEqual(c35.valid, true);
+  assert.strictEqual(c35.weightKg, 3.5);
+  assert.strictEqual(c35.doses[0].calcMg, 175); // 50 mg/kg * 3.5 kg = 175 mg (NOT 150 mg!)
+});
+
+test('18. Neonatal Workbench (calcGir, calcResus, calcDrugInfusion) enforces 0.4–15 kg & parses "3,5" cleanly', () => {
+  for (const bad of [0, -5, '', 150]) {
+    assert.strictEqual(NEO.calcGir(bad, 120, 10).valid, false, `calcGir should reject ${JSON.stringify(bad)}`);
+    assert.strictEqual(NEO.calcResus(bad, 32).valid, false, `calcResus should reject ${JSON.stringify(bad)}`);
+  }
+  const g04 = NEO.calcGir(0.4, 120, 10);
+  assert.strictEqual(g04.valid, true);
+  assert.strictEqual(g04.wt, 0.4);
+  const g35 = NEO.calcGir('3,5', 120, 10);
+  assert.strictEqual(g35.valid, true);
+  assert.strictEqual(g35.wt, 3.5);
+  assert.strictEqual(g35.totalMlDay, 420); // 3.5 * 120 = 420 (NOT 360!)
+  NEO.set('convWt', '');
+  assert.strictEqual(NEO.calcDrugInfusion().valid, false);
+  NEO.set('convWt', '2400');
+  assert.ok(NEO.calcDrugInfusion().warnings.some(w => w.includes('UNIT GUARD')));
+});
+
+test('19. Ventilator Workbench rejects invalid weights (no 12/14/15 kg fallback) & accepts "3,5" and 0.4 kg', () => {
+  for (const bad of [0, -5, '', 150]) {
+    assert.strictEqual(VENT.calcInitialSettings({ ageGroup: 'toddler', weightKg: bad, pathology: 'normal' }).valid, false);
+    assert.strictEqual(VENT.calcHfncFlow(bad).valid, false);
+  }
+  const v04 = VENT.calcInitialSettings({ ageGroup: 'preterm', weightKg: 0.4, pathology: 'restrictive' });
+  assert.strictEqual(v04.valid, true);
+  const v35 = VENT.calcHfncFlow('3,5');
+  assert.strictEqual(v35.valid, true);
+  assert.strictEqual(v35.flowLpm, 7); // 3.5 * 2 = 7 L/min
+});
+
+test('20. Tox/Blood, Paed Protocols & Specialty Emergencies enforce 0.4–130 kg & parse "3,5" cleanly', () => {
+  for (const bad of [0, -5, '', 150]) {
+    assert.strictEqual(TOX.calcNac2BagSA(bad).valid, false);
+    assert.strictEqual(TOX.calcAtropineStart(bad).valid, false);
+    assert.strictEqual(PP.calcBurnsParkland({ weightKg: bad, burnAntTrunkPct: 10 }).valid, false);
+    assert.strictEqual(PP.calcProtocolsDoses(bad).valid, false);
+    assert.strictEqual(SE.calcBsaAndDoses(bad, 100, 4).valid, false);
+  }
+  assert.strictEqual(TOX.calcNac2BagSA('3,5').weightKg, 3.5);
+  assert.strictEqual(PP.calcBurnsParkland({ weightKg: 0.4, burnAntTrunkPct: 10 }).valid, true);
+  assert.strictEqual(PP.calcProtocolsDoses('3,5').weightKg, 3.5);
+  assert.strictEqual(SE.calcBsaAndDoses('3,5', 52, 0.1).weightKg, 3.5);
+});
+
+test('21. Crash Card 0.4 kg micro-preemie preserves 3-decimal IM Adrenaline + micro-preemie warning', () => {
+  const c04 = CC.calcCrashValues(0.4, '');
+  assert.strictEqual(c04.valid, true);
+  assert.strictEqual(c04.adrImMg, 0.004);
+  assert.strictEqual(c04.adrImMl, 0.004);
+  assert.ok(c04.adrImWarning && c04.adrImWarning.includes('<1 kg'), 'Expected <1 kg IM Adrenaline warning');
+});
+
+test('22. HIV/TB Prescriber parses SA comma decimals ("3,5") & all secondary calculators have zero type="number" inputs', () => {
+  assert.strictEqual(HTB.calcArt('3,5', '0,5', false).valid, true);
+  assert.strictEqual(HTB.calcTb('3,5', '0,5', 'ds-tb').valid, true);
+  for (const rel of [
+    'assets/js/abx-stewardship-module.js', 'assets/js/neonatal-module.js',
+    'assets/js/ventilator-module.js', 'assets/js/tox-blood-module.js',
+    'assets/js/paed-protocols-module.js', 'assets/js/specialty-emergencies-module.js',
+    'assets/js/hiv-tb-module.js', 'assets/js/stock-converter.js',
+    'assets/js/blood-gas-module.js', 'assets/js/bedside-scores-module.js',
+    'assets/js/road-to-health-module.js'
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT_B1, rel), 'utf8');
+    assert.strictEqual(/type="number"/i.test(src), false, `Found leftover type="number" in ${rel}`);
+  }
+});
+
 console.log(`\nALL ${passed}/${passed} CLINICAL SAFETY & CALCULATOR UNIT TESTS PASSED!`);

@@ -83,8 +83,10 @@
     const cardiovert2J = Math.min(200, Math.max(2, Math.round(wt * 2)));
     const adrMcg = Math.min(1000, Math.round(wt * 10));
     const adrMl10k = Math.min(10, r2(wt * 0.1)); // 1:10,000 = 100 mcg/mL
-    const adrImMg = Math.min(0.5, r2(wt * 0.01)); // 1:1,000 = 1 mg/mL
-    const adrImMl = Math.min(0.5, r2(wt * 0.01));
+    const r3 = n => Math.round(n * 1000) / 1000;
+    const adrImMg = wt < 1 ? r3(wt * 0.01) : Math.min(0.5, r2(wt * 0.01)); // 1:1,000 = 1 mg/mL
+    const adrImMl = wt < 1 ? r3(wt * 0.01) : Math.min(0.5, r2(wt * 0.01));
+    const adrImWarning = wt < 1 ? `Micro-preemie (<1 kg): IM Adrenaline (${adrImMg} mg / ${adrImMl} mL) is non-standard — verify IV 1:10,000 dosing (${adrMl10k} mL).` : '';
     const amiodaroneMg = Math.min(300, Math.round(wt * 5));
     const bolus10Ml = Math.min(500, Math.round(wt * 10));
     const bolus20Ml = Math.min(1000, Math.round(wt * 20));
@@ -157,6 +159,7 @@
       adrMl10k,
       adrImMg,
       adrImMl,
+      adrImWarning,
       amiodaroneMg,
       bolus10Ml,
       bolus20Ml,
@@ -375,12 +378,21 @@
             </div>
           </div>
 
+          ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+            `Weight: ${c.weightKg} kg${c.ageYears != null ? ` • Age: ${c.ageYears} yr` : ''}`,
+            `Defibrillation: 4 J/kg × ${c.weightKg} kg = ${c.defibJ} J (max 200 J)`,
+            `Sync Cardioversion: 1 J/kg = ${c.cardiovert1J} J → 2 J/kg = ${c.cardiovert2J} J (max 200 J)`,
+            `Adrenaline 1:10,000: 10 mcg/kg (0.1 mL/kg) × ${c.weightKg} kg = ${c.adrMcg} mcg (${c.adrMl10k} mL, max 1 000 mcg)`,
+            `Amiodarone: 5 mg/kg × ${c.weightKg} kg = ${c.amiodaroneMg} mg (max 300 mg) • 10% Dex: 2 mL/kg = ${c.dex10Ml} mL`,
+            `ETT Sizing: Cuffed ${c.ettCuffed} / Uncuffed ${c.ettUncuffed} • Oral Depth: ${c.oralDepth} (Blade: ${c.blade})`
+          ], ['Cardioversion & Defib capped at 200 J', 'Neonatal ETT age-guard active', 'HUB_CALC 0.4–130 kg']) : ''}
           ${state.eventLog.length ? `
             <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-1.5">
               <div class="text-xs font-extrabold text-slate-700 uppercase">Session Event Log</div>
               ${state.eventLog.slice(0, 8).map(e => `<div class="text-xs text-slate-700 font-mono"><span class="text-slate-400 mr-2">[${esc(e.t)}]</span>${esc(e.text)}</div>`).join('')}
             </div>
           ` : ''}
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 (Ch. 23) • Bara • APLS 7e • RCSA Neonatal Guard') : ''}
         </div>
       `;
     } else if (state.activeTab === 'status') {
@@ -426,6 +438,7 @@
             <div>
               <div class="text-xs font-extrabold text-rose-900 uppercase">IM Adrenaline 1:1,000 (1 mg/mL) — Anterolateral Mid-Thigh</div>
               <div class="text-2xl font-extrabold font-mono text-rose-950">${c.adrImMl} mL (${c.adrImMg} mg) IM NOW</div>
+              ${c.adrImWarning ? `<div class="mt-1.5 p-2 rounded-lg bg-amber-100 border border-amber-300 text-[11px] font-bold text-amber-950">⚠ ${esc(c.adrImWarning)}</div>` : ''}
               <div class="text-xs text-rose-800">0.01 mL/kg (10 mcg/kg) • Max 0.5 mL (0.5 mg) • Repeat Q5 min if no response</div>
             </div>
             <span class="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-extrabold">CRITICAL — NEVER DELAY</span>
@@ -512,7 +525,7 @@
             <div class="p-4 rounded-2xl bg-rose-600 text-white shadow-sm border border-rose-700 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="text-sm font-extrabold">⛔ NEONATAL ARREST GUARDRAIL (&lt; 28 days / ≤ 3.5 kg)</div>
-                <button type="button" onclick="if(window.NEONATAL_MODULE)NEONATAL_MODULE.setTab('resus'); if(window.HUB)HUB.navigate('neonatal-workbench');" class="px-3 py-1.5 rounded-xl bg-white text-rose-800 hover:bg-rose-50 text-xs font-extrabold shadow-sm">Open SA Neonatal Resus &amp; Lines →</button>
+                <button type="button" onclick="if(window.NEONATAL_MODULE)NEONATAL_MODULE.setTab('resus'); if(window.HUB)HUB.navigate('neonatal-workbench');" class="px-3 py-1.5 rounded-xl bg-white text-rose-800 hover:bg-rose-50 text-xs font-extrabold shadow-sm min-h-[44px]">Open SA Neonatal Resus &amp; Lines →</button>
               </div>
               <div class="text-xs opacity-95 leading-relaxed">
                 Do <strong>NOT</strong> use paediatric 4-minute APLS cycles or routine 4 J/kg defibrillation in a newborn. Follow the <strong>SA Neonatal Resuscitation Manual (SAPA/RCSA)</strong>: <strong>3:1 CPR</strong> (90:30/min, two-thumb encircling) if HR &lt; 60 after 30 s effective PPV (Neopuff PIP 20–25 / PEEP 5), <strong>Adrenaline 1:10 000</strong> 0.1–0.3 mL/kg IV/UVC q3–5 min (1 mL/kg ETT bridge).

@@ -28,7 +28,7 @@
     gainDays: '3',
 
     // 2. Fluids, GIR, Dextrose Mixer, Feeds & UOP
-    girWt: '1.8',
+    girWt: '',
     tfiMlKgDay: '120',
     dexPct: '10',
     mixTargetPct: '12.5',
@@ -41,7 +41,7 @@
     uopHours: '12',
 
     // 3. Airway, Resuscitation & Lines
-    resusWt: '1.5',
+    resusWt: '',
     resusGa: '32',
 
     // 4. Respiratory & Oxygenation
@@ -73,12 +73,12 @@
     jaundiceRisk: 'standard',    // standard | highrisk
 
     // 7. Drug & Infusion Converters
-    convWt: '2.4',
+    convWt: '',
     convDoseMgKg: '50',
     convDoseUnit: 'mg/kg',       // mg/kg | mcg/kg
     convStockMg: '100',
     convStockMl: '1',
-    infWt: '2.4',
+    infWt: '',
     infMode: 'doseToRate',       // doseToRate | rateToDose
     infDoseMcgKgMin: '10',
     infRateMlHr: '1.0',
@@ -108,8 +108,21 @@
   }
 
   function num(v, fallback) {
-    const n = parseFloat(v);
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      const n = window.HUB_CALC.safeNum(v);
+      return n !== null ? n : (fallback == null ? 0 : fallback);
+    }
+    if (v === '' || v === null || v === undefined) return fallback == null ? 0 : fallback;
+    const n = Number(String(v).replace(',', '.').trim());
     return Number.isFinite(n) ? n : (fallback == null ? 0 : fallback);
+  }
+  function reqNeoWt(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(v, 0.4, 15);
+    }
+    const n = num(v, NaN);
+    if (!Number.isFinite(n) || n < 0.4 || n > 15) return { valid: false, error: 'Enter a valid neonatal weight (0.4–15 kg) — no silent default assumed.' };
+    return { valid: true, weightKg: n };
   }
 
   function getDB() {
@@ -170,11 +183,17 @@
 
   // 2. Fluids, GIR, Dextrose Mixer, Enteral Feeds & UOP (preserves calcGir() API!)
   function calcGir(wtArg, tfiArg, dexArg, targetArg, totalMlArg, baseArg) {
-    let wt = num(wtArg != null ? wtArg : ui.girWt, 1.8);
+    const rawIn = wtArg != null ? wtArg : ui.girWt;
+    const rawNum = num(rawIn, NaN);
     const warnings = [];
-    if (wt <= 0) return { valid: false, warnings: ['Weight must be > 0 kg'] };
-    if (wt > 12) warnings.push('UNIT GUARD: Weight >12 kg entered — did you enter grams (g) instead of kilograms (kg)? Divide grams by 1000!');
-    wt = Math.max(0.35, Math.min(10, wt));
+    if (Number.isFinite(rawNum) && rawNum > 12) {
+      warnings.push('UNIT GUARD: Weight >12 kg entered — did you enter grams (g) instead of kilograms (kg)? Divide grams by 1000!');
+    }
+    const wChk = reqNeoWt(rawIn);
+    if (!wChk.valid) {
+      return { valid: false, error: wChk.error, warnings: warnings.length ? warnings : [wChk.error], wt: 0, tfi: 0, dex: 0, totalMlDay: 0, rateMlHr: 0, gir: 0, centralLineRequired: false, dexBolus25: 0, targetPct: 0, totalMixMl: 0, basePct: 0, vol50: 0, volBase: 0, lineWarn: '', feedTfi: 0, intervalH: 3, feedsPerDay: 8, mlPerFeed: 0, kcalPer100: 67, kcalKgDay: 0, uopMlKgHr: 0, uopStatus: '' };
+    }
+    const wt = wChk.weightKg;
 
     const tfi = Math.max(20, Math.min(240, num(tfiArg != null ? tfiArg : ui.tfiMlKgDay, 120)));
     const dex = Math.max(5, Math.min(25, num(dexArg != null ? dexArg : ui.dexPct, 10)));
@@ -225,11 +244,17 @@
 
   // 3. Airway, Resuscitation & Lines (preserves calcResus() API!)
   function calcResus(wtArg, gaArg) {
-    let wt = num(wtArg != null ? wtArg : ui.resusWt, 1.5);
+    const rawIn = wtArg != null ? wtArg : ui.resusWt;
+    const rawNum = num(rawIn, NaN);
     const warnings = [];
-    if (wt <= 0) return { valid: false, warnings: ['Weight must be > 0 kg'] };
-    if (wt > 12) warnings.push('UNIT GUARD: Weight >12 kg entered — did you enter grams instead of kg?');
-    wt = Math.max(0.4, Math.min(6.5, wt));
+    if (Number.isFinite(rawNum) && rawNum > 12) {
+      warnings.push('UNIT GUARD: Weight >12 kg entered — did you enter grams instead of kg?');
+    }
+    const wChk = reqNeoWt(rawIn);
+    if (!wChk.valid) {
+      return { valid: false, error: wChk.error, warnings: warnings.length ? warnings : [wChk.error] };
+    }
+    const wt = Math.min(6.5, wChk.weightKg);
     const ga = Math.max(23, Math.min(43, num(gaArg != null ? gaArg : ui.resusGa, 32)));
 
     const ettSize = wt < 1.0 ? '2.5 mm' : wt < 2.0 ? '3.0 mm' : wt < 3.0 ? '3.5 mm' : '3.5–4.0 mm';
@@ -423,10 +448,16 @@
 
   // 7. Drug & Continuous Infusion Converter (with 10-fold & mcg vs mg guards)
   function calcDrugInfusion() {
-    let wt = num(ui.convWt, 2.4);
+    const rawWt = num(ui.convWt, NaN);
     const warnings = [];
-    if (wt > 12) warnings.push('UNIT GUARD: Weight >12 kg — confirm you entered kilograms (kg), NOT grams (g)!');
-    wt = Math.max(0.35, Math.min(10, wt));
+    if (Number.isFinite(rawWt) && rawWt > 12) {
+      warnings.push('UNIT GUARD: Weight >12 kg — confirm you entered kilograms (kg), NOT grams (g)!');
+    }
+    const wChk = reqNeoWt(ui.convWt);
+    if (!wChk.valid) {
+      return { valid: false, error: wChk.error, wt: 0, dosePerKg: 0, isMcg: false, totalDoseMg: 0, totalDoseMcg: 0, concMgPerMl: 0, volToDrawMl: 0, infWt: 0, syringeMg: 0, syringeMl: 50, concMcgPerMl: 0, calcRateMlHr: 0, calcDoseMcgKgMin: 0, ruleOf3MgIn50: 0, warnings: warnings.length ? warnings : [wChk.error] };
+    }
+    const wt = wChk.weightKg;
 
     const dosePerKg = Math.max(0, num(ui.convDoseMgKg, 50));
     const isMcg = ui.convDoseUnit === 'mcg/kg';
@@ -442,9 +473,10 @@
     if (volToDrawMl > 20) warnings.push('10-FOLD ERROR CHECK: Calculated single-dose volume >20 mL — verify dose units (mcg vs mg) and vial concentration!');
 
     // Continuous Infusion Converter (mcg/kg/min <-> mL/hr)
-    let infWt = num(ui.infWt, 2.4);
-    if (infWt > 12) warnings.push('INFUSION UNIT GUARD: Weight >12 kg — verify kg vs grams!');
-    infWt = Math.max(0.35, Math.min(10, infWt));
+    const rawInf = num(ui.infWt || ui.convWt, NaN);
+    if (Number.isFinite(rawInf) && rawInf > 12) warnings.push('INFUSION UNIT GUARD: Weight >12 kg — verify kg vs grams!');
+    const infChk = reqNeoWt(ui.infWt || ui.convWt);
+    const infWt = infChk.valid ? infChk.weightKg : wt;
     const syringeMg = Math.max(0.01, num(ui.infDrugMgInSyringe, 36));
     const syringeMl = Math.max(1, num(ui.infSyringeVolMl, 50));
     const concMcgPerMl = (syringeMg * 1000) / syringeMl;
@@ -463,6 +495,7 @@
     const ruleOf3MgIn50 = +(3 * infWt).toFixed(2);
 
     return {
+      valid: true,
       wt, dosePerKg, isMcg, totalDoseMg, totalDoseMcg, concMgPerMl, volToDrawMl,
       infWt, syringeMg, syringeMl, concMcgPerMl, calcRateMlHr, calcDoseMcgKgMin, ruleOf3MgIn50, warnings
     };
@@ -820,11 +853,11 @@
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <label class="block"><span class="font-bold text-slate-600">Gestational Age (wks)</span>
-              <input type="number" min="24" max="42" value="${esc(ui.gaWks)}" onchange="NEONATAL_MODULE.set('gaWks', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" min="24" max="42" value="${esc(ui.gaWks)}" onchange="NEONATAL_MODULE.set('gaWks', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label class="block"><span class="font-bold text-slate-600">Postnatal Age (hours)</span>
-              <input type="number" min="0" max="336" value="${esc(ui.pnaHrs)}" onchange="NEONATAL_MODULE.set('pnaHrs', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" min="0" max="336" value="${esc(ui.pnaHrs)}" onchange="NEONATAL_MODULE.set('pnaHrs', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label class="block"><span class="font-bold text-slate-600">Total Bilirubin (µmol/L)</span>
-              <input type="number" min="0" max="900" value="${esc(ui.tsbUmol)}" onchange="NEONATAL_MODULE.set('tsbUmol', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" min="0" max="900" value="${esc(ui.tsbUmol)}" onchange="NEONATAL_MODULE.set('tsbUmol', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label class="block"><span class="font-bold text-slate-600">Neurotoxicity Risk</span>
               <select onchange="NEONATAL_MODULE.set('jaundiceRisk', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white">
                 <option value="standard" ${ui.jaundiceRisk === 'standard' ? 'selected' : ''}>Standard Risk</option>
@@ -853,7 +886,13 @@
             <div class="text-xs font-black uppercase">${esc(r.zone)}</div>
             <div class="text-xs mt-1 font-semibold">${esc(r.action)}</div>
           </div>
-          <div class="text-[11px] text-slate-500">Source: SA Paediatric STG &amp; EML Ch. 19.2.1 (Horn et al., SAMJ 2006; 96(9):819–824). Always verify plotted line against the physical ward chart.</div>
+          ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox([
+            `Gestational Age: ${ui.gaWks} wks • Postnatal Age: ${ui.pnaHrs} hrs • Risk: ${ui.jaundiceRisk === 'highrisk' ? 'High Risk' : 'Standard'}`,
+            `Measured TSB: ${r.tsb} µmol/L (${fmt(r.tsbMgDl, 1)} mg/dL, ÷ 17.1)`,
+            `Phototherapy Threshold: ${r.photoThresh} µmol/L (Δ = ${r.tsb - r.photoThresh >= 0 ? '+' : ''}${r.tsb - r.photoThresh} µmol/L)`,
+            `Exchange Transfusion Threshold: ${r.exchThresh} µmol/L (Δ = ${r.tsb - r.exchThresh >= 0 ? '+' : ''}${r.tsb - r.exchThresh} µmol/L)`
+          ], ['Verify plotted line on physical ward chart', 'SI units (µmol/L) primary']) : ''}
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 (Ch. 19.2.1) • Horn SAMJ • NICE CG98') : ''}
         </div>`;
     } else if (ui.calcTab === 'fluids') {
       const r = calcGir();
@@ -863,13 +902,13 @@
           ${r.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <label class="block"><span class="font-bold text-slate-600">Weight (kg)</span>
-              <input type="number" step="0.05" value="${esc(ui.girWt)}" onchange="NEONATAL_MODULE.set('girWt', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" step="0.05" value="${esc(ui.girWt)}" onchange="NEONATAL_MODULE.set('girWt', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label class="block"><span class="font-bold text-slate-600">Total Fluid Intake (mL/kg/d)</span>
-              <input type="number" step="5" value="${esc(ui.tfiMlKgDay)}" onchange="NEONATAL_MODULE.set('tfiMlKgDay', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" step="5" value="${esc(ui.tfiMlKgDay)}" onchange="NEONATAL_MODULE.set('tfiMlKgDay', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label class="block"><span class="font-bold text-slate-600">Dextrose Conc (%)</span>
-              <input type="number" step="0.5" value="${esc(ui.dexPct)}" onchange="NEONATAL_MODULE.set('dexPct', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" step="0.5" value="${esc(ui.dexPct)}" onchange="NEONATAL_MODULE.set('dexPct', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label class="block"><span class="font-bold text-slate-600">Mix Target % (Vol ${esc(ui.mixTotalMl)} mL)</span>
-              <input type="number" step="0.5" value="${esc(ui.mixTargetPct)}" onchange="NEONATAL_MODULE.set('mixTargetPct', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" step="0.5" value="${esc(ui.mixTargetPct)}" onchange="NEONATAL_MODULE.set('mixTargetPct', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-[10px] font-bold text-teal-800 uppercase">IV Rate</div><div class="text-lg font-black text-teal-950">${fmt(r.rateMlHr, 1)} mL/hr</div><div class="text-[10px] text-teal-700">${fmt(r.totalMlDay, 0)} mL/day</div></div>
@@ -883,17 +922,17 @@
             <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
               <div class="font-extrabold text-slate-800">Enteral Feed Schedule &amp; Calories</div>
               <div class="grid grid-cols-3 gap-2">
-                <label><span>mL/kg/d</span><input type="number" value="${esc(ui.feedMlKgDay)}" onchange="NEONATAL_MODULE.set('feedMlKgDay', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
+                <label><span>mL/kg/d</span><input type="text" inputmode="decimal" value="${esc(ui.feedMlKgDay)}" onchange="NEONATAL_MODULE.set('feedMlKgDay', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
                 <label><span>Schedule</span><select onchange="NEONATAL_MODULE.set('feedIntervalH', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"><option value="2" ${ui.feedIntervalH === '2' ? 'selected' : ''}>q2h (12/d)</option><option value="3" ${ui.feedIntervalH === '3' ? 'selected' : ''}>q3h (8/d)</option></select></label>
-                <label><span>kcal/100mL</span><input type="number" value="${esc(ui.feedKcalPer100Ml)}" onchange="NEONATAL_MODULE.set('feedKcalPer100Ml', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
+                <label><span>kcal/100mL</span><input type="text" inputmode="decimal" value="${esc(ui.feedKcalPer100Ml)}" onchange="NEONATAL_MODULE.set('feedKcalPer100Ml', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
               </div>
               <div class="font-black text-teal-900">Feed Volume: ${fmt(r.mlPerFeed, 1)} mL every ${r.intervalH}h • Energy: ${fmt(r.kcalKgDay, 0)} kcal/kg/day (EBM = 67; Fortified = 80 kcal/100mL)</div>
             </div>
             <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-2">
               <div class="font-extrabold text-slate-800">Urine Output Calculator</div>
               <div class="grid grid-cols-2 gap-2">
-                <label><span>Urine Volume (mL)</span><input type="number" value="${esc(ui.uopMl)}" onchange="NEONATAL_MODULE.set('uopMl', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
-                <label><span>Over Hours</span><input type="number" value="${esc(ui.uopHours)}" onchange="NEONATAL_MODULE.set('uopHours', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
+                <label><span>Urine Volume (mL)</span><input type="text" inputmode="decimal" value="${esc(ui.uopMl)}" onchange="NEONATAL_MODULE.set('uopMl', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
+                <label><span>Over Hours</span><input type="text" inputmode="decimal" value="${esc(ui.uopHours)}" onchange="NEONATAL_MODULE.set('uopHours', this.value)" class="mt-0.5 w-full px-2 py-1.5 rounded-lg border border-slate-300 font-bold bg-white"></label>
               </div>
               <div class="font-black ${r.uopMlKgHr < 1 ? 'text-rose-800' : 'text-emerald-900'}">UOP: ${fmt(r.uopMlKgHr, 2)} mL/kg/hr — ${esc(r.uopStatus)}</div>
             </div>
@@ -907,9 +946,9 @@
           ${r.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
           <div class="grid grid-cols-2 gap-3 text-xs max-w-md">
             <label><span class="font-bold text-slate-600">Birth / Working Weight (kg)</span>
-              <input type="number" step="0.1" value="${esc(ui.resusWt)}" onchange="NEONATAL_MODULE.set('resusWt', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(ui.resusWt)}" onchange="NEONATAL_MODULE.set('resusWt', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
             <label><span class="font-bold text-slate-600">Gestational Age (wks)</span>
-              <input type="number" min="23" max="43" value="${esc(ui.resusGa)}" onchange="NEONATAL_MODULE.set('resusGa', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <input type="text" inputmode="decimal" min="23" max="43" value="${esc(ui.resusGa)}" onchange="NEONATAL_MODULE.set('resusGa', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-[10px] font-bold uppercase text-teal-800">ETT Size &amp; Blade</div><div class="text-base font-black text-teal-950">${esc(r.ettSize)}</div><div class="text-[11px] text-teal-700">${esc(r.blade)} • Lip ${r.ettDepthLip} cm</div></div>
@@ -948,10 +987,10 @@
             ${r.warnings.map(w => `<div class="p-2 rounded-xl bg-rose-100 border border-rose-300 text-xs font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
               <label><span class="font-bold text-slate-600">Gas Unit</span><select onchange="NEONATAL_MODULE.set('respUnit', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold bg-white"><option value="kPa" ${ui.respUnit === 'kPa' ? 'selected' : ''}>kPa (SA SI)</option><option value="mmHg" ${ui.respUnit === 'mmHg' ? 'selected' : ''}>mmHg (US)</option></select></label>
-              <label><span class="font-bold text-slate-600">FiO2 (0.21–1.0)</span><input type="number" step="0.05" value="${esc(ui.respFio2)}" onchange="NEONATAL_MODULE.set('respFio2', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold text-slate-600">MAP (cmH2O)</span><input type="number" step="0.5" value="${esc(ui.respMap)}" onchange="NEONATAL_MODULE.set('respMap', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold text-slate-600">PaO2 (${esc(ui.respUnit)})</span><input type="number" step="0.5" value="${esc(ui.respPao2Kpa)}" onchange="NEONATAL_MODULE.set('respPao2Kpa', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold text-slate-600">PaCO2 (${esc(ui.respUnit)})</span><input type="number" step="0.5" value="${esc(ui.respPaco2Kpa)}" onchange="NEONATAL_MODULE.set('respPaco2Kpa', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold text-slate-600">FiO2 (0.21–1.0)</span><input type="text" inputmode="decimal" step="0.05" value="${esc(ui.respFio2)}" onchange="NEONATAL_MODULE.set('respFio2', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold text-slate-600">MAP (cmH2O)</span><input type="text" inputmode="decimal" step="0.5" value="${esc(ui.respMap)}" onchange="NEONATAL_MODULE.set('respMap', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold text-slate-600">PaO2 (${esc(ui.respUnit)})</span><input type="text" inputmode="decimal" step="0.5" value="${esc(ui.respPao2Kpa)}" onchange="NEONATAL_MODULE.set('respPao2Kpa', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold text-slate-600">PaCO2 (${esc(ui.respUnit)})</span><input type="text" inputmode="decimal" step="0.5" value="${esc(ui.respPaco2Kpa)}" onchange="NEONATAL_MODULE.set('respPaco2Kpa', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
             
                 <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden ml-1">
                   <button type="button" onclick="NEONATAL_MODULE.set('respAltitude','jhb')" class="px-2 py-1 text-[10px] font-bold ${ui.respAltitude !== 'sea' ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}">JHB (578 mmHg)</button>
@@ -1038,7 +1077,7 @@
               <p class="text-slate-600">Sum the 6 Neuromuscular (Posture, Square Window, Arm Recoil, Popliteal Angle, Scarf Sign, Heel-to-Ear) + 6 Physical (Skin, Lanugo, Plantar Surface, Breast, Eye/Ear, Genitals) scores (-10 to +50).</p>
               <div class="flex items-center gap-4">
                 <label class="font-bold text-slate-700">Total Ballard Score (-10 to 50):
-                  <input type="number" min="-10" max="50" value="${esc(ui.ballardTotal)}" onchange="NEONATAL_MODULE.set('ballardTotal', this.value)" class="ml-2 w-24 px-3 py-2 rounded-xl border border-slate-300 font-black">
+                  <input type="text" inputmode="decimal" min="-10" max="50" value="${esc(ui.ballardTotal)}" onchange="NEONATAL_MODULE.set('ballardTotal', this.value)" class="ml-2 w-24 px-3 py-2 rounded-xl border border-slate-300 font-black">
                 </label>
                 <div class="px-4 py-2 rounded-xl bg-teal-700 text-white font-black text-base">Estimated GA: ${fmt(s.ballardGa, 1)} weeks</div>
               </div>
@@ -1048,9 +1087,9 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm text-xs">
               <h3 class="text-sm font-black text-slate-900">Neonatal Abstinence Syndrome — Modified Finnegan &amp; Eat-Sleep-Console [SA STG Ch. 19.10]</h3>
               <div class="grid grid-cols-3 gap-3 max-w-md">
-                <label><span class="font-bold">Score 1 (q4h)</span><input type="number" min="0" max="40" value="${esc(ui.nasScore1)}" onchange="NEONATAL_MODULE.set('nasScore1', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-                <label><span class="font-bold">Score 2 (q4h)</span><input type="number" min="0" max="40" value="${esc(ui.nasScore2)}" onchange="NEONATAL_MODULE.set('nasScore2', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-                <label><span class="font-bold">Score 3 (q4h)</span><input type="number" min="0" max="40" value="${esc(ui.nasScore3)}" onchange="NEONATAL_MODULE.set('nasScore3', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+                <label><span class="font-bold">Score 1 (q4h)</span><input type="text" inputmode="decimal" min="0" max="40" value="${esc(ui.nasScore1)}" onchange="NEONATAL_MODULE.set('nasScore1', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+                <label><span class="font-bold">Score 2 (q4h)</span><input type="text" inputmode="decimal" min="0" max="40" value="${esc(ui.nasScore2)}" onchange="NEONATAL_MODULE.set('nasScore2', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+                <label><span class="font-bold">Score 3 (q4h)</span><input type="text" inputmode="decimal" min="0" max="40" value="${esc(ui.nasScore3)}" onchange="NEONATAL_MODULE.set('nasScore3', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
               </div>
               <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 font-bold text-amber-950">3-Score Average: ${fmt(s.nasAvg3, 1)} — ${esc(s.nasAction)}</div>
               <div class="text-slate-600"><strong>Eat-Sleep-Console (ESC) Adjunct:</strong> Can baby Eat ≥1 oz/breastfeed well, Sleep ≥1h undisturbed, and be Consoled within 10 min? If all YES → continue non-pharmacological care.</div>
@@ -1075,12 +1114,12 @@
           <h3 class="text-sm font-black text-slate-900">Age, PMA, Corrected Age &amp; Growth Velocity Calculator</h3>
           ${g.warnings.map(w => `<div class="p-2.5 rounded-xl bg-rose-100 border border-rose-300 font-extrabold text-rose-900">${esc(w)}</div>`).join('')}
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            <label><span class="font-bold text-slate-600">Birth GA (wks)</span><input type="number" value="${esc(ui.gaWks)}" onchange="NEONATAL_MODULE.set('gaWks', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-            <label><span class="font-bold text-slate-600">Birth GA (+days)</span><input type="number" min="0" max="6" value="${esc(ui.gaDays)}" onchange="NEONATAL_MODULE.set('gaDays', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-            <label><span class="font-bold text-slate-600">Postnatal Age (days)</span><input type="number" value="${esc(ui.pnaDays)}" onchange="NEONATAL_MODULE.set('pnaDays', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-            <label><span class="font-bold text-slate-600">Birthweight (grams)</span><input type="number" value="${esc(ui.bwGrams)}" onchange="NEONATAL_MODULE.set('bwGrams', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-            <label><span class="font-bold text-slate-600">Current Weight (grams)</span><input type="number" value="${esc(ui.currGrams)}" onchange="NEONATAL_MODULE.set('currGrams', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
-            <label><span class="font-bold text-slate-600">Previous Weight (g) / Days</span><div class="flex gap-1 mt-1"><input type="number" value="${esc(ui.prevGrams)}" onchange="NEONATAL_MODULE.set('prevGrams', this.value)" class="w-2/3 px-2 py-2 rounded-xl border border-slate-300 font-bold"><input type="number" min="1" value="${esc(ui.gainDays)}" onchange="NEONATAL_MODULE.set('gainDays', this.value)" class="w-1/3 px-2 py-2 rounded-xl border border-slate-300 font-bold"></div></label>
+            <label><span class="font-bold text-slate-600">Birth GA (wks)</span><input type="text" inputmode="decimal" value="${esc(ui.gaWks)}" onchange="NEONATAL_MODULE.set('gaWks', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+            <label><span class="font-bold text-slate-600">Birth GA (+days)</span><input type="text" inputmode="decimal" min="0" max="6" value="${esc(ui.gaDays)}" onchange="NEONATAL_MODULE.set('gaDays', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+            <label><span class="font-bold text-slate-600">Postnatal Age (days)</span><input type="text" inputmode="decimal" value="${esc(ui.pnaDays)}" onchange="NEONATAL_MODULE.set('pnaDays', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+            <label><span class="font-bold text-slate-600">Birthweight (grams)</span><input type="text" inputmode="decimal" value="${esc(ui.bwGrams)}" onchange="NEONATAL_MODULE.set('bwGrams', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+            <label><span class="font-bold text-slate-600">Current Weight (grams)</span><input type="text" inputmode="decimal" value="${esc(ui.currGrams)}" onchange="NEONATAL_MODULE.set('currGrams', this.value)" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 font-bold"></label>
+            <label><span class="font-bold text-slate-600">Previous Weight (g) / Days</span><div class="flex gap-1 mt-1"><input type="text" inputmode="decimal" value="${esc(ui.prevGrams)}" onchange="NEONATAL_MODULE.set('prevGrams', this.value)" class="w-2/3 px-2 py-2 rounded-xl border border-slate-300 font-bold"><input type="text" inputmode="decimal" min="1" value="${esc(ui.gainDays)}" onchange="NEONATAL_MODULE.set('gainDays', this.value)" class="w-1/3 px-2 py-2 rounded-xl border border-slate-300 font-bold"></div></label>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-[10px] font-bold uppercase text-teal-800">Postmenstrual Age (PMA)</div><div class="text-lg font-black text-teal-950">${g.pmaWks} wks + ${g.pmaRemDays} d</div><div class="text-[11px] text-teal-700">${esc(g.corrLabel)}</div></div>
@@ -1096,11 +1135,11 @@
           <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-sm">
             <h3 class="text-sm font-black text-slate-900">1. Weight-Based Dose → Volume to Draw (mL) Converter</h3>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-              <label><span class="font-bold">Weight (kg)</span><input type="number" step="0.05" value="${esc(ui.convWt)}" onchange="NEONATAL_MODULE.set('convWt', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold">Ordered Dose</span><input type="number" step="0.5" value="${esc(ui.convDoseMgKg)}" onchange="NEONATAL_MODULE.set('convDoseMgKg', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Weight (kg)</span><input type="text" inputmode="decimal" step="0.05" value="${esc(ui.convWt)}" onchange="NEONATAL_MODULE.set('convWt', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Ordered Dose</span><input type="text" inputmode="decimal" step="0.5" value="${esc(ui.convDoseMgKg)}" onchange="NEONATAL_MODULE.set('convDoseMgKg', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
               <label><span class="font-bold">Dose Unit</span><select onchange="NEONATAL_MODULE.set('convDoseUnit', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold bg-white"><option value="mg/kg" ${ui.convDoseUnit === 'mg/kg' ? 'selected' : ''}>mg/kg</option><option value="mcg/kg" ${ui.convDoseUnit === 'mcg/kg' ? 'selected' : ''}>mcg/kg</option></select></label>
-              <label><span class="font-bold">Vial Stock (mg)</span><input type="number" step="1" value="${esc(ui.convStockMg)}" onchange="NEONATAL_MODULE.set('convStockMg', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold">Per Volume (mL)</span><input type="number" step="0.5" value="${esc(ui.convStockMl)}" onchange="NEONATAL_MODULE.set('convStockMl', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Vial Stock (mg)</span><input type="text" inputmode="decimal" step="1" value="${esc(ui.convStockMg)}" onchange="NEONATAL_MODULE.set('convStockMg', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Per Volume (mL)</span><input type="text" inputmode="decimal" step="0.5" value="${esc(ui.convStockMl)}" onchange="NEONATAL_MODULE.set('convStockMl', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
             </div>
             <div class="p-3 rounded-xl bg-teal-50 border border-teal-200 flex flex-wrap justify-between items-center gap-2">
               <div><strong>Total Dose:</strong> ${fmt(d.totalDoseMg, 3)} mg (${fmt(d.totalDoseMcg, 0)} mcg) • Stock: ${fmt(d.concMgPerMl, 2)} mg/mL</div>
@@ -1112,12 +1151,12 @@
             <h3 class="text-sm font-black text-slate-900">2. Continuous Infusion Converter (mcg/kg/min ↔ mL/hr)</h3>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <label><span class="font-bold">Direction</span><select onchange="NEONATAL_MODULE.set('infMode', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold bg-white"><option value="doseToRate" ${ui.infMode === 'doseToRate' ? 'selected' : ''}>mcg/kg/min → mL/hr</option><option value="rateToDose" ${ui.infMode === 'rateToDose' ? 'selected' : ''}>mL/hr → mcg/kg/min</option></select></label>
-              <label><span class="font-bold">Weight (kg)</span><input type="number" step="0.05" value="${esc(ui.infWt)}" onchange="NEONATAL_MODULE.set('infWt', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold">Drug in Syringe (mg)</span><input type="number" step="1" value="${esc(ui.infDrugMgInSyringe)}" onchange="NEONATAL_MODULE.set('infDrugMgInSyringe', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
-              <label><span class="font-bold">Total Syringe Vol (mL)</span><input type="number" step="1" value="${esc(ui.infSyringeVolMl)}" onchange="NEONATAL_MODULE.set('infSyringeVolMl', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Weight (kg)</span><input type="text" inputmode="decimal" step="0.05" value="${esc(ui.infWt)}" onchange="NEONATAL_MODULE.set('infWt', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Drug in Syringe (mg)</span><input type="text" inputmode="decimal" step="1" value="${esc(ui.infDrugMgInSyringe)}" onchange="NEONATAL_MODULE.set('infDrugMgInSyringe', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
+              <label><span class="font-bold">Total Syringe Vol (mL)</span><input type="text" inputmode="decimal" step="1" value="${esc(ui.infSyringeVolMl)}" onchange="NEONATAL_MODULE.set('infSyringeVolMl', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>
               ${ui.infMode === 'doseToRate'
-                ? `<label><span class="font-bold">Target mcg/kg/min</span><input type="number" step="0.5" value="${esc(ui.infDoseMcgKgMin)}" onchange="NEONATAL_MODULE.set('infDoseMcgKgMin', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>`
-                : `<label><span class="font-bold">Pump Rate (mL/hr)</span><input type="number" step="0.1" value="${esc(ui.infRateMlHr)}" onchange="NEONATAL_MODULE.set('infRateMlHr', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>`}
+                ? `<label><span class="font-bold">Target mcg/kg/min</span><input type="text" inputmode="decimal" step="0.5" value="${esc(ui.infDoseMcgKgMin)}" onchange="NEONATAL_MODULE.set('infDoseMcgKgMin', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>`
+                : `<label><span class="font-bold">Pump Rate (mL/hr)</span><input type="text" inputmode="decimal" step="0.1" value="${esc(ui.infRateMlHr)}" onchange="NEONATAL_MODULE.set('infRateMlHr', this.value)" class="mt-1 w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold"></label>`}
             </div>
             <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap justify-between items-center gap-2">
               <div>Syringe Conc: <strong>${fmt(d.concMcgPerMl, 1)} mcg/mL</strong> • Standard 50 mL Rule (1 mL/hr = 1 mcg/kg/min): put <strong>${d.ruleOf3MgIn50} mg</strong> in 50 mL</div>
@@ -1324,7 +1363,7 @@
       if (Number(w) > 0 && Number(w) < 10) ui.currGrams = String(Math.round(Number(w) * 1000));
     },
     resetFromPatient() {
-      ui.resusWt = '1.5'; ui.girWt = '1.8'; ui.convWt = '2.4'; ui.infWt = '2.4'; ui.currGrams = '2640';
+      ui.resusWt = ''; ui.girWt = ''; ui.convWt = ''; ui.infWt = ''; ui.currGrams = '2640';
     },
     setThompson(k, v) { ui.thompson[k] = Number(v) || 0; rerender(); },
     resetThompson() { Object.keys(ui.thompson).forEach(k => { ui.thompson[k] = 0; }); rerender(); },

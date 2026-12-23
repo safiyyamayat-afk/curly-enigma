@@ -112,19 +112,19 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <label class="p-3 rounded-xl bg-teal-50 border border-teal-200 space-y-1">
               <span class="font-extrabold text-teal-900">${isDiag ? 'a: True Positive (TP)' : 'a: Tx Event'}</span>
-              <input type="number" inputmode="decimal" step="1" min="0" value="${esc(ui.a)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('a', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white font-mono font-extrabold text-sm" />
+              <input type="text" inputmode="decimal" step="1" min="0" value="${esc(ui.a)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('a', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white font-mono font-extrabold text-sm" />
             </label>
             <label class="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
               <span class="font-extrabold text-amber-900">${isDiag ? 'b: False Positive (FP)' : 'b: Tx No Event'}</span>
-              <input type="number" inputmode="decimal" step="1" min="0" value="${esc(ui.b)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('b', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-mono font-extrabold text-sm" />
+              <input type="text" inputmode="decimal" step="1" min="0" value="${esc(ui.b)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('b', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-mono font-extrabold text-sm" />
             </label>
             <label class="p-3 rounded-xl bg-rose-50 border border-rose-200 space-y-1">
               <span class="font-extrabold text-rose-900">${isDiag ? 'c: False Negative (FN)' : 'c: Ctrl Event'}</span>
-              <input type="number" inputmode="decimal" step="1" min="0" value="${esc(ui.c)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('c', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-rose-300 bg-white font-mono font-extrabold text-sm" />
+              <input type="text" inputmode="decimal" step="1" min="0" value="${esc(ui.c)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('c', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-rose-300 bg-white font-mono font-extrabold text-sm" />
             </label>
             <label class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
               <span class="font-extrabold text-slate-800">${isDiag ? 'd: True Negative (TN)' : 'd: Ctrl No Event'}</span>
-              <input type="number" inputmode="decimal" step="1" min="0" value="${esc(ui.d)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('d', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-extrabold text-sm" />
+              <input type="text" inputmode="decimal" step="1" min="0" value="${esc(ui.d)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BIOSTATS_EBM_MODULE.setCell('d', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-extrabold text-sm" />
             </label>
           </div>
 

@@ -237,7 +237,7 @@
               </div>
               <div class="flex items-center gap-2">
                 <label for="palfWeightInput" class="text-xs font-bold text-slate-700">Weight (kg):</label>
-                <input id="palfWeightInput" type="number" min="1" max="150" step="0.1" value="${esc(state.weightKg)}"
+                <input id="palfWeightInput" type="text" inputmode="decimal" min="1" max="150" step="0.1" value="${esc(state.weightKg)}"
                   onchange="PALF_MODULE.setWeight(this.value)"
                   class="w-24 px-2.5 py-1.5 rounded-lg border border-teal-300 bg-teal-50/40 text-sm font-extrabold text-slate-900 focus:outline-none focus:border-teal-600" />
               </div>
@@ -291,13 +291,13 @@
             <div class="flex flex-wrap items-end gap-3">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Dextrose %</label>
-                <input type="number" min="5" max="25" step="2.5" value="${esc(state.dextroseConcPct)}"
+                <input type="text" inputmode="decimal" min="5" max="25" step="2.5" value="${esc(state.dextroseConcPct)}"
                   onchange="PALF_MODULE.setDexPct(this.value)"
                   class="w-24 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Infusion Rate (mL/hr)</label>
-                <input type="number" min="0.5" max="300" step="0.1" value="${esc(state.fluidRateMlHr)}"
+                <input type="text" inputmode="decimal" min="0.5" max="300" step="0.1" value="${esc(state.fluidRateMlHr)}"
                   onchange="PALF_MODULE.setFluidRate(this.value)"
                   class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
               </div>

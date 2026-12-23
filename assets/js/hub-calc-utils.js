@@ -41,11 +41,54 @@
     openaiDefault: 'gpt-4o'
   };
 
+
+  function _escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function sourceBadge(sourcesText) {
+    if (!sourcesText) return '';
+    return `<div class="v39-source-footer" role="note" aria-label="Clinical Guideline Sources"><span class="v39-source-dot" aria-hidden="true"></span><span>${_escHtml(sourcesText)}</span></div>`;
+  }
+
+  function calcWorkingBox(steps, caps) {
+    const list = Array.isArray(steps) ? steps.filter(Boolean) : [];
+    const capList = Array.isArray(caps) ? caps.filter(Boolean) : [];
+    if (!list.length && !capList.length) return '';
+    return `<div class="v39-calc-working">` +
+      `<button type="button" class="v39-calc-toggle" aria-expanded="false" onclick="HUB_CALC.toggleWorking(this)">` +
+        `<span>Show calculation &amp; working</span>` +
+        `<span class="v39-calc-chev" aria-hidden="true">⌄</span>` +
+      `</button>` +
+      `<div class="v39-calc-body" hidden>` +
+        list.map(line => `<div class="v39-calc-line">${_escHtml(line)}</div>`).join('') +
+        (capList.length ? `<div class="v39-calc-caps">${capList.map(c => `<span class="v39-calc-cap-tag">${_escHtml(c)}</span>`).join('')}</div>` : '') +
+      `</div>` +
+    `</div>`;
+  }
+
+  function toggleWorking(btn) {
+    if (!btn) return;
+    const body = btn.nextElementSibling;
+    if (!body) return;
+    const expanded = btn.getAttribute('aria-expanded') === 'true';
+    btn.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+    if (expanded) body.setAttribute('hidden', '');
+    else body.removeAttribute('hidden');
+  }
+
   window.HUB_CALC = {
     ALTITUDE_BAROMETRIC,
     safeNum,
     safeDiv,
-    requireWeight
+    requireWeight,
+    sourceBadge,
+    calcWorkingBox,
+    toggleWorking
   };
 
   window.HUB_AI_CONFIG = AI_CONFIG;

@@ -319,7 +319,7 @@
               <h3 class="font-extrabold text-base text-slate-900">Westley Croup Score (SA STG Sec 17.1.3)</h3>
               <p class="text-slate-500">Calculates weight-based Dexamethasone &amp; Nebulised Adrenaline 1:1000</p>
             </div>
-            <label class="flex items-center gap-1.5 font-bold">Wt (kg): <input type="number" inputmode="decimal" step="0.1" min="2" max="80" value="${esc(sharedWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setWt(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
+            <label class="flex items-center gap-1.5 font-bold">Wt (kg): <input type="text" inputmode="decimal" step="0.1" min="2" max="80" value="${esc(sharedWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setWt(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
           </div>
           <div class="p-4 rounded-xl ${bannerCls} space-y-1">
             <div class="text-lg font-extrabold">Westley Score ${r.total} / 17 — ${esc(r.band)}</div>
@@ -356,7 +356,7 @@
               <h3 class="font-extrabold text-base text-slate-900">PRAM Paediatric Asthma Severity Score (0–12)</h3>
               <p class="text-slate-500">SA Paediatric STG Acute Asthma • Auto-calculates Prednisone &amp; IV MgSO₄ 50%</p>
             </div>
-            <label class="flex items-center gap-1.5 font-bold">Wt (kg): <input type="number" inputmode="decimal" step="0.1" min="2" max="80" value="${esc(sharedWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setWt(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
+            <label class="flex items-center gap-1.5 font-bold">Wt (kg): <input type="text" inputmode="decimal" step="0.1" min="2" max="80" value="${esc(sharedWt)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setWt(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
           </div>
           <div class="p-4 rounded-xl ${bannerCls} space-y-1">
             <div class="text-lg font-extrabold">PRAM Score ${r.total} / 12 — ${esc(r.band)}</div>
@@ -391,7 +391,7 @@
               <h3 class="font-extrabold text-base text-slate-900">EPI-SA Catch-Up Immunisation Engine (NDoH South Africa)</h3>
               <p class="text-slate-500">Enter child's current age (months) and tick vaccines already received on the Road-to-Health Booklet</p>
             </div>
-            <label class="flex items-center gap-1.5 font-bold">Age (months): <input type="number" inputmode="decimal" step="0.1" min="0" max="216" value="${esc(ui.epiAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setEpiAge(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
+            <label class="flex items-center gap-1.5 font-bold">Age (months): <input type="text" inputmode="decimal" step="0.1" min="0" max="216" value="${esc(ui.epiAgeMonths)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setEpiAge(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 font-bold" /></label>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
             ${boxes.map(([k, lbl]) => `
@@ -422,10 +422,10 @@
             <p class="text-slate-500">CHBAH / SA Public NICU thresholds: CPAP 5–6 cmH₂O + FiO₂ ≥ 30–40% in preterm RDS</p>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="number" inputmode="decimal" step="0.1" min="0.4" max="5" value="${esc(ui.surf.wtKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('wtKg', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">Gestation (wks)</span><input type="number" inputmode="decimal" step="1" min="23" max="42" value="${esc(ui.surf.gaWks)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('gaWks', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">CPAP FiO₂ (%)</span><input type="number" inputmode="decimal" step="1" min="21" max="100" value="${esc(ui.surf.fio2Pct)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('fio2Pct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
-            <label class="space-y-1"><span class="font-bold text-slate-700">CPAP PEEP (cmH₂O)</span><input type="number" inputmode="decimal" step="0.5" min="4" max="10" value="${esc(ui.surf.peep)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('peep', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Weight (kg)</span><input type="text" inputmode="decimal" step="0.1" min="0.4" max="5" value="${esc(ui.surf.wtKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('wtKg', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">Gestation (wks)</span><input type="text" inputmode="decimal" step="1" min="23" max="42" value="${esc(ui.surf.gaWks)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('gaWks', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">CPAP FiO₂ (%)</span><input type="text" inputmode="decimal" step="1" min="21" max="100" value="${esc(ui.surf.fio2Pct)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('fio2Pct', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
+            <label class="space-y-1"><span class="font-bold text-slate-700">CPAP PEEP (cmH₂O)</span><input type="text" inputmode="decimal" step="0.5" min="4" max="10" value="${esc(ui.surf.peep)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="BEDSIDE_SCORES_MODULE.setSurf('peep', this.value)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold" /></label>
           </div>
           <div class="p-4 rounded-xl ${r.eligible ? 'bg-amber-500 text-slate-950' : 'bg-teal-700 text-white'} space-y-1">
             <div class="text-base font-extrabold">${r.eligible ? 'SURFACTANT INDICATED (CPAP ≥ 5 cmH₂O &amp; FiO₂ ≥ 30%)' : 'MONITOR ON CPAP — Below Surfactant Threshold'}</div>
@@ -542,7 +542,7 @@
             </div>
             <div class="flex items-center gap-2">
               <label class="text-xs font-bold text-slate-700">Weight (kg):</label>
-              <input type="number" step="0.1" value="${esc(ui.rdWt || sharedWt || '')}" placeholder="e.g. 10" onchange="BEDSIDE_SCORES_MODULE.setRdWt(this.value)" class="w-24 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold" />
+              <input type="text" inputmode="decimal" step="0.1" value="${esc(ui.rdWt || sharedWt || '')}" placeholder="e.g. 10" onchange="BEDSIDE_SCORES_MODULE.setRdWt(this.value)" class="w-24 px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-bold" />
             </div>
           </div>
 
@@ -604,6 +604,26 @@
           `).join('')}
         </div>
         ${body}
+        ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? (() => {
+          const lines = [];
+          if (ui.tab === 'ballard') {
+            const bR = calcBallard(ui.ballard);
+            lines.push(`New Ballard GA = (2 × ${bR.total} + 120) ÷ 5 = ${bR.gaWks} weeks (${bR.termClass})`);
+          } else if (ui.tab === 'gcs') {
+            const gR = calcGcs(ui.gcs);
+            lines.push(`Paediatric GCS = E${ui.gcs.e} + V${ui.gcs.v} + M${ui.gcs.m} = ${gR.total}/15 (${gR.severity})`);
+          } else if (ui.tab === 'croup') {
+            const cR = calcWestley(ui.croup, sharedWt);
+            lines.push(`Westley Croup Score = ${cR.total}/17 (${cR.severity}) • Weight ${sharedWt} kg`);
+          } else if (ui.tab === 'pram') {
+            const pR = calcPram(ui.pram, sharedWt);
+            lines.push(`PRAM Asthma Score = ${pR.total}/12 (${pR.severity}) • Weight ${sharedWt} kg`);
+          } else {
+            lines.push(`Active score tab: ${ui.tab} • Shared patient weight: ${sharedWt || 'not set'} kg`);
+          }
+          return window.HUB_CALC.calcWorkingBox('bedside-score-work-' + ui.tab, lines);
+        })() : ''}
+        ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • EPI-SA • WHO IMCI • CHBAH NICU') : ''}
       </div>
     `;
   }

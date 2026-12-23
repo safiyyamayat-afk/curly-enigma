@@ -11,9 +11,9 @@
 
   const state = {
     activeTab: 'haem-onc', // haem-onc | endocrine | renal-htn
-    weightKg: '18',
-    heightCm: '108',
-    ageYears: '5',
+    weightKg: '',
+    heightCm: '',
+    ageYears: '',
     currentSbp: '165',
     targetSbp: '110',
     checkedSamples: {}
@@ -26,8 +26,20 @@
   }
 
   function num(v, fb) {
-    const n = parseFloat(v);
+    if (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function') {
+      const n = window.HUB_CALC.safeNum(v, 0.0001);
+      return n !== null ? n : fb;
+    }
+    const n = Number(String(v == null ? '' : v).replace(',', '.').trim());
     return Number.isFinite(n) && n > 0 ? n : fb;
+  }
+  function reqWt(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(v, 0.4, 130);
+    }
+    const n = Number(String(v == null ? '' : v).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    return { valid: true, weightKg: n };
   }
 
   function r1(n) { return Math.round(n * 10) / 10; }
@@ -44,9 +56,11 @@
    * + Deterministic SA Bedside Emergency Doses
    */
   function calcBsaAndDoses(weightKg, heightCm, ageYears) {
-    const wt = num(weightKg, 18);
-    const ht = num(heightCm, 108);
-    const age = Math.max(0, parseFloat(ageYears) || 0);
+    const w = reqWt(weightKg);
+    if (!w.valid) return { valid: false, error: w.error };
+    const wt = w.weightKg;
+    const ht = num(heightCm, 100);
+    const age = Math.max(0, num(ageYears, 0));
     const bsa = r2(Math.sqrt((ht * wt) / 3600));
 
     // TLS Hyperhydration: 3,000 mL/m²/day
@@ -136,7 +150,9 @@
     ];
 
     let body = '';
-    if (state.activeTab === 'haem-onc') {
+    if (!calc.valid) {
+      body = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(calc.error)}</div>`;
+    } else if (state.activeTab === 'haem-onc') {
       body = `
         <div class="space-y-4">
           <div class="bg-white rounded-2xl border border-teal-200 p-4 shadow-sm grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -227,11 +243,11 @@
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-1">Current SBP (mmHg)</label>
-                  <input type="number" min="90" max="260" value="${esc(state.currentSbp)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('currentSbp', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                  <input type="text" inputmode="decimal" min="90" max="260" value="${esc(state.currentSbp)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('currentSbp', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-1">Target 95th Centile SBP</label>
-                  <input type="number" min="70" max="150" value="${esc(state.targetSbp)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('targetSbp', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                  <input type="text" inputmode="decimal" min="70" max="150" value="${esc(state.targetSbp)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('targetSbp', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
                 </div>
               </div>
               <div class="rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-950">
@@ -275,15 +291,15 @@
             <div class="flex flex-wrap gap-2 items-end bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
               <div>
                 <label class="block text-[10px] font-bold text-teal-300 uppercase">Wt (kg)</label>
-                <input type="number" min="1" max="120" step="0.1" value="${esc(state.weightKg)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('weightKg', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
+                <input type="text" inputmode="decimal" min="1" max="120" step="0.1" value="${esc(state.weightKg)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('weightKg', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
               </div>
               <div>
                 <label class="block text-[10px] font-bold text-teal-300 uppercase">Ht (cm)</label>
-                <input type="number" min="40" max="200" step="1" value="${esc(state.heightCm)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('heightCm', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
+                <input type="text" inputmode="decimal" min="40" max="200" step="1" value="${esc(state.heightCm)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('heightCm', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
               </div>
               <div>
                 <label class="block text-[10px] font-bold text-teal-300 uppercase">Age (y)</label>
-                <input type="number" min="0" max="18" step="0.01" value="${esc(state.ageYears)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('ageYears', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
+                <input type="text" inputmode="decimal" min="0" max="18" step="0.01" value="${esc(state.ageYears)}" onchange="SPECIALTY_EMERGENCIES_MODULE.setField('ageYears', this.value)" class="w-16 px-2 py-1 rounded-lg bg-slate-900 border border-slate-600 text-white text-xs font-mono font-bold" />
               </div>
               <div class="px-2.5 py-1 rounded-lg bg-teal-900/70 border border-teal-500/40 text-xs font-mono font-extrabold text-teal-200">
                 BSA ${calc.bsa} m²
@@ -302,6 +318,13 @@
         </div>
 
         ${body}
+        ${calc.valid && window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('spec-emerg-work', [
+          `Mosteller BSA: √((${calc.weightKg} kg × ${calc.heightCm} cm) ÷ 3600) = ${calc.bsa} m²`,
+          `TLS Hyperhydration (3 L/m²/d): ${calc.tlsDailyMl} mL/24h (${calc.tlsRateMlHr} mL/h) • Rasburicase (0.2 mg/kg): ${calc.rasburicaseMg} mg`,
+          `Adrenal Crisis Hydrocortisone: ${calc.hydrocortBolusMg} mg IV stat • Dextrose 10% (2 mL/kg): ${calc.d10BolusMl} mL`,
+          `AGN Insensible (400 mL/m²/d): ${calc.agnInsensibleMl} mL/day • 20% Albumin: ${calc.alb20MinMl}–${calc.alb20MaxMl} mL + Furosemide ${calc.furosemideMg} mg`
+        ]) : ''}
+        ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Jul 2026 • Bara • SAPA Oncology/Endocrine/Nephrology') : ''}
       </div>
     `;
   }

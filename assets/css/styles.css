@@ -217,32 +217,32 @@ html.dark .text-violet-900 {
 }
 /* Explicit Hero CTA & Quick Launch Dark Mode High-Contrast Guarantees */
 html.dark .hero-cta-btn {
-  background-color: #0f766e !important;
-  color: #ffffff !important;
-  border: 1px solid #2dd4bf !important;
+  background-color: #0f766e;
+  color: #ffffff;
+  border: 1px solid #2dd4bf;
 }
 html.dark .hero-cta-btn:hover {
-  background-color: #115e59 !important;
+  background-color: #115e59;
 }
 html.dark .quick-launch-btn {
-  background-color: #1e293b !important;
-  color: #f8fafc !important;
-  border: 1px solid #475569 !important;
+  background-color: #1e293b;
+  color: #f8fafc;
+  border: 1px solid #475569;
 }
 html.dark .quick-launch-btn:hover {
-  background-color: #334155 !important;
+  background-color: #334155;
 }
 html.dark .study-reader,
 html.night-shift .study-reader {
-  color: #e2e8f0 !important;
+  color: #e2e8f0;
 }
 html.dark .study-reader .sr-lead,
 html.night-shift .study-reader .sr-lead {
-  color: #ffffff !important;
+  color: #ffffff;
 }
 html.dark .study-reader .sr-sec-head,
 html.night-shift .study-reader .sr-sec-head {
-  background: #134e4a !important;
+  background: #134e4a;
   color: #99f6e4 !important;
 }
 html.dark .bg-teal-50\/70,

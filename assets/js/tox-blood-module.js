@@ -9,7 +9,7 @@
 
   const state = {
     activeTab: 'organophosphate', // organophosphate | paracetamol | paraffin | envenomation | blood
-    weightKg: '15',
+    weightKg: '',
     atropineDosesMg: [] // session-only log of doubled atropine doses
   };
 
@@ -19,9 +19,14 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function num(v, fallback) {
-    const n = parseFloat(v);
-    return Number.isFinite(n) && n > 0 ? n : fallback;
+  function reqWt(v) {
+    if (window.HUB_CALC && typeof window.HUB_CALC.requireWeight === 'function') {
+      return window.HUB_CALC.requireWeight(v, 0.4, 130);
+    }
+    if (v === '' || v === null || v === undefined) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    const n = Number(String(v).replace(',', '.').trim());
+    if (!Number.isFinite(n) || n < 0.4 || n > 130) return { valid: false, error: 'Enter a valid patient weight (0.4–130 kg) — no silent default assumed.' };
+    return { valid: true, weightKg: n };
   }
 
   function r2(n) { return Math.round(n * 100) / 100; }
@@ -40,12 +45,15 @@
    * Total: 300 mg/kg over 20 h (max calculation weight 110 kg)
    */
   function calcNac2BagSA(weightKg) {
-    const wt = Math.min(110, num(weightKg, 15));
+    const w = reqWt(weightKg);
+    if (!w.valid) return { valid: false, error: w.error };
+    const wt = Math.min(110, w.weightKg);
     const bag1Mg = Math.round(wt * 200);
     const bag2Mg = Math.round(wt * 100);
     const bag1DiluentMl = Math.min(500, Math.round(wt * 7));
     const bag2DiluentMl = Math.min(1000, Math.round(wt * 14));
     return {
+      valid: true,
       weightKg: r2(wt),
       bag1Mg,
       bag2Mg,
@@ -65,7 +73,9 @@
    * (Max calculation weight 110 kg per standard NAC ceiling)
    */
   function calcNac3Bag(weightKg) {
-    const wt = Math.min(110, num(weightKg, 15));
+    const w = reqWt(weightKg);
+    if (!w.valid) return { valid: false, error: w.error };
+    const wt = Math.min(110, w.weightKg);
     const bag1Mg = Math.round(wt * 150);
     const bag2Mg = Math.round(wt * 50);
     const bag3Mg = Math.round(wt * 100);
@@ -89,7 +99,9 @@
    * Organophosphate Atropine Doubling Step Calculator
    */
   function calcAtropineStart(weightKg) {
-    const wt = num(weightKg, 15);
+    const w = reqWt(weightKg);
+    if (!w.valid) return { valid: true, valid: false, error: w.error, startMg: null };
+    const wt = w.weightKg;
     const startMg = Math.min(2, Math.max(0.1, r2(wt * 0.05)));
     return { weightKg: r2(wt), startMg };
   }
@@ -98,7 +110,9 @@
    * Blood Product Volume Calculator
    */
   function calcBloodProducts(weightKg) {
-    const wt = num(weightKg, 15);
+    const w = reqWt(weightKg);
+    if (!w.valid) return [];
+    const wt = w.weightKg;
     const data = window.HUB_CRASH_TOX_ABX;
     const list = (data && data.bloodProducts) || [];
     return list.map(bp => ({
@@ -115,7 +129,9 @@
   }
 
   function giveNextAtropine() {
-    const base = calcAtropineStart(state.weightKg).startMg;
+    const atrChk = calcAtropineStart(state.weightKg);
+    if (!atrChk.valid) return;
+    const base = atrChk.startMg;
     const next = state.atropineDosesMg.length === 0
       ? base
       : r2(state.atropineDosesMg[state.atropineDosesMg.length - 1] * 2);
@@ -133,7 +149,7 @@
     if (!data) return '<div class="p-6 text-sm text-slate-600">Loading Toxicology &amp; Blood Products…</div>';
 
     const tox = data.toxicology;
-    const wt = num(state.weightKg, 15);
+    const wt = state.weightKg;
     const tabs = [
       { id: 'organophosphate', label: '1. Organophosphate' },
       { id: 'paracetamol', label: '2. Paracetamol (NAC)' },
@@ -143,7 +159,10 @@
     ];
 
     let body = '';
-    if (state.activeTab === 'organophosphate') {
+    const wtChk = reqWt(wt);
+    if (!wtChk.valid && ['organophosphate', 'paracetamol', 'blood'].includes(state.activeTab)) {
+      body = `<div class="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">${esc(wtChk.error)}</div>`;
+    } else if (state.activeTab === 'organophosphate') {
       const atr = calcAtropineStart(wt);
       const totalGiven = r2(state.atropineDosesMg.reduce((a, b) => a + b, 0));
       const nextDose = state.atropineDosesMg.length === 0
@@ -177,7 +196,11 @@
             <ul class="list-disc pl-5 space-y-1.5 text-xs text-slate-700">
               ${tox.organophosphate.protocol.map(p => `<li>${esc(p)}</li>`).join('')}
             </ul>
-            <div class="text-[11px] text-slate-500 pt-1">Source: ${esc(tox.organophosphate.source)}</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('tox-op-work', [
+              `Start Atropine: 0.02–0.05 mg/kg × ${atr.weightKg} kg = ${atr.startMg} mg IV (double every 5 min until lungs dry)`,
+              `Logged total: ${totalGiven} mg → Maintenance infusion (10–20%/h): ${maintMin}–${maintMax} mg/h`
+            ]) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge(tox.organophosphate.source + ' • SA STG/EML Jul 2026') : `<div class="text-[11px] text-slate-500 pt-1">Source: ${esc(tox.organophosphate.source)}</div>`}
           </div>
         </div>
       `;
@@ -215,7 +238,13 @@
               <summary class="font-bold text-slate-700 cursor-pointer">Legacy 3-Bag Reference (150 + 50 + 100 mg/kg over 21 h)</summary>
               <div class="mt-2">Bag 1: ${nac.bag1Mg.toLocaleString()} mg (1 h) • Bag 2: ${nac.bag2Mg.toLocaleString()} mg (4 h) • Bag 3: ${nac.bag3Mg.toLocaleString()} mg (16 h). ${esc(nac.fluidNote)}</div>
             </details>
-            <div class="text-[11px] text-slate-500">Source: SA Paediatric Hospital Level STG Ch. 18 (Poisoning) &amp; Section 2.3.9 (Acute Liver Failure)</div>
+            ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('tox-nac-work', [
+              `2-Bag SA STG NAC (${nac2.weightKg} kg, capped at 110 kg):`,
+              `Bag 1 (4h): 200 mg/kg × ${nac2.weightKg} kg = ${nac2.bag1Mg} mg in ${nac2.bag1DiluentMl} mL D5W → ${nac2.bag1RateMlHr} mL/h`,
+              `Bag 2 (16h): 100 mg/kg × ${nac2.weightKg} kg = ${nac2.bag2Mg} mg in ${nac2.bag2DiluentMl} mL D5W → ${nac2.bag2RateMlHr} mL/h`,
+              `Total 20h NAC: ${nac2.totalMg} mg (300 mg/kg)`
+            ]) : ''}
+            ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SA STG/EML Ch. 18 (Poisoning) • Sec 2.3.9 (Acute Liver Failure)') : '<div class="text-[11px] text-slate-500">Source: SA Paediatric Hospital Level STG Ch. 18</div>'}
           </div>
         </div>
       `;
@@ -248,7 +277,7 @@
               </div>
             `).join('')}
           </div>
-          <div class="text-[11px] text-slate-500">Source: ${esc(tox.envenomation.source)}</div>
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge(tox.envenomation.source + ' • SA STG/EML Jul 2026') : `<div class="text-[11px] text-slate-500">Source: ${esc(tox.envenomation.source)}</div>`}
         </div>
       `;
     } else {
@@ -267,6 +296,11 @@
               </div>
             `).join('')}
           </div>
+          ${window.HUB_CALC && window.HUB_CALC.calcWorkingBox ? window.HUB_CALC.calcWorkingBox('tox-blood-work', [
+            `Weight: ${wt} kg (HUB_CALC bounds 0.4–130 kg)`,
+            ...products.map(p => `${p.name}: ${p.rangeLabel} (${p.rate})`)
+          ]) : ''}
+          ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('SANBS Clinical Guidelines • SA STG/EML Jul 2026 • WHO SAM') : ''}
         </div>
       `;
     }
@@ -280,7 +314,7 @@
           </div>
           <label class="block">
             <span class="block text-[10px] font-bold text-slate-500 uppercase">Weight (kg)</span>
-            <input type="number" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(state.weightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="TOX_BLOOD_MODULE.setWeight(this.value)" class="mt-0.5 w-28 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
+            <input type="text" inputmode="decimal" step="0.1" min="0.5" max="120" value="${esc(state.weightKg)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="TOX_BLOOD_MODULE.setWeight(this.value)" class="mt-0.5 w-28 rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-mono font-extrabold text-slate-900" />
           </label>
         </div>
 

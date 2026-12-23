@@ -294,6 +294,7 @@
       strip = document.createElement('div');
       strip.id = 'pillarNavStrip';
       strip.className = 'no-print';
+      if (document.body && document.body.classList && document.body.classList.contains('v37-cockpit-active')) return;
       const bedStrip = document.getElementById('wardBedStripRoot');
       main.insertBefore(strip, bedStrip || viewRoot);
     }
