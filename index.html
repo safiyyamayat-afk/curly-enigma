@@ -32,9 +32,9 @@
   <link rel="stylesheet" href="./assets/css/wits-mmed.css?v=40.2" />
   <link rel="stylesheet" href="./assets/css/ux-v33.css?v=40.2" />
   <link rel="stylesheet" href="./assets/css/nav-v362.css?v=40.2" />
-  <link rel="stylesheet" href="./assets/css/tokens.css?v=40.2" />
+  <link rel="stylesheet" href="./assets/css/tokens.css?v=41.1" />
 </head>
-<!-- v41.0 Complete Study Hub Redevelopment + Nelson Essentials 8th Edition (2019) -->
+<!-- v41.1 Complete Study Hub Redevelopment + Nelson Essentials 8th Edition (2019) -->
 <body class="bg-slate-50 text-slate-800 antialiased overflow-x-hidden">
   <a href="#mainContent" class="skip-link">Skip to main content</a>
   <!-- Mobile Top Header -->
@@ -485,13 +485,21 @@
   <script defer src="./assets/data/hub-study-guide-v29.js?v=40.2"></script>
   <script defer src="./assets/js/study-guide-engine.js?v=40.2"></script>
   <script defer src="./assets/js/unified-topic-view.js?v=40.2"></script>
-  <script defer src="./assets/js/smart-search-engine.js?v=40.2"></script>
+  <script defer src="./assets/js/smart-search-engine.js?v=41.1"></script>
   <script defer src="./assets/js/cockpit-ux.js?v=40.2"></script>
-  <script defer src="./assets/js/app.js?v=40.2"></script>
+  <script defer src="./assets/js/app.js?v=41.1"></script>
   <script defer src="./assets/js/ux-v33-upgrade.js?v=40.2"></script>
   <script defer src="./assets/js/nav-v362-pillars.js?v=40.2"></script>
-  <script defer src="./assets/js/cockpit-v37.js?v=40.2"></script>
+  <script defer src="./assets/js/cockpit-v37.js?v=41.1"></script>
 
   <div id="v41AriaLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <script>
+    if ('serviceWorker' in navigator) {
+      let v41SwReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!v41SwReloaded) { v41SwReloaded = true; window.location.reload(); }
+      });
+    }
+  </script>
 </body>
 </html>

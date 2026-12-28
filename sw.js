@@ -1,5 +1,5 @@
-/* Mayat Study Hub v41.0 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v41.0';
+/* Mayat Study Hub v41.1 — Local-First PWA Service Worker */
+const CACHE_VERSION = 'mayat-hub-v41.1';
 
 const CORE_PRECACHE = [
   './',
@@ -14,7 +14,7 @@ const CORE_PRECACHE = [
   './assets/css/wits-mmed.css?v=40.2',
   './assets/css/ux-v33.css?v=40.2',
   './assets/css/nav-v362.css?v=40.2',
-  './assets/css/tokens.css?v=40.2',
+  './assets/css/tokens.css?v=41.1',
   './assets/vendor/tailwind.min.js',
   './assets/vendor/chart.umd.min.js',
   './assets/vendor/lucide.min.js',
@@ -107,18 +107,18 @@ const CORE_PRECACHE = [
   './assets/data/hub-study-guide-v29.js?v=40.2',
   './assets/js/study-guide-engine.js?v=40.2',
   './assets/js/unified-topic-view.js?v=40.2',
-  './assets/js/smart-search-engine.js?v=40.2',
+  './assets/js/smart-search-engine.js?v=41.1',
   './assets/js/cockpit-ux.js?v=40.2',
-  './assets/js/app.js?v=40.2',
+  './assets/js/app.js?v=41.1',
   './assets/js/ux-v33-upgrade.js?v=40.2',
   './assets/js/nav-v362-pillars.js?v=40.2',
   './assets/js/bedside-analysers-v38.js?v=40.2',
-  './assets/js/cockpit-v37.js?v=40.2',
+  './assets/js/cockpit-v37.js?v=41.1',
   './assets/data/hub-curated.js',
   './assets/data/hub-mcq-note-map.js'
 ];
 
-// v41.0: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
+// v41.1: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
 const LAZY_STUDY_ASSETS = [
   './assets/data/hub-db.js?v=40.2',
   './assets/data/hub-nelson-7e.js',
@@ -179,7 +179,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-First for static images, vendored libraries, and versioned (?v=) JS/CSS/Data assets (v41.0 instant ward load)
+  // Cache-First for static images, vendored libraries, and versioned (?v=) JS/CSS/Data assets (v41.1 instant ward load)
   const isVersionedAsset = url.searchParams.has('v') && (url.pathname.includes('/assets/js/') || url.pathname.includes('/assets/css/') || url.pathname.includes('/assets/data/'));
   if (url.pathname.includes('/assets/img/') || url.pathname.includes('/assets/vendor/') || isVersionedAsset) {
     event.respondWith(
