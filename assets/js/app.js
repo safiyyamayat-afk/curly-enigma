@@ -1347,7 +1347,17 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       setBmTab(t) { bmTab = t; render(); },
       setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'FIRST'; nelsonOpenCards = {}; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setNelsonChap(val) { nelsonChapFilter = val === 'ALL' ? 'ALL' : Number(val); render(); },
-      setNelsonQuery(q) { nelsonQuery = q || ''; render(); const el = document.getElementById('nelsonSearchInput'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      setNelsonQuery(q) {
+        nelsonQuery = q || '';
+        const box = document.getElementById('nelsonSearchResultsWrap');
+        if (box && typeof renderNelson7e === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderNelson7e();
+          const fresh = tmp.querySelector('#nelsonSearchResultsWrap');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+        render();
+      },
       toggleNelsonRecall() { nelsonRecallMode = !nelsonRecallMode; render(); },
       toggleNelsonCard(cardKey) { nelsonOpenCards[cardKey] = (nelsonOpenCards[cardKey] === false) ? true : (nelsonOpenCards[cardKey] === true ? false : false); render(); },
       setAllNelsonCards(chNum, openState) {
@@ -1470,10 +1480,36 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       setBmAge(c) { bmAgeCode = c; render(); },
       setBmSys(c) { bmSysCode = c; render(); },
       setBmDomain(d) { bmDomain = d; bmExpandedPres = null; render(); },
-      setBmQuery(q) { bmQuery = q || ''; render(); const el = document.getElementById('bmPresSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      setBmQuery(q) {
+        bmQuery = q || '';
+        const box = document.getElementById('bmPresList');
+        const cnt = document.getElementById('bmPresCount');
+        if (box && typeof renderBedsideManual === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderBedsideManual();
+          const fresh = tmp.querySelector('#bmPresList');
+          const freshCnt = tmp.querySelector('#bmPresCount');
+          if (fresh) {
+            box.innerHTML = fresh.innerHTML;
+            if (cnt && freshCnt) cnt.textContent = freshCnt.textContent;
+            return;
+          }
+        }
+        render();
+      },
       toggleBmPres(code) { bmExpandedPres = (bmExpandedPres === code) ? null : code; render(); },
       setBmScenarioSub(s) { bmScenarioSub = s; render(); },
-      setBmRapidQuery(q) { bmRapidQuery = q || ''; render(); const el = document.getElementById('bmRapidSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      setBmRapidQuery(q) {
+        bmRapidQuery = q || '';
+        const box = document.getElementById('bmRapidList');
+        if (box && typeof renderBedsideManual === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderBedsideManual();
+          const fresh = tmp.querySelector('#bmRapidList');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+        render();
+      },
       toggleBmTemplate(idx) { bmRevealedTemplates[idx] = !bmRevealedTemplates[idx]; render(); },
       revealAllBmTemplates(show) {
         const list = (window.SA_REGISTRAR_MANUAL && window.SA_REGISTRAR_MANUAL.antiFreeze && window.SA_REGISTRAR_MANUAL.antiFreeze.verbalTemplates) || [];
@@ -1578,9 +1614,14 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       },
       setLetsStudyQuery(q) {
         activeLetsStudy.query = q;
+        const box = document.getElementById('ernChapterGrid');
+        if (box && typeof renderLetsStudy === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderLetsStudy();
+          const fresh = tmp.querySelector('#ernChapterGrid');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
         render();
-        const el = document.getElementById('ernSearchInput');
-        if (el) { el.focus(); el.setSelectionRange(q.length, q.length); }
       },
       openLetsStudyChapter(chNum) {
         activeLetsStudy.chNum = Number(chNum);
@@ -3758,8 +3799,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                       <div class="min-w-0">
                         <span class="text-[10px] font-extrabold uppercase text-indigo-700">${esc(item.badge)}</span>
-                        <div class="text-xs font-bold text-slate-900 truncate">${esc(item.title)}</div>
-                        <div class="text-[11px] text-slate-600 truncate">${esc(item.sectionLabel)}</div>
+                        <div class="text-xs font-bold text-slate-900 leading-snug break-words">${esc(item.title)}</div>
+                        <div class="text-[11px] text-slate-600 leading-snug break-words">${esc(item.sectionLabel)}</div>
                       </div>
                       <button type="button" onclick="HUB.openSavedStudySection('${esc(item.key)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shrink-0 min-h-[44px]">Open →</button>
                     </div>
@@ -6582,7 +6623,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         body = `
           <div class="space-y-4">
             <input type="search" value="${esc(v9Ui.toolkitSearch || '')}" oninput="HUB.setToolkitSearch(this.value)" placeholder="Filter glossary terms or SA paediatric abbreviations (e.g. VTP, MAS, OI, TBM, HUS)..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="v9ToolkitResults" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2.5">
                 <h3 class="font-bold text-sm text-teal-800">Paediatric Fellowship Glossary (${gloss.length})</h3>
                 ${gloss.map(g => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs"><div class="flex justify-between"><b class="text-slate-900">${esc(g.term)}</b><span class="text-[10px] text-teal-700 font-semibold">${esc(g.cat)}</span></div><p class="text-slate-600 mt-1">${esc(g.def)}</p></div>`).join('')}
@@ -6985,7 +7026,17 @@ create policy "Users manage own progress only"
       },
       setDdx(id) { v9Ui.ddxId = id; render(); },
       setToolkitTab(t) { v9Ui.toolkitTab = t; render(); },
-      setToolkitSearch(v) { v9Ui.toolkitSearch = v; render(); },
+      setToolkitSearch(v) {
+        v9Ui.toolkitSearch = v;
+        const box = document.getElementById('v9ToolkitResults');
+        if (box && typeof renderToolkit === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderToolkit();
+          const fresh = tmp.querySelector('#v9ToolkitResults');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+        render();
+      },
       setCalc(k, v) { v9Ui[k] = parseFloat(v) || 0; render(); },
       saveCustomMcq() {
         const stem = (document.getElementById('cmStem')?.value || '').trim();
@@ -8383,7 +8434,7 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
-          ${searchResultsHtml}
+          <div id="nelsonSearchResultsWrap">${searchResultsHtml}</div>
 
           <!-- 26-Section Selector Grid -->
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
@@ -8401,7 +8452,7 @@ create policy "Users manage own progress only"
                       <span class="font-extrabold ${isAct ? 'text-indigo-200' : 'text-indigo-700'}">Sec ${sec.secNum}</span>
                       <span class="text-[10px] ${isAct ? 'text-indigo-200' : 'text-slate-400'}">${qDone ? '✓ Quiz' : 'Ch ' + sec.chStart + '–' + sec.chEnd}</span>
                     </div>
-                    <div class="font-bold truncate mt-0.5">${esc(sec.title)}</div>
+                    <div class="font-bold leading-snug break-words mt-0.5">${esc(sec.title)}</div>
                   </button>
                 `;
               }).join('')}
@@ -8499,7 +8550,7 @@ create policy "Users manage own progress only"
                           <button type="button" onclick="HUB.toggleNelsonCard('${cKey}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
                             <div class="flex items-center gap-2 min-w-0">
                               <span class="w-5 h-5 rounded-md ${isOpen ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
-                              <span class="text-sm font-extrabold text-slate-900 truncate">${esc(card.heading)}</span>
+                              <span class="text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(card.heading)}</span>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
                               <span class="text-[11px] font-semibold text-slate-500">${card.bullets.length} pts</span>
@@ -8829,7 +8880,7 @@ create policy "Users manage own progress only"
                 <h2 class="text-base font-bold text-slate-900">98 Presenting-Complaint Approaches (10 Paediatric Domains)</h2>
                 <p class="text-xs text-slate-600 mt-0.5">Filter by domain or search any symptom, sign, differential, or red flag across all ${M.presentations.length} structured syndrome entries.</p>
               </div>
-              <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">${filtered.length} shown</span>
+              <span id="bmPresCount" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">${filtered.length} shown</span>
             </div>
             <div>
               <label for="bmPresSearch" class="sr-only">Search presenting complaints</label>
@@ -8841,7 +8892,7 @@ create policy "Users manage own progress only"
                 <button type="button" onclick="HUB.setBmDomain('${esc(d.code)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === d.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'} min-h-[44px]">${esc(d.code)} ${esc(d.name)}</button>
               `).join('')}
             </div>
-            <div class="space-y-2.5">
+            <div id="bmPresList" class="space-y-2.5">
               ${filtered.length ? filtered.map(p => {
                 const isOpen = bmExpandedPres === p.code;
                 return `
@@ -8943,7 +8994,7 @@ create policy "Users manage own progress only"
                   <label for="bmRapidSearch" class="sr-only">Search rapid scenarios</label>
                   <input id="bmRapidSearch" aria-label="Search rapid scenarios" type="search" value="${esc(bmRapidQuery)}" oninput="HUB.setBmRapidQuery(this.value)" placeholder="Filter 30 rapid SA scenarios (e.g. Kwashiorkor, TB, HIV, Rheumatic, DKA, Pyloric)..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div id="bmRapidList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
                   ${rapidFiltered.map(r => `
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                       <span class="inline-block px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">Scenario ${r.num}</span>
@@ -9221,7 +9272,7 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div id="ernChapterGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             ${filtered.map(ch => {
               const st = getChapterStats(ch);
               const sm = statusMeta[st.p.status] || statusMeta.not_started;
@@ -9281,7 +9332,7 @@ create policy "Users manage own progress only"
                     const isCur = c.ch === ch.ch;
                     const dotCls = cst.p.status === 'mastered' ? 'bg-emerald-500' : cst.p.status === 'confident' ? 'bg-amber-500' : cst.p.status === 'needs_revision' ? 'bg-rose-500' : cst.p.status === 'in_progress' ? 'bg-sky-500' : 'bg-slate-300';
                     return `<button type="button" onclick="HUB.openLetsStudyChapter(${c.ch})" class="w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition ${isCur ? 'bg-teal-700 text-white font-bold' : 'hover:bg-slate-100 text-slate-700'}">
-                      <span class="truncate"><span class="opacity-75 mr-1">${c.ch}.</span>${esc(c.title)}</span>
+                      <span class="leading-snug break-words"><span class="opacity-75 mr-1">${c.ch}.</span>${esc(c.title)}</span>
                       <span class="w-2 h-2 rounded-full shrink-0 ${isCur ? 'bg-white' : dotCls}"></span>
                     </button>`;
                   }).join('')}
@@ -9731,7 +9782,7 @@ create policy "Users manage own progress only"
                     <div class="text-[10px] font-bold uppercase text-slate-500">Recent Logged Runs (${state.simHistory.length})</div>
                     ${state.simHistory.slice(0, 3).map(h => `
                       <div class="flex justify-between text-[11px] text-slate-600">
-                        <span class="truncate pr-2">${esc(h.title)}</span>
+                        <span class="leading-snug break-words pr-2">${esc(h.title)}</span>
                         <span class="font-bold shrink-0 ${h.grade === 'Clear Pass' ? 'text-emerald-700' : h.grade === 'Borderline' ? 'text-amber-700' : 'text-rose-700'}">${esc(h.grade)} (${h.score})</span>
                       </div>
                     `).join('')}
@@ -11069,6 +11120,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'bedside-scores') root.innerHTML = (window.BEDSIDE_SCORES_MODULE ? window.BEDSIDE_SCORES_MODULE.renderView() : '');
       else if (currentView === 'biostats-ebm') root.innerHTML = (window.BIOSTATS_EBM_MODULE ? window.BIOSTATS_EBM_MODULE.renderView() : '');
       else if (currentView === 'mindmap') root.innerHTML = (window.MINDMAP_MODULE ? window.MINDMAP_MODULE.renderView() : '');
+      else if (currentView === 'phc-paeds-2024') root.innerHTML = (window.PHC_PAEDS_MODULE ? window.PHC_PAEDS_MODULE.renderView() : '');
       else if (currentView === 'wits-mmed') {
         if (window.WITS_MMED_MODULE && typeof window.WITS_MMED_MODULE.renderView === 'function') {
           root.innerHTML = window.WITS_MMED_MODULE.renderView();

@@ -265,7 +265,8 @@
       window.HUB_STG_EML ? 1 : 0,
       window.HUB_CHBAH_2024 ? window.HUB_CHBAH_2024.protocols.length : 0,
       window.HUB_APLS && window.HUB_APLS.algorithms ? window.HUB_APLS.algorithms.length : 0,
-      window.SA_REGISTRAR_MANUAL ? Object.keys(window.SA_REGISTRAR_MANUAL).length : 0
+      window.SA_REGISTRAR_MANUAL ? Object.keys(window.SA_REGISTRAR_MANUAL).length : 0,
+      window.HUB_PHC_2024_PAEDS && window.HUB_PHC_2024_PAEDS.entries ? window.HUB_PHC_2024_PAEDS.entries.length : 0
     ].join(':');
   }
 
@@ -300,7 +301,8 @@
     { view: 'ecg-snap', title: 'ECG Snap — Paediatric ECG & Park Age-Based Intervals', kw: 'ecg snap ekg rhythm rate axis qtc bazett pr interval hypertrophy paediatric intervals svt' },
     { view: 'road-to-health', title: 'Road to Health Booklet (RtHB) & Live WHO/Fenton Growth Graph', kw: 'rthb road to health growth chart z-score waz haz whz wfa wfh lfa muac ofc fenton epi catch up' },
     { view: 'mindmap', title: 'Visual Mind Maps & Concept Maps', kw: 'mind map mindmap concept map visual summary overview diagram' },
-    { view: 'stock-converter', title: 'Stock Converter (Syrup mL, mg to mL & Vial Dilution)', kw: 'stock converter syrup ml mg to ml vial dilution concentration suspension draw up' }
+    { view: 'stock-converter', title: 'Stock Converter (Syrup mL, mg to mL & Vial Dilution)', kw: 'stock converter syrup ml mg to ml vial dilution concentration suspension draw up' },
+    { view: 'phc-paeds-2024', title: 'PHC Paeds 2024 Quick-Reference (Bites, Stings, Skin, ENT, Eye, Worms, EPI)', kw: 'phc 2024 primary healthcare stg eml bites stings dog bite human bite rabies snakebite scorpion spider scabies lice sandworm nappy rash tissue glue teething enuresis helplines' }
   ];
 
   function buildIndex() {
@@ -339,6 +341,31 @@
     }
 
     // 0b. Easy Paediatrics topics remain inside Study Guide Engine (do not hijack direct hub search)
+
+    // 0c. SA PHC STG & EML 8th Edition (2024) Paediatric Quick-Reference Extracts
+    if (window.HUB_PHC_2024_PAEDS && Array.isArray(window.HUB_PHC_2024_PAEDS.entries)) {
+      window.HUB_PHC_2024_PAEDS.entries.forEach(entry => {
+        const bodyStr = [
+          entry.summary || '',
+          (entry.assessment || []).join(' '),
+          (entry.management || []).join(' '),
+          (entry.redFlags || []).join(' '),
+          (entry.referral || []).join(' '),
+          (entry.hotlines || []).join(' ')
+        ].filter(Boolean).join(' ');
+        add({
+          cat: 'guidelines',
+          badge: 'SA PHC 2024 Paeds',
+          id: entry.id,
+          title: entry.title,
+          sub: 'SA PHC STG & EML 2024 • Sec ' + entry.section,
+          kw: (entry.keywords || '') + ' phc 2024 ' + (entry.section || '') + ' ' + (entry.category || ''),
+          body: bodyStr,
+          rawText: entry.summary || bodyStr.slice(0, 400),
+          action: `if(window.PHC_PAEDS_MODULE)PHC_PAEDS_MODULE.openEntry('${esc(entry.id)}');SMART_SEARCH.close();`
+        });
+      });
+    }
 
     // 1. Instant Lab & Clinical DDx Cards (hub-lab-ddx.js)
     (window.HUB_LAB_DDX || []).forEach(card => {
@@ -1829,6 +1856,18 @@
     }
 
     // 2. STUDY LIBRARY, BOOKS & ALL UPLOADS (Dynamically scanned from all 133 PDFs, STG 435 sections, CHBAH Bara, Nelson, APLS, Study Guides, Notes, Pathophys, Specialty Emergencies, MMed)
+    const phcPaedsEntries = (window.HUB_PHC_2024_PAEDS && window.HUB_PHC_2024_PAEDS.entries) || [];
+    for (const pe of phcPaedsEntries) {
+      const hay = `${pe.title || ''} ${pe.section || ''} ${pe.keywords || ''} ${pe.summary || ''} ${(pe.assessment || []).join(' ')} ${(pe.management || []).join(' ')} ${(pe.redFlags || []).join(' ')} phc 2024`;
+      if (matchTermsDynamic(hay, terms)) {
+        pushUnique(res.notesAndUploads, seenN, {
+          id: pe.id,
+          title: `PHC 2024 Paeds (${pe.section}): ${pe.title}`,
+          subtitle: pe.summary || 'SA NDoH PHC STG & EML 8th Ed (2024)',
+          action: () => window.PHC_PAEDS_MODULE && window.PHC_PAEDS_MODULE.openEntry(pe.id)
+        }, 14);
+      }
+    }
     const refEntries = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [];
     for (const r of refEntries) {
       const hay = `${r.title || ''} ${r.filename || ''} ${r.category || ''} ${r.author || ''} ${r.topics || ''} ${r.notes || ''}`;

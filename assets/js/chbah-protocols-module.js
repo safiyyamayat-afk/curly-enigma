@@ -631,16 +631,75 @@
     `;
   }
 
-  function renderProtocolsTab(data) {
-    const specs = Array.from(new Set(data.protocols.map(x => x.primary_label))).sort();
+  function getFilteredProtocols(data) {
     const q = state.searchQuery.trim().toLowerCase();
-    const filtered = data.protocols.filter(item => {
+    return (data.protocols || []).filter(item => {
       if (state.specFilter !== 'all' && item.primary_label !== state.specFilter) return false;
       if (!q) return true;
       const hay = (item.title + ' ' + item.primary_label + ' ' + item.secondary_label + ' ' + item.source_tag + ' ' +
         item.key_rules.join(' ') + ' ' + item.red_flags.join(' ') + ' ' + (item.wits_tertiary_note || '')).toLowerCase();
       return hay.includes(q);
     });
+  }
+
+  function renderProtocolCards(filtered) {
+    if (!filtered.length) {
+      return '<div class="p-6 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500 font-semibold">No matching CHBAH 2024 protocols found.</div>';
+    }
+    return filtered.map(item => {
+      const isOpen = state.openProtId === item.id || filtered.length <= 3;
+      return `
+        <div id="prot-${esc(item.id)}" class="rounded-2xl bg-white border ${isOpen ? 'border-teal-400 shadow-md' : 'border-slate-200 hover:border-slate-300'} overflow-hidden transition">
+          <button type="button" onclick="CHBAH_MODULE.toggleProtocol('${esc(item.id)}')"
+            class="w-full p-4 text-left flex flex-wrap items-start justify-between gap-2 bg-slate-50/70 hover:bg-slate-50">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px] font-extrabold uppercase">${esc(item.primary_label)}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">${esc(item.secondary_label)}</span>
+                <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">${esc(item.asset_type)}</span>
+                ${item.protocol_update ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold">PROTOCOL UPDATE</span>` : ''}
+              </div>
+              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(item.title)}</h3>
+              <div class="text-[11px] font-semibold text-slate-500">${linkCite(item.source_tag)}</div>
+            </div>
+            <span class="text-xs font-extrabold text-teal-700 shrink-0">${isOpen ? 'Hide ▲' : 'Open ▼'}</span>
+          </button>
+          ${isOpen ? `
+            <div class="p-4 border-t border-slate-100 space-y-3 text-xs sm:text-sm text-slate-800">
+              ${item.protocol_update ? `
+                <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold">
+                  🔄 ${esc(item.protocol_update)}
+                </div>` : ''}
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">Clinical Protocol &amp; Exact Dosing</div>
+                <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom(document.querySelector('#prot-${esc(item.id)} h3')?.textContent || 'CHBAH 2024 Protocol', '#prot-${esc(item.id)}', 'CHBAH (Bara) 2024')" class="px-3 py-1.5 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">View as Mind Map</button>
+              </div>
+              <div>
+                <ul class="space-y-1.5 list-disc pl-5">
+                  ${item.key_rules.map(r => {
+                    const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|PSSW|CHBAH AMS Rounds|Half-strength Hydrol/i.test(r);
+                    const badge = isChbahOnly ? '<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] align-middle" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : '';
+                    return `<li class="leading-relaxed">${badge}${linkCite(r)}</li>`;
+                  }).join('')}
+                </ul>
+              </div>
+              ${item.red_flags && item.red_flags.length ? `
+                <div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-1">
+                  <div class="text-[11px] font-extrabold uppercase tracking-wider text-red-800">⚠️ High-Yield Red Flags &amp; Do-Not-Miss Traps</div>
+                  ${item.red_flags.map(rf => `<div class="text-xs text-red-950 font-semibold">• ${esc(rf)}</div>`).join('')}
+                </div>` : ''}
+              ${item.wits_tertiary_note ? `
+                <div class="p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-950">
+                  <strong>🎓 Wits / FCPaed Tertiary Pearl:</strong> ${esc(item.wits_tertiary_note)}
+                </div>` : ''}
+            </div>` : ''}
+        </div>`;
+    }).join('');
+  }
+
+  function renderProtocolsTab(data) {
+    const specs = Array.from(new Set(data.protocols.map(x => x.primary_label))).sort();
+    const filtered = getFilteredProtocols(data);
 
     return `
       <div class="space-y-4">
@@ -653,76 +712,11 @@
             <option value="all">All Specialties (${data.protocols.length})</option>
             ${specs.map(s => `<option value="${esc(s)}" ${state.specFilter === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}
           </select>
-          <span class="text-xs font-bold text-slate-500">${filtered.length} matching</span>
+          <span id="chbahMatchCount" class="text-xs font-bold text-slate-500">${filtered.length} matching</span>
         </div>
 
-        <div class="grid grid-cols-1 gap-3">
-          ${filtered.map(item => {
-            const isOpen = state.openProtId === item.id || filtered.length <= 3;
-            return `
-              <div id="prot-${esc(item.id)}" class="rounded-2xl bg-white border ${isOpen ? 'border-teal-400 shadow-md' : 'border-slate-200 hover:border-slate-300'} overflow-hidden transition">
-                <button type="button" onclick="CHBAH_MODULE.toggleProtocol('${esc(item.id)}')"
-                  class="w-full p-4 text-left flex flex-wrap items-start justify-between gap-2 bg-slate-50/70 hover:bg-slate-50">
-                  <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="px-2 py-0.5 rounded bg-teal-100 text-teal-900 text-[10px] font-extrabold uppercase">${esc(item.primary_label)}</span>
-                      <span class="px-2 py-0.5 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">${esc(item.secondary_label)}</span>
-                      <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 text-[10px] font-bold">${esc(item.asset_type)}</span>
-                      ${item.protocol_update ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold">PROTOCOL UPDATE</span>` : ''}
-                    </div>
-                    <h3 class="text-sm sm:text-base font-extrabold text-slate-900">${esc(item.title)}</h3>
-                    <div class="text-[11px] font-semibold text-slate-500">${linkCite(item.source_tag)}</div>
-                  </div>
-                  <span class="text-xs font-extrabold text-teal-700 shrink-0">${isOpen ? 'Hide ▲' : 'Open ▼'}</span>
-                </button>
-                ${isOpen ? `
-                  <div class="p-4 border-t border-slate-100 space-y-3 text-xs sm:text-sm text-slate-800">
-                    ${item.protocol_update ? `
-                      <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-bold">
-                        🔄 ${esc(item.protocol_update)}
-                      </div>` : ''}
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-800">Clinical Protocol &amp; Exact Dosing</div>
-                      <button type="button" onclick="if(window.MINDMAP_MODULE)MINDMAP_MODULE.openFromDom(document.querySelector('#prot-${esc(item.id)} h3')?.textContent || 'CHBAH 2024 Protocol', '#prot-${esc(item.id)}', 'CHBAH (Bara) 2024')" class="px-3 py-1.5 min-h-[44px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-extrabold">View as Mind Map</button>
-                    </div>
-                    <div>
-                      <ul class="space-y-1.5 list-disc pl-5">
-                        ${item.key_rules.map(r => {
-                          const isChbahOnly = /ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|PSSW|CHBAH AMS Rounds|Half-strength Hydrol/i.test(r);
-                          const badge = isChbahOnly ? '<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px] align-middle" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : '';
-                          return `<li class="leading-relaxed">${badge}${linkCite(r)}</li>`;
-                        }).join('')}
-                      </ul>
-                    </div>
-                    ${item.red_flags && item.red_flags.length ? `
-                      <div class="p-3 rounded-xl bg-red-50 border border-red-200 space-y-1">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-red-800">⚠️ High-Yield Red Flags &amp; Do-Not-Miss Traps</div>
-                        ${item.red_flags.map(rf => `<div class="text-xs text-red-950 font-semibold">• ${esc(rf)}</div>`).join('')}
-                      </div>` : ''}
-                    ${item.wits_tertiary_note ? `
-                      <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">🏥 Wits / CHBAH Tertiary Escalation Note</div>
-                          ${/ext\s*(8755|8003)|Ward\s*36A|Ward\s*39\s*(Sleepover|GEU)|CHBAH-specific/i.test(item.wits_tertiary_note || '') ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-[10px]" title="CHBAH-local extension or ward flow — adapt for CMJAH/RMMCH rotations">CHBAH-Specific</span>' : ''}
-                        </div>
-                        <div class="text-xs text-indigo-950 mt-0.5">${esc(item.wits_tertiary_note)}</div>
-                      </div>` : ''}
-                    ${renderFooter([{ ref: item.source_tag, pages: item.source_tag }], 'Source Document(s) for This Protocol')}
-                    ${item.cross_links && item.cross_links.length ? `
-                      <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                        <span class="text-[11px] font-extrabold text-slate-500">Cross-Links:</span>
-                        ${item.cross_links.map(cl => `
-                          <button type="button" onclick="CHBAH_MODULE.jumpCrossLink('${esc(cl)}')"
-                            class="px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-900 text-[11px] font-bold border border-slate-200">
-                            🔗 ${esc(cl)}
-                          </button>
-                        `).join('')}
-                      </div>` : ''}
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
+        <div id="chbahProtocolsList" class="grid grid-cols-1 gap-3">
+          ${renderProtocolCards(filtered)}
         </div>
       </div>
     `;
@@ -1189,7 +1183,19 @@
     renderView,
     setSubtab(tab) { state.subtab = tab; rerender(); },
     setSpecFilter(v) { state.specFilter = v; rerender(); },
-    setSearch(v) { state.searchQuery = v; rerender(); },
+    setSearch(v) {
+      state.searchQuery = v;
+      const box = typeof document !== 'undefined' && document.getElementById('chbahProtocolsList');
+      const cnt = typeof document !== 'undefined' && document.getElementById('chbahMatchCount');
+      const data = window.HUB_CHBAH_2024;
+      if (box && data) {
+        const filtered = getFilteredProtocols(data);
+        box.innerHTML = renderProtocolCards(filtered);
+        if (cnt) cnt.textContent = filtered.length + ' matching';
+        return;
+      }
+      rerender();
+    },
     toggleProtocol(id) { state.openProtId = state.openProtId === id ? null : id; rerender(); },
     openProtocolById(id) {
       state.subtab = 'protocols';

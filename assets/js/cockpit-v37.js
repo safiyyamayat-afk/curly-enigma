@@ -1,5 +1,5 @@
 /* ============================================================================
- * Mayat Study Hub v40.3 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
+ * Mayat Study Hub v40.5 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
  *   Tabs: Ward | Calcs | How To | Study | MCQs
  *   • Slim Header (App mark + Sun/Moon Dark Mode toggle + Global Search ⌘K)
  *   • Persistent Collapsible Active Patient Bar (localStorage + dynamic Calcs sync)
@@ -119,7 +119,7 @@
     'nelson-7e': 'study', 'neonatal': 'study', 'specialists': 'study', 'wits-mmed': 'study',
     'biostats-ebm': 'study', 'ddx-framework': 'study', 'high-yield': 'study', 'flashcards': 'study',
     'cases': 'study', 'osce': 'study', 'ai-tutor': 'study', 'bookmarks': 'study', 'tracker': 'study',
-    'planner': 'study', 'account': 'study', 'mindmap': 'study',
+    'planner': 'study', 'account': 'study', 'mindmap': 'study', 'phc-paeds-2024': 'study',
     'mcq-bank': 'mcqs', 'quizzes': 'mcqs', 'mock-exam': 'mcqs'
   };
 
@@ -1124,7 +1124,7 @@
           <div id="v37StudyHeroResults" class="hidden"></div>
           ${resume ? `
             <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="min-width:0;font-size:0.78rem;color:var(--text-secondary);" class="truncate">
+              <div style="min-width:0;font-size:0.78rem;color:var(--text-secondary);line-height:1.35;" class="break-words">
                 Continue where you left off: <b style="color:var(--text-primary);">${esc(resume.label)}</b>
               </div>
               <button type="button" class="v37-btn-ghost" style="min-height:38px;padding:4px 12px;font-size:0.76rem;flex-shrink:0;" onclick="COCKPIT_V37.openView('${esc(resume.view)}')">Resume →</button>
@@ -1158,6 +1158,7 @@
           </div>
           <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('stg-eml')">SA STG &amp; EML + PHC Apps →</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('phc-paeds-2024')">PHC Paeds 2024 (Bites, Skin, ENT)</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
               <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('mindmap')">Visual Mind Maps</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">Bara (CHBAH) 2024</button>
