@@ -89,7 +89,7 @@ check('13. Nelson quiz SA Precedence banner moved outside quizList.map (renders 
 check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-reduced-motion, aria-live, aria-current)',
   css.includes(':focus-visible') && css.includes('prefers-reduced-motion') && html.includes('id="v41AriaLive"') && ck.includes('aria-current="page"')
 );
-check('15. Service worker bumped to mayat-hub-v41.0', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.0'"));
+check('15. Service worker bumped to mayat-hub-v41.1', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.1'"));
 
 console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);
 process.exit(failed > 0 ? 1 : 0);
