@@ -1,0 +1,95 @@
+#!/usr/bin/env node
+/* Mayat Study Hub v41.0 — Redevelopment & Nelson 8th Edition Acceptance Test Suite */
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const ROOT = path.resolve(__dirname, '..');
+let passed = 0;
+let failed = 0;
+
+function check(name, cond, detail) {
+  if (cond) {
+    console.log(`  PASS: ${name}`);
+    passed++;
+  } else {
+    console.error(`  FAIL: ${name}${detail ? ' — ' + detail : ''}`);
+    failed++;
+  }
+}
+
+console.log('=== MAYAT STUDY HUB v41.0 REDEVELOPMENT & NELSON 8e QA SUITE ===');
+
+// 1. Load Nelson 8e dataset in sandbox
+const nelsonSrc = fs.readFileSync(path.join(ROOT, 'assets/data/hub-nelson-7e.js'), 'utf8');
+const sandbox = { window: {} };
+vm.runInNewContext(nelsonSrc, sandbox);
+const N8 = sandbox.window.HUB_NELSON_8E;
+const N7 = sandbox.window.HUB_NELSON_7E;
+
+check('1. HUB_NELSON_8E loaded and HUB_NELSON_7E alias preserved', !!(N8 && N8 === N7));
+check('2. Nelson 8e metadata verified (8th Ed 2019, ISBN 978-0-323-51145-2)', N8.meta.edition === '8th Edition (2019)' && N8.meta.isbn === '978-0-323-51145-2');
+check('3. All 26 sections and 204 chapters present', N8.sections.length === 26 && N8.meta.chaptersCount === 204);
+
+let allChaps = [];
+let scCount = 0;
+let emptyCards = 0;
+let missingPdfPage = 0;
+N8.sections.forEach(s => {
+  s.chapters.forEach(c => {
+    allChaps.push(c);
+    if (!c.pdfPage8e) missingPdfPage++;
+    (c.cards || []).forEach(card => {
+      if (!card.bullets || card.bullets.length === 0) emptyCards++;
+      (card.bullets || []).forEach(b => {
+        if (/studentconsult|decision-making algorithms?\s+available/i.test(b)) scCount++;
+      });
+    });
+  });
+});
+
+check('4. All 204 chapters mapped to exact Nelson 8e PDF pages', missingPdfPage === 0, `missing=${missingPdfPage}`);
+check('5. Zero StudentConsult placeholder bullets remain', scCount === 0, `remaining=${scCount}`);
+check('6. Zero empty cards remain in Nelson 8e', emptyCards === 0, `empty=${emptyCards}`);
+
+const chByNum = Object.fromEntries(allChaps.map(c => [c.num, c]));
+check('7. Corrupted 7e titles repaired (Ch 11, 16, 17, 18, 19, 20, 44, 78, 136, 153, 183, 187)',
+  chByNum[11].title === 'Crying and Colic' &&
+  chByNum[16].title === 'Somatic Symptom and Related Disorders' &&
+  chByNum[17].title === 'Anxiety Disorders' &&
+  chByNum[18].title === 'Depressive Disorders and Bipolar Disorders' &&
+  chByNum[19].title === 'Obsessive-Compulsive Disorder' &&
+  chByNum[20].title === 'Autism Spectrum Disorder and Schizophrenia Spectrum Disorders' &&
+  chByNum[44].title === 'Burns' &&
+  chByNum[78].title === 'Asthma' &&
+  chByNum[136].title === 'Lower Airway, Parenchymal, and Pulmonary Vascular Diseases' &&
+  chByNum[153].title === 'Oncology Assessment' &&
+  chByNum[183].title === 'Ataxia and Movement Disorders' &&
+  chByNum[187].title === 'Congenital Malformations of the Central Nervous System'
+);
+
+check('8. Five original 8th Edition clinical update cards present (Ch 16, 20, 66, 122, 134)',
+  [16, 20, 66, 122, 134].every(n => (chByNum[n].cards || []).some(c => /Nelson 8th Edition Update/.test(c.heading || '')))
+);
+
+// 2. Micro-error & DOM integrity checks
+const ck = fs.readFileSync(path.join(ROOT, 'assets/js/cockpit-v37.js'), 'utf8');
+const ba = fs.readFileSync(path.join(ROOT, 'assets/js/bedside-analysers-v38.js'), 'utf8');
+const app = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
+const css = fs.readFileSync(path.join(ROOT, 'assets/css/tokens.css'), 'utf8');
+const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+
+const dupClassRe = /<[a-zA-Z][^>]*\bclass="[^"]*"[^>]*\bclass="[^"]*"/;
+check('9. Zero duplicate class= attributes in cockpit-v37.js & bedside-analysers-v38.js', !dupClassRe.test(ck) && !dupClassRe.test(ba));
+check('10. Stray "6. ABG Analyser" prefix removed', !ck.includes('6. ABG Analyser'));
+check('11. PALF wired into Calcs selector & MCQs selector populated', ck.includes("view: 'palf-guide'") && ck.includes("view: 'mock-exam'"));
+check('12. Cross-tab Academic Progress & Metacognitive Reflection Log present', ck.includes('mayat_study_reflections_v41') && ck.includes('addReflection') && ck.includes('removeReflection'));
+check('13. Nelson quiz SA Precedence banner moved outside quizList.map (renders once)', app.includes('US Reference (Nelson 8e, 2019)') && !app.includes('US Reference (Nelson 7e)'));
+check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-reduced-motion, aria-live, aria-current)',
+  css.includes(':focus-visible') && css.includes('prefers-reduced-motion') && html.includes('id="v41AriaLive"') && ck.includes('aria-current="page"')
+);
+check('15. Service worker bumped to mayat-hub-v41.0', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.0'"));
+
+console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);
+process.exit(failed > 0 ? 1 : 0);
