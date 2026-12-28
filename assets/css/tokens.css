@@ -1559,3 +1559,97 @@ html.dark .v402-mm-tone-red .v402-mm-tag, html.dark .v402-mm-leg.v402-mm-tone-re
 html.dark .v402-mm-tone-amber .v402-mm-tag, html.dark .v402-mm-leg.v402-mm-tone-amber { background: #2a1f0b; color: #fcd34d; border-color: #78350f; }
 html.dark .v402-mm-tone-teal .v402-mm-tag, html.dark .v402-mm-leg.v402-mm-tone-teal { background: #0d2b2e; color: #5eead4; border-color: #115e59; }
 html.dark .v402-mm-tone-slate .v402-mm-tag, html.dark .v402-mm-leg.v402-mm-tone-slate { background: #1e293b; color: #cbd5e1; border-color: #475569; }
+
+/* v40.5-bottom-clearance: Ensure bottom tab bar never clips the last open card on mobile */
+#viewRoot {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ============================================================================
+ * Mayat Study Hub v41.0 — Accessibility, Reduced Motion & Learning Loop Tokens
+ * ============================================================================ */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--accent-primary, #0F5E63) !important;
+  outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.v41-progress-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 16px;
+}
+@media (min-width: 640px) {
+  .v41-progress-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.v41-metric-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 12px;
+  min-height: 54px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  text-align: left;
+  cursor: pointer;
+}
+.v41-metric-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+.v41-metric-val {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+.v41-metric-val small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.v41-input {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+}
+.v41-reflection-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.v41-ref-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
