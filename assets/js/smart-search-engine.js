@@ -261,7 +261,7 @@
       window.HUB_DOSING_FORMULARY && window.HUB_DOSING_FORMULARY.drugs ? window.HUB_DOSING_FORMULARY.drugs.length : 0,
       window.HUB_NEONATOLOGY_V30 && window.HUB_NEONATOLOGY_V30.conditions ? window.HUB_NEONATOLOGY_V30.conditions.length : 0,
       window.HUB_CURATED ? Object.keys(window.HUB_CURATED).length : 0,
-      window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections ? window.HUB_NELSON_7E.sections.length : 0,
+      (window.HUB_NELSON_8E || window.HUB_NELSON_7E) && (window.HUB_NELSON_8E || window.HUB_NELSON_7E).sections ? (window.HUB_NELSON_8E || window.HUB_NELSON_7E).sections.length : 0,
       window.HUB_STG_EML ? 1 : 0,
       window.HUB_CHBAH_2024 ? window.HUB_CHBAH_2024.protocols.length : 0,
       window.HUB_APLS && window.HUB_APLS.algorithms ? window.HUB_APLS.algorithms.length : 0,
@@ -461,8 +461,8 @@
       });
     });
 
-    // 6. Nelson Essentials 7e (Chapters + Card Body Content!)
-    ((window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections) || []).forEach(sec => {
+    // 6. Nelson Essentials 8e (2019) (Chapters + Card Body Content!)
+    (((window.HUB_NELSON_8E || window.HUB_NELSON_7E) && (window.HUB_NELSON_8E || window.HUB_NELSON_7E).sections) || []).forEach(sec => {
       (sec.chapters || []).forEach(ch => {
         const cardText = flattenText(ch.cards || ch.sections || ch.content || '', 0).slice(0, 10000);
         add({
@@ -1302,8 +1302,8 @@
       html += `</div></div>`;
     }
 
-    // SHELF 2: Study Notes, Nelson 7e, Neonatology & Registrar Manual (ALWAYS ABOVE MCQs!)
-    html += renderGroup('notes', '2. Study Notes, Nelson 7e, Neonatology & Ward Pearls', 'text-indigo-800', 7);
+    // SHELF 2: Study Notes, Nelson 8e, Neonatology & Registrar Manual (ALWAYS ABOVE MCQs!)
+    html += renderGroup('notes', '2. Study Notes, Nelson 8e, Neonatology & Ward Pearls', 'text-indigo-800', 7);
 
     // SHELF 3: Quick Clinical Differentials & Lab Guides
     html += renderGroup('ddx', '3. Lab Differentials & Bedside Approaches', 'text-amber-800', 5, topInstant ? topInstant.doc.id : null);
@@ -1930,7 +1930,7 @@
         }, 14);
       }
     }
-    const nelsonList = Array.isArray(window.HUB_NELSON_7E) ? window.HUB_NELSON_7E : ((window.HUB_NELSON_7E && window.HUB_NELSON_7E.sections) || []);
+    const nelsonList = Array.isArray((window.HUB_NELSON_8E || window.HUB_NELSON_7E)) ? (window.HUB_NELSON_8E || window.HUB_NELSON_7E) : (((window.HUB_NELSON_8E || window.HUB_NELSON_7E) && (window.HUB_NELSON_8E || window.HUB_NELSON_7E).sections) || []);
     for (const ns of nelsonList) {
       if (matchTermsDynamic(`${ns.title || ''} ${ns.subtitle || ''} ${ns.summary || ''} nelson`, terms)) {
         pushUnique(res.notesAndUploads, seenN, {

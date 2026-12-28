@@ -1361,7 +1361,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       toggleNelsonRecall() { nelsonRecallMode = !nelsonRecallMode; render(); },
       toggleNelsonCard(cardKey) { nelsonOpenCards[cardKey] = (nelsonOpenCards[cardKey] === false) ? true : (nelsonOpenCards[cardKey] === true ? false : false); render(); },
       setAllNelsonCards(chNum, openState) {
-        const N = window.HUB_NELSON_7E;
+        const N = window.HUB_NELSON_8E || window.HUB_NELSON_7E;
         const sec = N && N.sections.find(s => s.secNum === nelsonSecNum);
         const ch = sec && sec.chapters.find(c => c.num === chNum);
         if (ch && ch.cards) { ch.cards.forEach((_, ci) => { nelsonOpenCards[chNum + '_' + ci] = !!openState; }); }
@@ -8267,7 +8267,7 @@ create policy "Users manage own progress only"
     function renderNelson7e() {
       const N = window.HUB_NELSON_7E;
       if (!N || !N.sections) {
-        return '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-700">Nelson Essentials 7e dataset is loading. Please refresh the page.</div>';
+        return '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-700">Nelson Essentials 8th Edition dataset is loading. Please refresh the page.</div>';
       }
 
       const activeSec = N.sections.find(s => s.secNum === nelsonSecNum) || N.sections[0];
@@ -8352,15 +8352,16 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div><strong>🇿🇦 SA Guideline Precedence Notice — US Reference (Nelson 8e, 2019):</strong> Verify US drug names (<em>epinephrine→adrenaline, acetaminophen→paracetamol, albuterol→salbutamol, meperidine→pethidine</em>) and US units (<em>mg/dL, mEq/L, °F</em>) against <strong>SA Paediatric STG/EML (2026)</strong> &amp; <strong>CHBAH 2024</strong>.</div>
+            <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px] min-h-[44px]">Open SA STG</button>
+          </div>
+
           <div class="space-y-4">
             ${quizList.map((qObj, qi) => {
               const chosen = nelsonQuizAnswers[activeSec.secNum + '_' + qi];
               const isAnswered = chosen !== undefined;
               return `
-      <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-        <div><strong>🇿🇦 SA Guideline Precedence Notice — US Reference (Nelson 7e):</strong> Verify US drug names (<em>epinephrine→adrenaline, acetaminophen→paracetamol, albuterol→salbutamol, meperidine→pethidine</em>) and US units (<em>mg/dL, mEq/L, °F</em>) against <strong>SA Paediatric STG/EML (2026)</strong> &amp; <strong>CHBAH 2024</strong>.</div>
-        <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px] min-h-[44px]">Open SA STG</button>
-      </div>
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                   <div class="text-sm font-bold text-slate-900 leading-snug">
                     <span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-indigo-700 text-white text-xs font-extrabold">Q${qi + 1}</span>
@@ -8416,8 +8417,8 @@ create policy "Users manage own progress only"
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wide">Interactive Bulleted Study Mode • SA STG Highlighted</div>
-                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (7th Ed)</h1>
-                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">26 Sections • 204 Bulleted Chapters • 130 End-of-Section MCQs • Depth Without Text Walls</p>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (8th Ed · 2019)</h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Marcdante &amp; Kliegman (Elsevier, 2019) • 26 Sections • 204 Bulleted Chapters • 130 End-of-Section MCQs • SA STG Precedence Flagged</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-teal-200 border border-white/15">Chapters: ${totalStudied}/204</span>
@@ -8463,7 +8464,7 @@ create policy "Users manage own progress only"
           <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div class="space-y-1">
-                <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Section ${activeSec.secNum} of 26 • Chapters ${activeSec.chStart}–${activeSec.chEnd} • Book pp. ${esc(activeSec.pageRange)}</div>
+                <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Section ${activeSec.secNum} of 26 • Chapters ${activeSec.chStart}–${activeSec.chEnd} • 8e PDF pp. ${esc(activeSec.pdfPageRange8e || activeSec.pageRange)}</div>
                 <h2 class="text-xl font-extrabold text-slate-900">${esc(activeSec.title)}</h2>
                 <div class="flex items-center gap-3 pt-1">
                   <div class="w-36 h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-emerald-600 transition-all" style="width:${secPct}%"></div></div>
@@ -8511,8 +8512,15 @@ create policy "Users manage own progress only"
               const nextCh = (chIdx >= 0 && chIdx + 1 < activeSec.chapters.length) ? activeSec.chapters[chIdx + 1] : null;
               return `
                 <article id="nelson-ch-${ch.num}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                  ${ch.editionChangeNote ? `
+                    <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-950 leading-relaxed">
+                      <span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-indigo-700 text-white text-[10px] font-extrabold uppercase tracking-wide">7e → 8e Edition Update</span>
+                      ${esc(ch.editionChangeNote)}
+                    </div>
+                  ` : ''}
                   <div class="border-b border-slate-100 pb-3.5 flex flex-wrap items-center justify-between gap-2.5">
                     <div>
+                      ${ch.pdfPage8e ? `<span class="inline-block mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Nelson 8e (2019) · PDF p. ${ch.pdfPage8e}</span>` : ''}
                       <span class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Chapter ${ch.num} • Book p. ${ch.page} • ${(ch.cards || []).length} Topic Cards • ${ch.bulletCount} Key Bullets</span>
                       <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${esc(ch.title)}</h3>
                     </div>

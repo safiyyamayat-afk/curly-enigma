@@ -317,7 +317,7 @@
           ${_cxr.imageDataUrl ? `<img src="${_cxr.imageDataUrl}" alt="Uploaded CXR" style="margin-top:8px;max-height:240px;width:100%;object-fit:contain;border-radius:10px;background:#000;" />` : ''}
         </div>
 
-        <div class="v40-mt-14" class="space-y-3">
+        <div class="v40-mt-14 space-y-3" >
           ${[
             ['projection', 'Projection (AP / PA)', ['AP Supine', 'AP Erect', 'PA Erect', 'Lateral']],
             ['quality', 'Rotation & Penetration', ['Adequate (≥6 ant ribs, centred)', 'Rotated (medial clavicles asymmetric)', 'Under-inspired (<5 ant ribs — pseudo-cardiomegaly)', 'Over-penetrated / Under-penetrated']],
@@ -415,23 +415,23 @@
         <div style="margin-top:14px;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px;">
           <div>
             <label class="v40-field-label">Rate (bpm)</label>
-            <input type="text" inputmode="decimal" class="v37-input tabular-num" class="v40-text-left" value="${esc(_ecg.rate)}" placeholder="e.g. 110" oninput="BEDSIDE_ANALYSERS.setEcgField('rate', this.value)" />
+            <input type="text" inputmode="decimal" class="v37-input tabular-num v40-text-left"  value="${esc(_ecg.rate)}" placeholder="e.g. 110" oninput="BEDSIDE_ANALYSERS.setEcgField('rate', this.value)" />
           </div>
           <div>
             <label class="v40-field-label">QRS Axis (°)</label>
-            <input type="text" inputmode="decimal" class="v37-input tabular-num" class="v40-text-left" value="${esc(_ecg.axis)}" placeholder="e.g. +60" oninput="BEDSIDE_ANALYSERS.setEcgField('axis', this.value)" />
+            <input type="text" inputmode="decimal" class="v37-input tabular-num v40-text-left"  value="${esc(_ecg.axis)}" placeholder="e.g. +60" oninput="BEDSIDE_ANALYSERS.setEcgField('axis', this.value)" />
           </div>
           <div>
             <label class="v40-field-label">PR Interval (ms)</label>
-            <input type="text" inputmode="decimal" class="v37-input tabular-num" class="v40-text-left" value="${esc(_ecg.prMs)}" placeholder="e.g. 120" oninput="BEDSIDE_ANALYSERS.setEcgField('prMs', this.value)" />
+            <input type="text" inputmode="decimal" class="v37-input tabular-num v40-text-left"  value="${esc(_ecg.prMs)}" placeholder="e.g. 120" oninput="BEDSIDE_ANALYSERS.setEcgField('prMs', this.value)" />
           </div>
           <div>
             <label class="v40-field-label">QRS Duration (ms)</label>
-            <input type="text" inputmode="decimal" class="v37-input tabular-num" class="v40-text-left" value="${esc(_ecg.qrsMs)}" placeholder="e.g. 75" oninput="BEDSIDE_ANALYSERS.setEcgField('qrsMs', this.value)" />
+            <input type="text" inputmode="decimal" class="v37-input tabular-num v40-text-left"  value="${esc(_ecg.qrsMs)}" placeholder="e.g. 75" oninput="BEDSIDE_ANALYSERS.setEcgField('qrsMs', this.value)" />
           </div>
           <div style="grid-column:span 2;">
             <label class="v40-field-label">QTc Bazett (ms)</label>
-            <input type="text" inputmode="decimal" class="v37-input tabular-num" class="v40-text-left" value="${esc(_ecg.qtcMs)}" placeholder="e.g. 420" oninput="BEDSIDE_ANALYSERS.setEcgField('qtcMs', this.value)" />
+            <input type="text" inputmode="decimal" class="v37-input tabular-num v40-text-left"  value="${esc(_ecg.qtcMs)}" placeholder="e.g. 420" oninput="BEDSIDE_ANALYSERS.setEcgField('qtcMs', this.value)" />
           </div>
         </div>
 

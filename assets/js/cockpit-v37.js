@@ -1,5 +1,5 @@
 /* ============================================================================
- * Mayat Study Hub v40.5 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
+ * Mayat Study Hub v41.0 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
  *   Tabs: Ward | Calcs | How To | Study | MCQs
  *   • Slim Header (App mark + Sun/Moon Dark Mode toggle + Global Search ⌘K)
  *   • Persistent Collapsible Active Patient Bar (localStorage + dynamic Calcs sync)
@@ -13,6 +13,8 @@
 
   const ACTIVE_PT_KEY = 'mayat_active_patient_v37';
   const RESUME_STUDY_KEY = 'mayat_study_resume_v37';
+  const REFLECTIONS_KEY = 'mayat_study_reflections_v41';
+  function announceLive(msg) { const el = document.getElementById('v41AriaLive'); if (el) { el.textContent = ''; setTimeout(() => { el.textContent = String(msg || ''); }, 30); } }
 
   const TABS = [
     {
@@ -41,7 +43,7 @@
         { view: 'dosing-calculator', subKey: 'converter', label: 'Stock Converter', desc: 'Syrup & vial mL' },
         { view: 'fluids-dka', subKey: 'dka', label: 'Fluids & DKA', desc: '2-Bag · electrolytes' },
         { view: 'fluids-dka', subKey: 'sam', label: 'SAM (Malnutrition)', desc: '15 mL/kg SAM lock' },
-        { view: 'abg-analyser', label: '6. ABG Analyser (Snap)', desc: 'Printout OCR · Winters’' },
+        { view: 'abg-analyser', label: 'ABG Analyser (Snap)', desc: 'Printout OCR · Winters’' },
         { view: 'blood-gas', label: 'Blood Gas Lab', desc: 'Anion gap · 7-step ABG' },
         { view: 'iv-clash-guard', label: 'IV Y-Site Clash Guard', desc: 'Compatibility & PK' },
         { view: 'neonatal-workbench', label: 'NICU Calcs', desc: 'GIR · bili · fluids' },
@@ -55,7 +57,8 @@
         { view: 'abx-stewardship', label: 'Empiric Sepsis & Abx', desc: 'SA STG sepsis doses' },
         { view: 'specialty-emergencies', label: 'Haem-Onc / Endo / BSA', desc: 'BSA · TLS · endocrine' },
         { view: 'paed-protocols', label: 'Burns (Parkland) & Pain', desc: 'Parkland · sedation' },
-        { view: 'trajectory-engine', label: 'Trajectory (Δ T1→T2)', desc: 'Serial clinical trend' }
+        { view: 'trajectory-engine', label: 'Trajectory (Δ T1→T2)', desc: 'Serial clinical trend' },
+        { view: 'palf-guide', label: 'PALF (Acute Liver Failure)', desc: 'INR · NH3 · transplant criteria' }
       ]
     },
     {
@@ -71,7 +74,7 @@
         { view: 'neonatal-imaging', label: 'CXRs & Imaging', desc: '17 imaging chapters' },
         { view: 'procedures', label: '50 Procedures', desc: 'LP · UVC · IO steps' },
         { view: 'apls', label: 'APLS (7th Ed)', desc: '35 emergency algorithms' },
-        { view: 'abg-analyser', label: '6. ABG Analyser', desc: 'Printout upload · Winters’' },
+        { view: 'abg-analyser', label: 'ABG Analyser (Snap)', desc: 'Printout upload · Winters’' },
         { view: 'cxr-snap', label: 'CXR Snap Reader', desc: 'Isolated CXR checklist' },
         { view: 'ecg-snap', label: 'ECG Snap Reader', desc: 'Isolated age-based ECG' },
         { view: 'sound-lab', label: 'Sound Lab', desc: 'Heart & lung sounds' }
@@ -88,9 +91,12 @@
         { view: 'stg-eml', label: 'SA STG & PHC Apps', desc: 'Jul 2026 · 435 sec' },
         { view: 'library', subKey: 'core', label: 'Clinical Notes / Core Library', desc: 'Registrar study notes' },
         { view: 'vanwyk-hub', label: 'Dr van Wyk’s Clinical Notes', desc: 'Wits DKA & endocrine teaching' },
-        { view: 'ref-library', label: 'All 133 Uploaded Books', desc: 'Master PDF library' },
+        { view: 'phc-paeds-2024', label: 'PHC Paeds 2024', desc: 'Bites · skin · ENT · primary care' },
         { view: 'chbah-2024', label: 'Bara (CHBAH) 2024', desc: 'Hospital protocols' },
-        { view: 'nelson-7e', label: 'Nelson’s Essentials', desc: '26 study sections' },
+        { view: 'nelson-7e', label: 'Nelson’s Essentials (8th Ed)', desc: '26 sections · 204 ch · 2019' },
+        { view: 'mindmap', label: 'Visual Mind Maps', desc: 'Any note → interactive map' },
+        { view: 'flashcards', label: 'Flashcards & SRS', desc: 'Spaced repetition · OSCE' },
+        { view: 'ref-library', label: 'Master Reference Library', desc: 'All indexed books & PDFs' },
         { view: 'wits-mmed', label: 'Wits MMed Research', desc: 'Protocol · biostats · HREC' }
       ]
     },
@@ -100,7 +106,12 @@
       selectorTitle: 'MCQ Bank',
       defaultView: 'mcq-bank',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-      pills: []
+      pills: [
+        { view: 'mcq-bank', label: 'MCQ Bank & Practice', desc: 'Filter by system · rationale' },
+        { view: 'mock-exam', label: 'Timed Mock Exam', desc: 'FC Paed SA exam simulation' },
+        { view: 'flashcards', label: 'Flashcards & Spaced Recall', desc: 'Active recall · SRS review' },
+        { view: 'nelson-7e', label: 'Nelson 8e Section Quizzes', desc: '130 chapter-linked MCQs' }
+      ]
     }
   ];
 
@@ -373,7 +384,7 @@
       </button>
       <nav class="v37-desktop-tabs" aria-label="Primary 5-Tab Navigation">
         ${TABS.map(t => `
-          <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-dtab ${activeTab === t.id ? 'active' : ''}">${esc(t.label)}</button>
+          <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-dtab ${activeTab === t.id ? 'active' : ''}" ${t.id === activeTab ? 'aria-current="page"' : ''}>${esc(t.label)}</button>
         `).join('')}
       </nav>
       <div class="v37-header-actions">
@@ -470,7 +481,7 @@
     }
     const activeTab = VIEW_TO_TAB[_activeView] || 'study';
     nav.innerHTML = TABS.map(t => `
-      <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-btab ${activeTab === t.id ? 'active' : ''}" aria-label="${esc(t.label)}">
+      <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-btab ${activeTab === t.id ? 'active' : ''}" aria-label="${esc(t.label)}" ${t.id === activeTab ? 'aria-current="page"' : ''}>
         ${t.icon}
         <span>${esc(t.label)}</span>
         <span class="v37-btab-ind"></span>
@@ -682,7 +693,7 @@
         ]
       },
       {
-        title: '6. ABG Analyser',
+        title: 'ABG Analyser',
         sub: 'Upload ABG thermal printout or enter values manually for HAGMA/NAGMA, Winters’ compensation & SA NDoH STG/PICU recipe.',
         actions: [
           { label: 'Open ABG Analyser (Isolated)', desc: 'Printout upload · Winters’ · STG recipe', view: 'abg-analyser' },
@@ -776,7 +787,7 @@
           </div>
           <div class="divide-y" style="border-color:var(--border-subtle);">
             ${dbNotes.map(n => `
-              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left v40-btn-plain-bottom" >
                 <div class="v40-min0">
                   <div style="font-size:0.86rem;font-weight:700;color:var(--text-primary);">${esc(n.title)}</div>
                   <div class="v40-muted-sm">${esc(n.specialty_id || 'Endocrinology & DKA')}</div>
@@ -793,7 +804,7 @@
           </div>
           <div class="divide-y" style="border-color:var(--border-subtle);">
             ${refEntries.map(r => `
-              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left v40-btn-plain-bottom" >
                 <div class="v40-min0">
                   <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(r.title || r.filename)}</div>
                   <div style="font-size:0.74rem;color:var(--text-secondary);">${esc(r.filename || '')}</div>
@@ -1080,7 +1091,7 @@
         <div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--accent-text);margin-bottom:4px;">${esc(g.title)} (${g.items.length})</div>
         <div class="v37-card">
           ${g.items.slice(0, 5).map((it, idx) => `
-            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left v40-btn-plain-bottom" >
               <div class="v40-min0">
                 <div style="font-size:0.83rem;font-weight:700;color:var(--text-primary);">${esc(it.title)}</div>
                 <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(it.subtitle || '')}</div>
@@ -1132,6 +1143,87 @@
           ` : ''}
         </section>
 
+        <!-- 1B. CROSS-TAB ACADEMIC PROGRESS, SPACED RECALL & REFLECTION LOG (v41.0) -->
+        <section class="v37-card" aria-label="Academic Progress and Reflection">
+          ${(() => {
+            const nStudied = readJson('mayat_nelson_studied_v12_8', {});
+            const nStudiedCnt = Object.keys(nStudied).filter(k => nStudied[k]).length;
+            const nQuiz = readJson('mayat_nelson_quiz_v12_6', {});
+            const nQuizAns = Object.keys(nQuiz).length;
+            const neoDone = readJson('mayat_neo_done_v1', {});
+            const neoCnt = Object.keys(neoDone).filter(k => neoDone[k]).length;
+            const reflections = readJson(REFLECTIONS_KEY, []);
+            const nPct = Math.round((nStudiedCnt / 204) * 100);
+            return `
+              <div class="v37-card-header" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                <div>
+                  <div style="font-size:0.9rem;font-weight:800;color:var(--text-primary);">Academic Progress &amp; Learning Loop</div>
+                  <div style="font-size:0.74rem;color:var(--text-secondary);">Live cross-tab progress across Nelson 8e, Neonatology, MCQs &amp; Metacognitive Error Log.</div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="v37-btn-ghost" style="min-height:38px;padding:4px 10px;font-size:0.74rem;" onclick="COCKPIT_V37.openView('mcq-bank')">Practice MCQs →</button>
+                  <button type="button" class="v37-btn-ghost" style="min-height:38px;padding:4px 10px;font-size:0.74rem;" onclick="COCKPIT_V37.openView('flashcards')">SRS Recall →</button>
+                </div>
+              </div>
+              <div class="v41-progress-strip">
+                <button type="button" onclick="COCKPIT_V37.openView('nelson-7e')" class="v41-metric-card">
+                  <span class="v41-metric-label">Nelson 8e Chapters</span>
+                  <span class="v41-metric-val tabular-num">${nStudiedCnt} / 204 <small>(${nPct}%)</small></span>
+                </button>
+                <button type="button" onclick="COCKPIT_V37.openView('nelson-7e')" class="v41-metric-card">
+                  <span class="v41-metric-label">Nelson 8e Quizzes</span>
+                  <span class="v41-metric-val tabular-num">${nQuizAns} / 130 <small>answered</small></span>
+                </button>
+                <button type="button" onclick="COCKPIT_V37.openView('neonatal-workbench')" class="v41-metric-card">
+                  <span class="v41-metric-label">Neonatology Units</span>
+                  <span class="v41-metric-val tabular-num">${neoCnt} <small>completed</small></span>
+                </button>
+                <div class="v41-metric-card">
+                  <span class="v41-metric-label">Error Reflections</span>
+                  <span class="v41-metric-val tabular-num">${reflections.length} <small>logged</small></span>
+                </div>
+              </div>
+              <div style="border-top:1px solid var(--border-subtle);">
+                <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-4 py-2.5 text-left flex items-center justify-between gap-2 text-xs font-bold v40-btn-plain" style="color:var(--accent-text);background:var(--bg-subtle);">
+                  <span>Error Analysis &amp; Study Reflection Log (${reflections.length})</span>
+                  <span data-chev="1" style="font-size:0.85rem;">▾</span>
+                </button>
+                <div class="hidden p-4 space-y-3" style="background:var(--bg-app);">
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input id="v41RefTopic" type="text" maxlength="120" placeholder="Topic (e.g. DKA K+ replacement, Nelson Ch. 171)" class="v41-input" aria-label="Reflection topic" />
+                    <select id="v41RefType" class="v41-input" aria-label="Error category">
+                      <option value="Knowledge Gap">Knowledge Gap</option>
+                      <option value="SA STG vs US Difference">SA STG vs US Difference</option>
+                      <option value="Calculation / Dose Trap">Calculation / Dose Trap</option>
+                      <option value="Misread Stem / Exam Technique">Misread Stem / Exam Technique</option>
+                    </select>
+                    <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.addReflection()">Save Reflection</button>
+                  </div>
+                  <textarea id="v41RefNote" rows="2" maxlength="400" placeholder="Key takeaway or rule to remember next time..." class="v41-input w-full" aria-label="Reflection takeaway"></textarea>
+                  <div id="v41RefFeedback" class="text-xs font-semibold" style="color:var(--accent-text);"></div>
+                  ${reflections.length ? `
+                    <div class="space-y-2 max-h-60 overflow-y-auto">
+                      ${reflections.slice(0, 15).map(r => `
+                        <div class="v41-reflection-box">
+                          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                            <div>
+                              <span class="v41-ref-badge">${esc(r.type)}</span>
+                              <strong style="font-size:0.8rem;color:var(--text-primary);margin-left:6px;">${esc(r.topic)}</strong>
+                              <span style="font-size:0.7rem;color:var(--text-muted);margin-left:6px;">${esc(r.date)}</span>
+                            </div>
+                            <button type="button" aria-label="Remove reflection" onclick="COCKPIT_V37.removeReflection('${esc(r.id)}')" style="font-size:0.72rem;color:var(--text-muted);min-height:32px;padding:2px 8px;border-radius:6px;border:1px solid var(--border-subtle);background:transparent;cursor:pointer;">Remove</button>
+                          </div>
+                          <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:4px;line-height:1.45;">${esc(r.note)}</div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : '<p style="font-size:0.76rem;color:var(--text-secondary);">No reflections logged yet. After missing an MCQ or reviewing a difficult ward case, log the error type and 1-sentence takeaway here for targeted revision.</p>'}
+                </div>
+              </div>
+            `;
+          })()}
+        </section>
+
         <!-- 2. QUICK-ACCESS MUST-KNOWS & CHARTS GRID -->
         <section aria-label="Must-Knows and Charts">
           <div style="margin-bottom:8px;">
@@ -1162,7 +1254,7 @@
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
               <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('mindmap')">Visual Mind Maps</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">Bara (CHBAH) 2024</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('nelson-7e')">Nelson’s Essentials</button>
+            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('nelson-7e')">Nelson’s Essentials (8th Ed)</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('clinical-skills')">Dangor Clinical Skills</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('library')">Study Notes Library</button>
             <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ddx-framework')">HOD DDx Framework</button>
@@ -1199,14 +1291,14 @@
                 entries.forEach(e => { const c = classifyShelf(e); (byCat[c] = byCat[c] || []).push(e); });
                 return Object.keys(byCat).sort().map(cat => `
                   <div style="border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);overflow:hidden;">
-                    <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2" class="v40-btn-plain">
+                    <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2 v40-btn-plain" >
                       <span style="font-weight:700;font-size:0.8rem;color:var(--text-primary);">${esc(cat)}</span>
                       <span class="tabular-num" style="font-size:0.72rem;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;flex-shrink:0;">${byCat[cat].length}</span>
                     </button>
                     <div class="hidden px-3 pb-2.5 divide-y" style="border-top:1px solid var(--border-subtle);border-color:var(--border-subtle);">
                       ${byCat[cat].map(it => {
                         const targetView = (Array.isArray(it.topics) && it.topics[0] && it.topics[0].view) ? it.topics[0].view : 'ref-library';
-                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80" class="v40-btn-plain">
+                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80 v40-btn-plain" >
                           <span><b style="color:var(--text-primary);">${esc(it.title || it.filename)}</b>${it.author ? '<span style="color:var(--text-muted);"> · ' + esc(it.author) + '</span>' : ''}</span>
                           <span style="color:var(--accent-text);font-weight:700;white-space:nowrap;">Open →</span>
                         </button>`;
@@ -1221,7 +1313,7 @@
 
         <!-- 4. WITS MMED RESEARCH (STRICTLY LAST ON THE PAGE — COLLAPSED BY DEFAULT) -->
         <section class="v37-card" aria-label="Wits MMed Research">
-          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[52px] px-4 py-3 text-left flex items-center justify-between gap-2" class="v40-btn-plain">
+          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[52px] px-4 py-3 text-left flex items-center justify-between gap-2 v40-btn-plain" >
             <div>
               <div style="font-size:0.92rem;font-weight:800;color:var(--text-primary);">Wits MMed Research</div>
               <div class="v40-muted-sm">Research methodology, biostatistics, HREC protocol checklists &amp; dissertation prep.</div>
@@ -1414,7 +1506,41 @@
     }, 150);
   }
 
+  function addReflection() {
+    const tEl = document.getElementById('v41RefTopic');
+    const tyEl = document.getElementById('v41RefType');
+    const nEl = document.getElementById('v41RefNote');
+    const fb = document.getElementById('v41RefFeedback');
+    const topic = tEl ? tEl.value.trim() : '';
+    const type = tyEl ? tyEl.value : 'Knowledge Gap';
+    const note = nEl ? nEl.value.trim() : '';
+    if (!topic || !note) {
+      if (fb) fb.textContent = 'Please enter both a topic and a short takeaway before saving.';
+      announceLive('Please enter both a topic and a takeaway.');
+      return;
+    }
+    const list = readJson(REFLECTIONS_KEY, []);
+    list.unshift({ id: 'ref_' + Date.now(), topic, type, note, date: new Date().toISOString().slice(0, 10) });
+    writeJson(REFLECTIONS_KEY, list.slice(0, 100));
+    announceLive('Study reflection saved.');
+    if (_activeView === 'study-hub' && window.HUB && typeof window.HUB.renderCurrentView === 'function') {
+      window.HUB.renderCurrentView();
+    }
+  }
+  function removeReflection(id) {
+    if (typeof window.confirm === 'function' && !window.confirm('Remove this reflection entry?')) return;
+    const list = readJson(REFLECTIONS_KEY, []).filter(r => r.id !== id);
+    writeJson(REFLECTIONS_KEY, list);
+    announceLive('Study reflection removed.');
+    if (_activeView === 'study-hub' && window.HUB && typeof window.HUB.renderCurrentView === 'function') {
+      window.HUB.renderCurrentView();
+    }
+  }
+
   window.COCKPIT_V37 = {
+    addReflection,
+    removeReflection,
+    announceLive,
     TABS,
     VIEW_TO_TAB,
     ActivePatient,
