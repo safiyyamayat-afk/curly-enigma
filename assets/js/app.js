@@ -5571,79 +5571,79 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         const q = (procBookQuery || '').trim().toLowerCase();
         const filtered = procs.filter(p => {
           if (procBookCat !== 'all' && p.category !== procBookCat) return false;
-          if (q && !(p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q))) return false;
+          if (q && !(p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.summary || '').toLowerCase().includes(q))) return false;
           return true;
         });
-        const sel = filtered.find(p => p.id === activeProcSheetId) || filtered[0] || procs[0];
 
-        bodyHtml = `
-          <!-- FCPaed Logbook Competency Bar + Search -->
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 class="font-bold text-sm text-slate-900">SA Paediatric Registrar Logbook Tracker (${loggedCount} / ${procs.length} Marked Competent)</h3>
-                <div class="w-64 max-w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-1.5"><div class="h-full bg-teal-600" style="width:${Math.round((loggedCount/Math.max(1,procs.length))*100)}%"></div></div>
+        // Return standalone clean 50 Procedures view immediately (zero coupled imaging/X-ray/echo chrome!)
+        return `
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">50 Paediatric Procedures</h2>
+                  <p class="text-xs text-slate-500">Tap any procedure below to expand full step-by-step instructions in place • ${loggedCount}/${procs.length} logged competent</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="document.querySelectorAll('#v41ProcList details').forEach(d=>d.open=true)" class="px-2.5 py-1.5 min-h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
+                  <button type="button" onclick="document.querySelectorAll('#v41ProcList details').forEach(d=>d.open=false)" class="px-2.5 py-1.5 min-h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
+                </div>
               </div>
-              <input id="procBookSearch" type="search" value="${esc(procBookQuery)}" placeholder="Search 50 procedures (e.g. LP, UVC, IO, consent, TB)..." class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+              <input id="procBookSearch" type="search" value="${esc(procBookQuery)}" placeholder="Search 50 procedures (e.g. LP, UVC, IO, ICD, catheter, intubation)..." class="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-300 text-sm" />
+              <div class="flex flex-wrap gap-1.5">
+                ${cats.map(c => `
+                  <button type="button" data-proc-cat="${esc(c)}" class="px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-semibold border transition ${procBookCat === c ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                    ${c === 'all' ? `All (${procs.length})` : esc(c)}
+                  </button>
+                `).join('')}
+              </div>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${cats.map(c => `
-                <button type="button" data-proc-cat="${esc(c)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${procBookCat === c ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">
-                  ${c === 'all' ? `All (${procs.length})` : esc(c)}
-                </button>
-              `).join('')}
-            </div>
-          </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <!-- Left List of Procedures -->
-            <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm max-h-[70vh] overflow-y-auto divide-y divide-slate-100">
+            <div id="v41ProcList" class="space-y-2">
               ${filtered.length ? filtered.map(p => {
-                const isSel = sel && sel.id === p.id;
                 const isDone = !!logMap[p.id];
                 return `
-                  <button type="button" data-proc-sheet="${p.id}" class="w-full text-left p-3.5 transition ${isSel ? 'bg-teal-50 border-l-4 border-teal-700' : 'hover:bg-slate-50'}">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-bold text-teal-700">Sheet #${p.sheet_num} • ${esc(p.category)}</span>
-                      ${isDone ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Logged</span>' : ''}
-                    </div>
-                    <div class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 leading-snug">${esc(p.title)}</div>
-                  </button>
-                `;
-              }).join('') : `<div class="p-5 text-xs text-slate-500">No procedures match "${esc(procBookQuery)}".</div>`}
-            </div>
-
-            <!-- Right Selected Procedure Full Interactive Sheet -->
-            <div class="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-              ${sel ? `
-                <div class="flex items-start justify-between flex-wrap gap-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 mb-1">Sheet #${sel.sheet_num} • ${esc(sel.category)}</span>
-                    <h3 class="text-lg font-extrabold text-slate-900">${esc(sel.title)}</h3>
-                  </div>
-                  <button type="button" data-proc-log="${sel.id}" class="px-3.5 py-2 rounded-lg text-xs font-bold transition ${logMap[sel.id] ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-900 text-white hover:bg-slate-800'}">
-                    ${logMap[sel.id] ? '✓ Competency Logged' : 'Mark Logbook Competent'}
-                  </button>
-                </div>
-                <div class="-mx-5 border-y border-slate-100 mb-2">${renderReaderToolbar('<span class="text-[11px] text-slate-500">Structured for fast ward &amp; exam scanning</span>')}</div>
-                <div class="space-y-4">
-                  ${sel.sections.map(sec => {
-                    const hU = sec.heading.toUpperCase();
-                    let boxCls = 'bg-white border-slate-200';
-                    let badgeCls = 'text-teal-800';
-                    if (hU.includes('HOW TO')) { boxCls = 'bg-teal-50/40 border-teal-200'; badgeCls = 'text-teal-900'; }
-                    else if (hU.includes('MISHAP') || hU.includes('COMPLICATION')) { boxCls = 'bg-rose-50/40 border-rose-200'; badgeCls = 'text-rose-900'; }
-                    else if (hU.includes('NEONATAL VS OLDER')) { boxCls = 'bg-indigo-50/40 border-indigo-200'; badgeCls = 'text-indigo-900'; }
-                    else if (hU.includes('PEARL')) { boxCls = 'bg-amber-50/50 border-amber-200'; badgeCls = 'text-amber-900'; }
-                    return `
-                      <div class="p-5 sm:p-6 rounded-2xl border ${boxCls} space-y-2.5 shadow-sm">
-                        <div class="text-xs font-extrabold uppercase tracking-wider ${badgeCls} pb-1.5 border-b border-slate-200/70">${esc(sec.heading)}</div>
-                        ${formatStudyNotes(sec.body)}
+                  <details class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <summary class="px-4 py-3 cursor-pointer select-none min-h-[52px] flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 flex items-center justify-center text-xs font-extrabold shrink-0">${p.sheet_num}</span>
+                        <div class="min-w-0">
+                          <div class="text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(p.title)}</div>
+                          <div class="text-[11px] font-medium text-slate-500 leading-snug">${esc(p.category)}</div>
+                        </div>
                       </div>
-                    `;
-                  }).join('')}
-                </div>
-              ` : ''}
+                      <div class="flex items-center gap-2 shrink-0">
+                        ${isDone ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">✓ Logged</span>' : ''}
+                        <span class="text-xs font-extrabold text-teal-700">▾</span>
+                      </div>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 border-t border-slate-100 space-y-3 bg-slate-50/40">
+                      <div class="flex justify-end">
+                        <button type="button" data-proc-log="${p.id}" class="px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold transition ${isDone ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-900 text-white hover:bg-slate-800'}">
+                          ${isDone ? '✓ Competency Logged' : 'Mark Logbook Competent'}
+                        </button>
+                      </div>
+                      <div class="space-y-3">
+                        ${(p.sections || []).map(sec => {
+                          const hU = (sec.heading || '').toUpperCase();
+                          let boxCls = 'bg-white border-slate-200';
+                          let badgeCls = 'text-teal-800';
+                          if (hU.includes('HOW TO')) { boxCls = 'bg-teal-50/40 border-teal-200'; badgeCls = 'text-teal-900'; }
+                          else if (hU.includes('MISHAP') || hU.includes('COMPLICATION')) { boxCls = 'bg-rose-50/40 border-rose-200'; badgeCls = 'text-rose-900'; }
+                          else if (hU.includes('NEONATAL VS OLDER')) { boxCls = 'bg-indigo-50/40 border-indigo-200'; badgeCls = 'text-indigo-900'; }
+                          else if (hU.includes('PEARL')) { boxCls = 'bg-amber-50/50 border-amber-200'; badgeCls = 'text-amber-900'; }
+                          return `
+                            <div class="p-4 rounded-xl border ${boxCls} space-y-2 shadow-sm">
+                              <div class="text-xs font-extrabold uppercase tracking-wider ${badgeCls} pb-1 border-b border-slate-200/70">${esc(sec.heading)}</div>
+                              ${formatStudyNotes(sec.body)}
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+                  </details>
+                `;
+              }).join('') : `<div class="p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-500 text-center">No procedures match "${esc(procBookQuery)}".</div>`}
             </div>
           </div>
         `;
@@ -6266,47 +6266,9 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <p class="text-xs sm:text-sm text-teal-100 max-w-3xl leading-relaxed">${esc(mod.summary)}</p>
                 ${mod.source_citation ? `<p class="text-[11px] text-teal-300 pt-1">Source: ${esc(mod.source_citation)}</p>` : ''}
               </div>
-              <button type="button" onclick="HUB.openImagingScanner()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm shrink-0 transition">
-                Photo &amp; Analyse X-Ray (7-Step Book Review) →
-              </button>
+              ${mod.id === 'xrays' ? `<button type="button" onclick="HUB.openImagingScanner()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm shrink-0 transition">Photo &amp; Analyse X-Ray (7-Step Book Review) →</button>` : ''}
             </div>
           </div>
-
-          <!-- Clean 2-Heading Switcher: (1) Bedside Procedures vs (2) Paediatric & Neonatal Imaging -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
-              <div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-800">1. Paediatric Bedside Procedures</div>
-              <div class="flex flex-wrap gap-2">
-                ${mods.filter(m => m.id === 'bedside-procedures').map(m => `
-                  <button type="button" data-proc-mod="${m.id}" class="flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold border transition ${m.id === activeProcMod ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'}">
-                    <span>${esc(m.short_title || '50 Bedside Procedures')}</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
-              <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-800">2. Paediatric &amp; Neonatal Imaging Guides</div>
-              <div class="flex flex-wrap gap-2">
-                ${mods.filter(m => m.id !== 'bedside-procedures').map(m => `
-                  <button type="button" data-proc-mod="${m.id}" class="flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold border transition ${m.id === activeProcMod ? 'bg-indigo-700 text-white border-indigo-700 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'}">
-                    <span>${esc(m.short_title)}</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          </div>
-
-          ${mod.id === 'bedside-procedures' && window.WITS_HOD_MODULE ? `
-            <details class="rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <summary class="px-4 py-3 text-xs font-extrabold text-teal-900 cursor-pointer select-none min-h-[44px] flex items-center justify-between">
-                <span>1-Tap Bedside Governance: Consent, Coag Cut-Offs &amp; Post-Procedure Checklists</span>
-                <span class="text-teal-700">Tap to open / collapse ▾</span>
-              </summary>
-              <div class="p-3 border-t border-slate-100">
-                ${window.WITS_HOD_MODULE.renderProcedureConsentCard()}
-              </div>
-            </details>
-          ` : ''}
 
           ${bodyHtml}
         </div>

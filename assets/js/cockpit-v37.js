@@ -74,6 +74,7 @@
         { view: 'procedures', subKey: 'bedside-procedures', label: '50 Procedures', desc: 'LP · UVC · IO · ICD · full book' },
         { view: 'procedures', subKey: 'xrays', label: 'Paediatric Chest X-Rays (CXR)', desc: 'Systematic CXR · TB · CHD · lines' },
         { view: 'procedures', subKey: 'cranial-ultrasound', label: 'Neonatal Cranial Ultrasound', desc: 'CUS windows · IVH · RI calc' },
+        { view: 'procedures', subKey: 'echocardiography', label: 'Echocardiography', desc: 'Windows · views · CHD echo' },
         { view: 'neonatal-imaging', label: 'Neonatal Imaging (17 Ch)', desc: 'Riccabona 10 collapsible modules' },
         { view: 'apls', label: 'APLS (7th Ed)', desc: '35 emergency algorithms' },
         { view: 'abg-analyser', label: 'ABG Analyser (Snap)', desc: 'Printout upload · Winters’' },
