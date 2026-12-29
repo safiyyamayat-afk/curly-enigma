@@ -8558,7 +8558,10 @@ create policy "Users manage own progress only"
                           <button type="button" onclick="HUB.toggleNelsonCard('${cKey}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
                             <div class="flex items-center gap-2 min-w-0">
                               <span class="w-5 h-5 rounded-md ${isOpen ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
-                              <span class="text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(card.heading)}</span>
+                              <div class="min-w-0">
+                                <span class="block text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(card.heading)}</span>
+                                ${card.preview ? `<span class="block text-[11px] font-medium text-slate-500 leading-snug mt-0.5 break-words">${esc(card.preview)}</span>` : ''}
+                              </div>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
                               <span class="text-[11px] font-semibold text-slate-500">${card.bullets.length} pts</span>
