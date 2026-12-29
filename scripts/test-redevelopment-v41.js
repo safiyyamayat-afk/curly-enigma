@@ -92,7 +92,26 @@ check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-redu
 let partHeadings = 0;
 N8.sections.forEach(s => s.chapters.forEach(c => (c.cards || []).forEach(card => { if (/\(Part\s+\d+\s*\/\s*\d+\)/i.test(card.heading || '')) partHeadings++; })));
 check('15. Zero (Part X/Y) split card headings remain across all 204 Nelson chapters', partHeadings === 0, `remaining=${partHeadings}`);
-check('16. Service worker bumped to mayat-hub-v41.2', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.2'"));
+check('16. Service worker bumped to mayat-hub-v41.3', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.3'"));
+
+
+// v41.3 regression checks: Growth comma decimal ("15,5"), Normal Vitals & MPH non-blank, Procedures/CXR separation, Neonatal Imaging accordions
+const gbSrc = fs.readFileSync(path.join(ROOT, 'assets/js/growth-bp-module.js'), 'utf8');
+const calcUtilsSrc = fs.readFileSync(path.join(ROOT, 'assets/js/hub-calc-utils.js'), 'utf8');
+const gbBox = { window: {} };
+vm.runInNewContext(calcUtilsSrc + '\n' + gbSrc, gbBox);
+const gRes = gbBox.window.GROWTH_BP_MODULE.calcGrowth('m', '36', '15,5', '101', '', false, '');
+check('17. v41.3 Growth-BP comma decimal ("15,5") calculates valid WAZ/HAZ/BAZ', !!(gRes && gRes.valid && gRes.wt === 15.5));
+gbBox.window.GROWTH_BP_MODULE.setTab('vitals');
+const vitHtml = gbBox.window.GROWTH_BP_MODULE.renderView();
+check('18. v41.3 Normal Vitals Curves & MPH tab renders full non-blank content', vitHtml.includes('Mid-Parental Height (MPH)') && vitHtml.includes('APLS 7th Ed'));
+check('19. v41.3 Procedures defaults to bedside-procedures & separates CXR/Cranial US/Neonatal Imaging',
+  app.includes("let activeProcMod = 'bedside-procedures';") &&
+  ck.includes("subKey: 'bedside-procedures'") &&
+  ck.includes("subKey: 'xrays'") &&
+  ck.includes("subKey: 'cranial-ultrasound'") &&
+  app.includes('All ${mods.length} Modules')
+);
 
 console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);
 process.exit(failed > 0 ? 1 : 0);
