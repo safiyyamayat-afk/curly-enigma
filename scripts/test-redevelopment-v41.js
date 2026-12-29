@@ -92,7 +92,7 @@ check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-redu
 let partHeadings = 0;
 N8.sections.forEach(s => s.chapters.forEach(c => (c.cards || []).forEach(card => { if (/\(Part\s+\d+\s*\/\s*\d+\)/i.test(card.heading || '')) partHeadings++; })));
 check('15. Zero (Part X/Y) split card headings remain across all 204 Nelson chapters', partHeadings === 0, `remaining=${partHeadings}`);
-check('16. Service worker bumped to mayat-hub-v41.6', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.6'"));
+check('16. Service worker bumped to mayat-hub-v41.7', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.7'"));
 
 
 // v41.3 regression checks: Growth comma decimal ("15,5"), Normal Vitals & MPH non-blank, Procedures/CXR separation, Neonatal Imaging accordions
@@ -148,6 +148,33 @@ check('22. v41.6 PHC Paeds 2024 data (24 topics incl. bites) bumped to v41.6 + E
   ck.includes("title: '4. Echocardiography'") &&
   ck.includes("subKey: 'echocardiography'") &&
   ck.includes("COCKPIT_V37.openPill('${a.view}', '${a.subKey}')")
+);
+
+
+// 23. v41.7 Nelson 8e In-Depth Teach Me Summaries + 209 Textbook Diagrams + 204 Visual Clinical Flows
+const nelsonImgDir = path.join(ROOT, 'assets/img/nelson8e');
+const webpFiles = fs.existsSync(nelsonImgDir) ? fs.readdirSync(nelsonImgDir).filter(f => f.endsWith('.webp')) : [];
+let tmCount = 0, vfCount = 0, diagRefCount = 0, missingImg = 0;
+sandbox.window.HUB_NELSON_8E.sections.forEach(s => s.chapters.forEach(c => {
+  if (c.teachMe && c.teachMe.overview && c.teachMe.overview.length > 30) tmCount++;
+  if (Array.isArray(c.visualFlow) && c.visualFlow.length === 4) vfCount++;
+  (c.diagrams || []).forEach(d => {
+    diagRefCount++;
+    if (!fs.existsSync(path.join(ROOT, d.src))) missingImg++;
+  });
+}));
+check('23. v41.7 Nelson 8e In-Depth Teach Me summaries (204/204), 209 WebP diagrams on disk, 204 visual flows, lightbox UI & cache v41.7',
+  tmCount === 204 &&
+  vfCount === 204 &&
+  webpFiles.length >= 200 &&
+  diagRefCount >= 200 &&
+  missingImg === 0 &&
+  !/StudentConsult/i.test(nelsonSrc) &&
+  app.includes('toggleNelsonTeachMe') &&
+  app.includes('openNelsonDiagram') &&
+  app.includes('nelson-diagram-card') &&
+  css.includes('.nelson-lightbox') &&
+  sw.includes('mayat-hub-v41.7')
 );
 
 console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);

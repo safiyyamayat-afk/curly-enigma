@@ -48,7 +48,7 @@ const swJs = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 
 assert(indexHtml.includes("version: '40.5'"), 'HUB_CONFIG version 37.0 present in index.html');
-assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v41.6'"), 'sw.js CACHE_VERSION matches mayat-hub-v41.6');
+assert(swJs.includes("const CACHE_VERSION = 'mayat-hub-v41.7'"), 'sw.js CACHE_VERSION matches mayat-hub-v41.7');
 assert(!indexHtml.includes('hub-v20-additions.js'), 'No orphaned hub-v20-additions.js reference in index.html');
 assert(!indexHtml.includes('hub-v21-upgrades.js'), 'No orphaned hub-v21-upgrades.js reference in index.html');
 assert(!fs.existsSync(path.join(ROOT, 'assets/data/hub-v20-additions.js')), 'hub-v20-additions.js removed from disk');
@@ -731,7 +731,7 @@ const idxHtml2 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const swJs2 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const appJs2 = fs.readFileSync(path.join(ROOT, 'assets/js/app.js'), 'utf8');
 assert(idxHtml2.includes('data-view="ventilators" data-mode-group="ward"') && idxHtml2.includes('hub-ventilators.js?v=40.2') && idxHtml2.includes('ventilator-module.js?v=40.2'), 'index.html wires Ventilators into Ward + Study nav and loads v30.0 scripts');
-assert(swJs2.includes('mayat-hub-v41.6') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v41.6 and app.js routes ventilators view');
+assert(swJs2.includes('mayat-hub-v41.7') && appJs2.includes("currentView === 'ventilators'"), 'sw.js bumped to mayat-hub-v41.7 and app.js routes ventilators view');
 
 SC.setBgRespSupport('conventional');
 SC.setBgFio2('80');
@@ -1199,8 +1199,8 @@ try {
 try {
   const tokensCss = fs.readFileSync(path.join(ROOT, 'assets/css/tokens.css'), 'utf8');
   assert(tokensCss.includes('--bg-app: #F6F8F9') && tokensCss.includes('--accent: #0F6E6E') && tokensCss.includes('tabular-nums'), 'v37.0 tokens.css defines calm clinical palette & tabular numerals');
-  assert(indexHtml.includes('tokens.css?v=41.5') && indexHtml.includes('cockpit-v37.js?v=41.6'), 'v37.0 tokens.css & cockpit-v37.js wired in index.html');
-  assert(swJs.includes('tokens.css?v=41.5') && swJs.includes('cockpit-v37.js?v=41.6'), 'v37.0 tokens.css & cockpit-v37.js precached in sw.js');
+  assert(indexHtml.includes('tokens.css?v=41.7') && indexHtml.includes('cockpit-v37.js?v=41.6'), 'v37.0 tokens.css & cockpit-v37.js wired in index.html');
+  assert(swJs.includes('tokens.css?v=41.7') && swJs.includes('cockpit-v37.js?v=41.6'), 'v37.0 tokens.css & cockpit-v37.js precached in sw.js');
   const sseCode = fs.readFileSync(path.join(ROOT, 'assets/js/smart-search-engine.js'), 'utf8');
   assert(!/\bnew\s+Function\b|\beval\s*\(/.test(sseCode), 'v37.0 smart-search-engine.js uses ZERO eval / new Function');
   const dkaRes = W.SMART_SEARCH.searchGrouped('DKA');
@@ -1248,12 +1248,12 @@ try {
   assert(appJs2.includes('Run Exam') && appJs2.includes('Run Mini Exam') && appJs2.includes('Choose Your Exam') && appJs2.includes('startV39Exam'), 'v41.4: MCQ 3-pill exam mode selector (Run Exam | Run Mini Exam | Choose Your Exam) present in app.js');
   const rthSrc = fs.readFileSync(path.join(ROOT, 'assets/js/road-to-health-module.js'), 'utf8');
   assert(!rthSrc.includes('Demo — Ward 36A Bed 2') && rthSrc.includes('commitQuickPoint') && rthSrc.includes('clearQuickGraph') && rthSrc.includes('onQuickInput'), 'v41.4: RTH module removes sample patient data and provides live zero-friction quick-entry');
-  assert(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('mayat-hub-v41.6'), 'v41.4: sw.js cache version bumped to mayat-hub-v41.6');
+  assert(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').includes('mayat-hub-v41.7'), 'v41.4: sw.js cache version bumped to mayat-hub-v41.7');
 } catch (e) {
   errors.push('v41.4 check failed: ' + e.message);
 }
 
-console.log(`\n=== MAYAT STUDY HUB v41.6 PRE-DEPLOY VALIDATION ===`);
+console.log(`\n=== MAYAT STUDY HUB v41.7 PRE-DEPLOY VALIDATION ===`);
 console.log(`Passed: ${passed.length} | Errors: ${errors.length}`);
 if (errors.length) {
   console.error('\nFAILURES:');
