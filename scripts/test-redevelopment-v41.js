@@ -92,7 +92,7 @@ check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-redu
 let partHeadings = 0;
 N8.sections.forEach(s => s.chapters.forEach(c => (c.cards || []).forEach(card => { if (/\(Part\s+\d+\s*\/\s*\d+\)/i.test(card.heading || '')) partHeadings++; })));
 check('15. Zero (Part X/Y) split card headings remain across all 204 Nelson chapters', partHeadings === 0, `remaining=${partHeadings}`);
-check('16. Service worker bumped to mayat-hub-v41.4', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.4'"));
+check('16. Service worker bumped to mayat-hub-v41.5', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.5'"));
 
 
 // v41.3 regression checks: Growth comma decimal ("15,5"), Normal Vitals & MPH non-blank, Procedures/CXR separation, Neonatal Imaging accordions
@@ -121,6 +121,21 @@ check('20. v41.4 50 Procedures inline-expandable standalone list + Echo/CXR/CUS/
   ck.includes("subKey: 'xrays'") &&
   ck.includes("subKey: 'cranial-ultrasound'") &&
   ck.includes("subKey: 'bedside-procedures'")
+);
+
+
+check('21. v41.5 Study tab mobile redesign (compact header chip, unified search+filter, 4-col Learning Loop, 3-tab segmented control, Big 4 Library buttons, dot nav)',
+  css.includes('--bg-app: #F6F8F9;') &&
+  css.includes('--accent: #0F6E6E;') &&
+  ck.includes('v415-hdr-pt-chip') &&
+  ck.includes('v415-seg-bar') &&
+  ck.includes('Clinical Charts (12)') &&
+  ck.includes('MMed Research') &&
+  ck.includes('Bara (CHBAH) 2024') &&
+  ck.includes('Gomella’s Neonatology') &&
+  ck.includes('setStudySegment') &&
+  ck.includes('toggleStudyFilter') &&
+  ck.includes('toggleStudyErrors')
 );
 
 console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);
