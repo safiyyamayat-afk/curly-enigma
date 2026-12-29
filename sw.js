@@ -1,5 +1,5 @@
 /* Mayat Study Hub v41.4 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v41.6';
+const CACHE_VERSION = 'mayat-hub-v41.7';
 
 const CORE_PRECACHE = [
   './',
@@ -14,7 +14,7 @@ const CORE_PRECACHE = [
   './assets/css/wits-mmed.css?v=40.2',
   './assets/css/ux-v33.css?v=40.2',
   './assets/css/nav-v362.css?v=40.2',
-  './assets/css/tokens.css?v=41.5',
+  './assets/css/tokens.css?v=41.7',
   './assets/vendor/tailwind.min.js',
   './assets/vendor/chart.umd.min.js',
   './assets/vendor/lucide.min.js',
@@ -109,7 +109,7 @@ const CORE_PRECACHE = [
   './assets/js/unified-topic-view.js?v=40.2',
   './assets/js/smart-search-engine.js?v=41.1',
   './assets/js/cockpit-ux.js?v=40.2',
-  './assets/js/app.js?v=41.1',
+  './assets/js/app.js?v=41.7',
   './assets/js/ux-v33-upgrade.js?v=40.2',
   './assets/js/nav-v362-pillars.js?v=40.2',
   './assets/js/bedside-analysers-v38.js?v=40.2',
@@ -121,7 +121,7 @@ const CORE_PRECACHE = [
 // v41.4: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
 const LAZY_STUDY_ASSETS = [
   './assets/data/hub-db.js?v=40.2',
-  './assets/data/hub-nelson-7e.js?v=41.2',
+  './assets/data/hub-nelson-7e.js?v=41.7',
   './assets/data/hub-fc-paed-part2-intense.js?v=40.2'
 ];
 
