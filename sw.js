@@ -1,5 +1,5 @@
 /* Mayat Study Hub v41.4 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v41.5';
+const CACHE_VERSION = 'mayat-hub-v41.6';
 
 const CORE_PRECACHE = [
   './',
@@ -42,8 +42,8 @@ const CORE_PRECACHE = [
   './assets/js/apls-module.js?v=40.2',
   './assets/data/hub-stg-eml.js?v=40.2',
   './assets/data/hub-phc-appendices-2026.js?v=40.2',
-  './assets/data/hub-phc-2024-paeds.js?v=40.4',
-  './assets/js/phc-paeds-2024-module.js?v=40.4',
+  './assets/data/hub-phc-2024-paeds.js?v=41.6',
+  './assets/js/phc-paeds-2024-module.js?v=41.6',
   './assets/js/stg-module.js?v=40.2',
   './assets/data/hub-chbah-2024.js?v=40.2',
   './assets/data/hub-radiology-v35.js?v=40.2',
@@ -113,7 +113,7 @@ const CORE_PRECACHE = [
   './assets/js/ux-v33-upgrade.js?v=40.2',
   './assets/js/nav-v362-pillars.js?v=40.2',
   './assets/js/bedside-analysers-v38.js?v=40.2',
-  './assets/js/cockpit-v37.js?v=41.5',
+  './assets/js/cockpit-v37.js?v=41.6',
   './assets/data/hub-curated.js',
   './assets/data/hub-mcq-note-map.js?v=41.2'
 ];
