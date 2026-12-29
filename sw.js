@@ -1,5 +1,5 @@
-/* Mayat Study Hub v41.3 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v41.3';
+/* Mayat Study Hub v41.4 — Local-First PWA Service Worker */
+const CACHE_VERSION = 'mayat-hub-v41.4';
 
 const CORE_PRECACHE = [
   './',
@@ -118,7 +118,7 @@ const CORE_PRECACHE = [
   './assets/data/hub-mcq-note-map.js?v=41.2'
 ];
 
-// v41.3: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
+// v41.4: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
 const LAZY_STUDY_ASSETS = [
   './assets/data/hub-db.js?v=40.2',
   './assets/data/hub-nelson-7e.js?v=41.2',
@@ -179,7 +179,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-First for static images, vendored libraries, and versioned (?v=) JS/CSS/Data assets (v41.3 instant ward load)
+  // Cache-First for static images, vendored libraries, and versioned (?v=) JS/CSS/Data assets (v41.4 instant ward load)
   const isVersionedAsset = url.searchParams.has('v') && (url.pathname.includes('/assets/js/') || url.pathname.includes('/assets/css/') || url.pathname.includes('/assets/data/'));
   if (url.pathname.includes('/assets/img/') || url.pathname.includes('/assets/vendor/') || isVersionedAsset) {
     event.respondWith(
