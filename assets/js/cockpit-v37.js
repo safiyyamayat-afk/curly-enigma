@@ -71,8 +71,10 @@
         { view: 'howto-hub', label: 'How To Hub', desc: 'All practical checklists' },
         { view: 'clinical-skills', label: 'Examine a Patient', desc: 'Talley & Dangor skills' },
         { view: 'ecg', label: 'ECGs', desc: 'Paediatric rhythm & QTc' },
-        { view: 'neonatal-imaging', label: 'CXRs & Imaging', desc: '17 imaging chapters' },
-        { view: 'procedures', label: '50 Procedures', desc: 'LP · UVC · IO steps' },
+        { view: 'procedures', subKey: 'bedside-procedures', label: '50 Procedures', desc: 'LP · UVC · IO · ICD · full book' },
+        { view: 'procedures', subKey: 'xrays', label: 'Paediatric Chest X-Rays (CXR)', desc: 'Systematic CXR · TB · CHD · lines' },
+        { view: 'procedures', subKey: 'cranial-ultrasound', label: 'Neonatal Cranial Ultrasound', desc: 'CUS windows · IVH · RI calc' },
+        { view: 'neonatal-imaging', label: 'Neonatal Imaging (17 Ch)', desc: 'Riccabona 10 collapsible modules' },
         { view: 'apls', label: 'APLS (7th Ed)', desc: '35 emergency algorithms' },
         { view: 'abg-analyser', label: 'ABG Analyser (Snap)', desc: 'Printout upload · Winters’' },
         { view: 'cxr-snap', label: 'CXR Snap Reader', desc: 'Isolated CXR checklist' },
@@ -335,7 +337,10 @@
     } else if (viewId === 'dosing-calculator' && window.DOSING_CALC && typeof window.DOSING_CALC.setSubTab === 'function') {
       if (subKey === 'converter') window.DOSING_CALC.setSubTab('converter');
       else if (subKey === 'formulary') window.DOSING_CALC.setSubTab('formulary');
-    } else if (viewId === 'growth-bp' && window.GROWTH_BP_MODULE && typeof window.GROWTH_BP_MODULE.setTab === 'function') {
+    } else if (viewId === 'procedures' && subKey && window.HUB && typeof window.HUB.setProcMod === 'function') {
+      try { window.HUB.setProcMod(subKey); } catch (e) {}
+    }
+    if (viewId === 'growth-bp' && window.GROWTH_BP_MODULE && typeof window.GROWTH_BP_MODULE.setTab === 'function') {
       if (subKey === 'growth' || subKey === 'bp' || subKey === 'renal') {
         window.GROWTH_BP_MODULE.setTab(subKey);
       }

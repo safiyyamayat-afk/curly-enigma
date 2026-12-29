@@ -465,7 +465,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     let currentView = 'dashboard';
-    let activeProcMod = 'cranial-ultrasound';
+    let activeProcMod = 'bedside-procedures';
     let activeProcTab = 'perform';
     let activeProcProbe = 'sector';
     let activeProcPathology = 'gm-ivh';
@@ -1323,6 +1323,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     window.HUB = {
+      setProcMod(modId) { if (modId) { activeProcMod = modId; } if (currentView === 'procedures') render(); },
       refreshStudyLibraryIfActive() { if (currentView === 'library') render(); },
       renderCurrentView() { render(); },
       cacheAllOffline,
@@ -5943,8 +5944,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           }
 
           let compFeedback = '';
-          const cRi = parseFloat(riCalc.compRi);
-          const cSec = parseFloat(riCalc.compSec);
+          const cRi = (window.HUB_CALC && window.HUB_CALC.safeNum) ? window.HUB_CALC.safeNum(riCalc.compRi) : parseFloat(String(riCalc.compRi||'').replace(',', '.'));
+          const cSec = (window.HUB_CALC && window.HUB_CALC.safeNum) ? window.HUB_CALC.safeNum(riCalc.compSec) : parseFloat(String(riCalc.compSec||'').replace(',', '.'));
           if (riNum !== null && riNum > 0 && !isNaN(cRi) && cRi > 0) {
             const pctJump = Math.round(((cRi - riNum) / riNum) * 100);
             const abnormal = pctJump > 45 || (!isNaN(cSec) && cSec > 5);
@@ -6271,17 +6272,41 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
             </div>
           </div>
 
-          ${window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderProcedureConsentCard() : ''}
-
-          <!-- Modular Procedures & Imaging Switcher (Extensible for Echo, X-Rays, Procedures) -->
-          <div class="flex flex-wrap gap-2">
-            ${mods.map(m => `
-              <button type="button" data-proc-mod="${m.id}" class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition ${m.id === activeProcMod ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                <span>${esc(m.short_title)}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full ${m.status === 'active' ? (m.id === activeProcMod ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800') : 'bg-slate-100 text-slate-500'}">${m.status === 'active' ? 'Live' : 'Add Next'}</span>
-              </button>
-            `).join('')}
+          <!-- Clean 2-Heading Switcher: (1) Bedside Procedures vs (2) Paediatric & Neonatal Imaging -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+              <div class="text-[11px] font-extrabold uppercase tracking-wide text-teal-800">1. Paediatric Bedside Procedures</div>
+              <div class="flex flex-wrap gap-2">
+                ${mods.filter(m => m.id === 'bedside-procedures').map(m => `
+                  <button type="button" data-proc-mod="${m.id}" class="flex items-center gap-2 px-3.5 py-2 min-h-[44px] rounded-xl text-xs sm:text-sm font-bold border transition ${m.id === activeProcMod ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'}">
+                    <span>${esc(m.short_title || '50 Bedside Procedures')}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2">
+              <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-800">2. Paediatric &amp; Neonatal Imaging Guides</div>
+              <div class="flex flex-wrap gap-2">
+                ${mods.filter(m => m.id !== 'bedside-procedures').map(m => `
+                  <button type="button" data-proc-mod="${m.id}" class="flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold border transition ${m.id === activeProcMod ? 'bg-indigo-700 text-white border-indigo-700 shadow-sm' : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'}">
+                    <span>${esc(m.short_title)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
           </div>
+
+          ${mod.id === 'bedside-procedures' && window.WITS_HOD_MODULE ? `
+            <details class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <summary class="px-4 py-3 text-xs font-extrabold text-teal-900 cursor-pointer select-none min-h-[44px] flex items-center justify-between">
+                <span>1-Tap Bedside Governance: Consent, Coag Cut-Offs &amp; Post-Procedure Checklists</span>
+                <span class="text-teal-700">Tap to open / collapse ▾</span>
+              </summary>
+              <div class="p-3 border-t border-slate-100">
+                ${window.WITS_HOD_MODULE.renderProcedureConsentCard()}
+              </div>
+            </details>
+          ` : ''}
 
           ${bodyHtml}
         </div>
@@ -10574,46 +10599,62 @@ create policy "Users manage own progress only"
         const curMod = mods.find(m => m.id === v12Ui.neoModId) || mods[0];
         const isDone = !!state.neoImgProgress.readMods[curMod.id];
         body = `
-          <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            <div class="lg:col-span-1 space-y-1.5">
-              ${mods.map(m => {
-                const done = !!state.neoImgProgress.readMods[m.id];
-                return `
-                  <button type="button" onclick="HUB.v12SetNeoMod(${m.id})" class="w-full text-left p-3 rounded-xl border text-xs transition ${m.id === curMod.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="font-bold text-[10px] ${m.id === curMod.id ? 'text-sky-300' : 'text-sky-700'}">Mod ${m.id} • ${esc(m.chapters)}</span>
-                      ${done ? '<span class="text-emerald-400 font-bold">✓</span>' : ''}
-                    </div>
-                    <div class="font-semibold mt-0.5 leading-snug">${esc(m.title)}</div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
+          <div class="space-y-4">
+            <details class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <summary class="px-4 py-3 text-xs font-extrabold text-slate-900 cursor-pointer select-none min-h-[46px] flex items-center justify-between gap-2">
+                <span>Active Module: <span class="text-teal-700">Mod ${curMod.id} — ${esc(curMod.title)}</span></span>
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-teal-800 text-[11px] font-bold shrink-0">All ${mods.length} Modules ▾</span>
+              </summary>
+              <div class="p-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${mods.map(m => {
+                  const done = !!state.neoImgProgress.readMods[m.id];
+                  return `
+                    <button type="button" onclick="HUB.v12SetNeoMod(${m.id})" class="w-full text-left p-3 min-h-[44px] rounded-xl border text-xs transition ${m.id === curMod.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="font-bold text-[10px] ${m.id === curMod.id ? 'text-sky-300' : 'text-sky-700'}">Mod ${m.id} • ${esc(m.chapters)}</span>
+                        ${done ? '<span class="text-emerald-400 font-bold">✓</span>' : ''}
+                      </div>
+                      <div class="font-semibold mt-0.5 leading-snug">${esc(m.title)}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </details>
 
-            <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
               <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                   <span class="text-[11px] font-bold px-2.5 py-0.5 rounded bg-sky-100 text-sky-900">Riccabona (2023) • ${esc(curMod.chapters)}</span>
                   <h3 class="text-xl font-extrabold text-slate-900 mt-1.5">${esc(curMod.title)}</h3>
                 </div>
-                <button type="button" onclick="HUB.v12ToggleNeoModDone(${curMod.id})" class="px-3.5 py-2 rounded-xl text-xs font-bold border ${isDone ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
-                  ${isDone ? '✓ Module Completed' : 'Mark Module Complete'}
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="document.querySelectorAll('#viewRoot details.v41-neo-sec').forEach(d=>d.open=true)" class="px-2.5 py-1.5 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
+                  <button type="button" onclick="document.querySelectorAll('#viewRoot details.v41-neo-sec').forEach(d=>d.open=false)" class="px-2.5 py-1.5 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
+                  <button type="button" onclick="HUB.v12ToggleNeoModDone(${curMod.id})" class="px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-bold border ${isDone ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                    ${isDone ? '✓ Module Completed' : 'Mark Module Complete'}
+                  </button>
+                </div>
               </div>
 
-              <div class="space-y-2.5">
-                <h4 class="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Registrar-Level Core Concepts</h4>
-                <ul class="space-y-2 text-sm text-slate-700 leading-relaxed">
-                  ${curMod.key_concepts.map(c => `<li class="p-3 rounded-xl bg-slate-50 border border-slate-100">${esc(c).replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-900">$1</strong>')}</li>`).join('')}
+              <details class="v41-neo-sec rounded-xl border border-slate-200 bg-slate-50/60" open>
+                <summary class="px-4 py-3 font-extrabold text-xs sm:text-sm text-slate-900 uppercase tracking-wider cursor-pointer select-none min-h-[44px] flex items-center justify-between">
+                  <span>Registrar-Level Core Concepts (${curMod.key_concepts.length})</span>
+                  <span class="text-teal-700 text-xs">▾</span>
+                </summary>
+                <ul class="p-3 pt-1 space-y-2 text-sm text-slate-700 leading-relaxed">
+                  ${curMod.key_concepts.map(c => `<li class="p-3 rounded-xl bg-white border border-slate-200">${esc(c).replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-900">$1</strong>')}</li>`).join('')}
                 </ul>
-              </div>
+              </details>
 
-              <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2">
-                <h4 class="font-extrabold text-xs uppercase tracking-wider text-teal-900">Systematic Image Reading Checklist</h4>
-                <ol class="list-decimal list-inside space-y-1 text-xs text-teal-950 font-medium">
+              <details class="v41-neo-sec rounded-xl bg-teal-50/70 border border-teal-200">
+                <summary class="px-4 py-3 font-extrabold text-xs uppercase tracking-wider text-teal-900 cursor-pointer select-none min-h-[44px] flex items-center justify-between">
+                  <span>Systematic Image Reading Checklist (${curMod.systematic_checklist.length} steps)</span>
+                  <span class="text-teal-700 text-xs">▾</span>
+                </summary>
+                <ol class="px-4 pb-4 pt-1 list-decimal list-inside space-y-1 text-xs text-teal-950 font-medium">
                   ${curMod.systematic_checklist.map(s => `<li>${esc(s)}</li>`).join('')}
                 </ol>
-              </div>
+              </details>
 
               ${curMod.comparison_table ? `
                 <div class="space-y-2">
