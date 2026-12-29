@@ -92,7 +92,7 @@ check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-redu
 let partHeadings = 0;
 N8.sections.forEach(s => s.chapters.forEach(c => (c.cards || []).forEach(card => { if (/\(Part\s+\d+\s*\/\s*\d+\)/i.test(card.heading || '')) partHeadings++; })));
 check('15. Zero (Part X/Y) split card headings remain across all 204 Nelson chapters', partHeadings === 0, `remaining=${partHeadings}`);
-check('16. Service worker bumped to mayat-hub-v41.5', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.5'"));
+check('16. Service worker bumped to mayat-hub-v41.6', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.6'"));
 
 
 // v41.3 regression checks: Growth comma decimal ("15,5"), Normal Vitals & MPH non-blank, Procedures/CXR separation, Neonatal Imaging accordions
@@ -136,6 +136,18 @@ check('21. v41.5 Study tab mobile redesign (compact header chip, unified search+
   ck.includes('setStudySegment') &&
   ck.includes('toggleStudyFilter') &&
   ck.includes('toggleStudyErrors')
+);
+
+
+const phcBox = { window: {} };
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'assets/data/hub-phc-2024-paeds.js'), 'utf8'), phcBox);
+check('22. v41.6 PHC Paeds 2024 data (24 topics incl. bites) bumped to v41.6 + Echocardiography/CXR/CUS dedicated sections on How To Hub',
+  !!(phcBox.window.HUB_PHC_2024_PAEDS && phcBox.window.HUB_PHC_2024_PAEDS.entries.length === 24) &&
+  html.includes('hub-phc-2024-paeds.js?v=41.6') &&
+  sw.includes('hub-phc-2024-paeds.js?v=41.6') &&
+  ck.includes("title: '4. Echocardiography'") &&
+  ck.includes("subKey: 'echocardiography'") &&
+  ck.includes("COCKPIT_V37.openPill('${a.view}', '${a.subKey}')")
 );
 
 console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);
