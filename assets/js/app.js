@@ -910,6 +910,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let nelsonShowStgMaster = false;
     let nelsonRecallMode = false;
     let nelsonOpenCards = {};
+    let nelsonTeachCollapsed = {};
     let nelsonQuizAnswers = {};
     let nelsonStudiedChaps = {};
     try { nelsonQuizAnswers = JSON.parse(localStorage.getItem('mayat_nelson_quiz_v12_6') || '{}'); } catch (e) { nelsonQuizAnswers = {}; }
@@ -1361,6 +1362,52 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       },
       toggleNelsonRecall() { nelsonRecallMode = !nelsonRecallMode; render(); },
       toggleNelsonCard(cardKey) { nelsonOpenCards[cardKey] = (nelsonOpenCards[cardKey] === false) ? true : (nelsonOpenCards[cardKey] === true ? false : false); render(); },
+      toggleNelsonTeachMe(chNum) { nelsonTeachCollapsed[chNum] = !nelsonTeachCollapsed[chNum]; render(); },
+      openNelsonDiagram(chNum, figIdx) {
+        const N = window.HUB_NELSON_8E || window.HUB_NELSON_7E;
+        if (!N || !N.sections) return;
+        let fig = null, chTitle = '';
+        for (const s of N.sections) {
+          const c = (s.chapters || []).find(x => x.num === Number(chNum));
+          if (c && c.diagrams && c.diagrams[figIdx]) { fig = c.diagrams[figIdx]; chTitle = c.title; break; }
+        }
+        if (!fig) return;
+        let modal = document.getElementById('nelsonDiagramLightbox');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'nelsonDiagramLightbox';
+          modal.className = 'nelson-lightbox';
+          modal.setAttribute('role', 'dialog');
+          modal.setAttribute('aria-modal', 'true');
+          modal.onclick = function(e) { if (e.target === modal) HUB.closeNelsonDiagram(); };
+          document.body.appendChild(modal);
+        }
+        modal.innerHTML = `
+          <div class="nelson-lightbox-panel" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
+              <div class="min-w-0">
+                <span class="inline-block px-2 py-0.5 rounded-md bg-teal-700 text-white text-[11px] font-extrabold uppercase tracking-wide">${esc(fig.figId || 'Figure')}</span>
+                <span class="ml-1.5 text-xs font-bold text-slate-500">Ch. ${chNum}: ${esc(chTitle)} · PDF p. ${fig.pdfPage || ''}</span>
+              </div>
+              <button type="button" onclick="HUB.closeNelsonDiagram()" aria-label="Close diagram" class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">✕</button>
+            </div>
+            <div class="my-3 rounded-xl bg-white border border-slate-200 p-2 flex items-center justify-center overflow-auto max-h-[62vh]">
+              <img src="${esc(fig.src)}" alt="${esc(fig.caption || fig.figId)}" class="max-w-full h-auto rounded-lg object-contain" />
+            </div>
+            <div class="space-y-2 text-xs sm:text-sm">
+              <p class="font-bold text-slate-900 leading-relaxed">${esc(fig.caption || '')}</p>
+              ${fig.context ? `<div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 leading-relaxed"><strong class="text-teal-800">Clinical Context:</strong> ${esc(fig.context)}</div>` : ''}
+            </div>
+          </div>
+        `;
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+      },
+      closeNelsonDiagram() {
+        const modal = document.getElementById('nelsonDiagramLightbox');
+        if (modal) modal.style.display = 'none';
+        document.body.style.overflow = '';
+      },
       setAllNelsonCards(chNum, openState) {
         const N = window.HUB_NELSON_8E || window.HUB_NELSON_7E;
         const sec = N && N.sections.find(s => s.secNum === nelsonSecNum);
@@ -8405,7 +8452,7 @@ create policy "Users manage own progress only"
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wide">Interactive Bulleted Study Mode • SA STG Highlighted</div>
                 <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (8th Ed · 2019)</h1>
-                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Marcdante &amp; Kliegman (Elsevier, 2019) • 26 Sections • 204 Bulleted Chapters • 130 End-of-Section MCQs • SA STG Precedence Flagged</p>
+                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Marcdante &amp; Kliegman (Elsevier, 2019) • 204 In-Depth Teach Me Guides • 209 Textbook Diagrams + 204 Visual Flows • 130 SA STG MCQs</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-teal-200 border border-white/15">Chapters: ${totalStudied}/204</span>
@@ -8482,7 +8529,7 @@ create policy "Users manage own progress only"
                   const isDone = !!nelsonStudiedChaps[ch.num];
                   return `
                     <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${isActCh ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm' : (isDone ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100' : 'bg-slate-100 border-slate-200 hover:bg-slate-200 text-slate-700')} min-h-[44px]">
-                      ${isDone ? '✓ ' : ''}Ch ${ch.num}: ${esc(ch.title)}${ch.saStgNote ? ' 🇿🇦' : ''}
+                      ${isDone ? '✓ ' : ''}Ch ${ch.num}: ${esc(ch.title)}${(ch.diagrams && ch.diagrams.length) ? ' · ' + ch.diagrams.length + ' fig' : ''}${ch.saStgNote ? ' 🇿🇦' : ''}
                     </button>
                   `;
                 }).join('')}
@@ -8525,14 +8572,119 @@ create policy "Users manage own progress only"
                     </div>
                   ` : ''}
 
-                  ${(ch.pearls && ch.pearls.length) ? `
-                    <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-                      <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">Quick High-Yield Pearls (Ch. ${ch.num})</div>
-                      <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed">
-                        ${ch.pearls.map(p => `<li>${p}</li>`).join('')}
-                      </ul>
-                    </div>
-                  ` : ''}
+                  ${(() => {
+                    const tm = ch.teachMe || {};
+                    const isTeachOpen = !nelsonTeachCollapsed[ch.num];
+                    const diags = ch.diagrams || [];
+                    const flow = ch.visualFlow || [];
+                    const sections = [
+                      { key: 'overview', label: '1. Big Picture & Core Concept', accent: 'teal', text: tm.overview },
+                      { key: 'pathophysiology', label: '2. Pathophysiology & Mechanism', accent: 'indigo', text: tm.pathophysiology },
+                      { key: 'clinical', label: '3. Clinical Presentation & Exam Clues', accent: 'amber', text: tm.clinical },
+                      { key: 'diagnosis', label: '4. Diagnostic Workup & Differential', accent: 'sky', text: tm.diagnosis },
+                      { key: 'management', label: '5. Management, Complications & Prognosis', accent: 'emerald', text: tm.management }
+                    ].filter(x => x.text && x.text.trim().length > 20);
+                    const flowColors = ['#0F6E6E', '#4338CA', '#B45309', '#047857'];
+                    return `
+                      <!-- In-Depth Teach Me Chapter Summary -->
+                      <div class="nelson-teach-card rounded-2xl border border-teal-200 bg-[#F6F8F9] overflow-hidden">
+                        <button type="button" onclick="HUB.toggleNelsonTeachMe(${ch.num})" class="w-full px-4 py-3.5 bg-gradient-to-r from-[#0F6E6E] to-[#115E59] text-white flex items-center justify-between gap-2 text-left">
+                          <div class="min-w-0">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-100">In-Depth Textbook Teaching Guide · Nelson 8e</div>
+                            <div class="text-sm sm:text-base font-extrabold leading-snug mt-0.5">Teach Me: ${esc(ch.title)}</div>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            ${diags.length ? `<span class="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold text-white">${diags.length} Fig${diags.length > 1 ? 's' : ''}</span>` : ''}
+                            <span class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-extrabold">${isTeachOpen ? 'Hide ▾' : 'Read ▸'}</span>
+                          </div>
+                        </button>
+                        ${isTeachOpen ? `
+                          <div class="p-4 sm:p-5 space-y-4">
+                            <!-- 5 Structured Teaching Modules -->
+                            <div class="space-y-3">
+                              ${sections.map(sec => `
+                                <div class="p-3.5 rounded-xl bg-white border border-[#E5ECEB] shadow-sm space-y-1.5">
+                                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-${sec.accent}-800 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-${sec.accent}-600 inline-block"></span>
+                                    ${sec.label}
+                                  </div>
+                                  <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">${esc(sec.text)}</p>
+                                </div>
+                              `).join('')}
+                            </div>
+
+                            <!-- 4-Stage Visual Clinical Flow Diagram -->
+                            ${flow.length ? `
+                              <div class="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E5ECEB] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-[#0F6E6E]">Visual Concept Flow · Clinical Reasoning Map</div>
+                                  <span class="text-[10px] font-bold text-slate-400">Ch. ${ch.num}</span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                  ${flow.map((step, si) => `
+                                    <div class="relative p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-1.5" style="border-top: 3px solid ${flowColors[si % 4]}">
+                                      <div class="text-[11px] font-extrabold" style="color:${flowColors[si % 4]}">${esc(step.stage)}</div>
+                                      <div class="text-xs text-slate-700 leading-snug">${esc(step.detail)}</div>
+                                    </div>
+                                  `).join('')}
+                                </div>
+                              </div>
+                            ` : ''}
+
+                            <!-- Real Extracted Nelson 8e Textbook Diagrams & Figures -->
+                            ${diags.length ? `
+                              <div class="space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-[#0F6E6E]">Nelson 8e Textbook Diagrams &amp; Figures (${diags.length})</div>
+                                  <span class="text-[11px] font-semibold text-slate-500">Tap any diagram to zoom</span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  ${diags.map((fig, fi) => `
+                                    <div class="nelson-diagram-card rounded-xl bg-white border border-[#E5ECEB] shadow-sm overflow-hidden flex flex-col">
+                                      <button type="button" onclick="HUB.openNelsonDiagram(${ch.num}, ${fi})" class="w-full bg-slate-50 hover:bg-teal-50/40 p-2.5 flex items-center justify-center border-b border-slate-100 transition group">
+                                        <img src="${esc(fig.src)}" alt="${esc(fig.caption || fig.figId)}" loading="lazy" class="max-h-56 w-auto object-contain rounded-lg group-hover:scale-[1.01] transition" />
+                                      </button>
+                                      <div class="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                                        <div class="space-y-1">
+                                          <div class="flex items-center justify-between gap-2">
+                                            <span class="px-2 py-0.5 rounded bg-teal-50 text-[#0F6E6E] border border-teal-200 text-[10px] font-extrabold uppercase">${esc(fig.figId || 'Figure')}</span>
+                                            <span class="text-[10px] font-semibold text-slate-400">PDF p. ${fig.pdfPage || ''}</span>
+                                          </div>
+                                          <p class="text-xs font-bold text-slate-900 leading-snug">${esc(fig.caption || '')}</p>
+                                          ${fig.context ? `<p class="text-[11px] text-slate-600 leading-relaxed pt-0.5">${esc(fig.context)}</p>` : ''}
+                                        </div>
+                                        <button type="button" onclick="HUB.openNelsonDiagram(${ch.num}, ${fi})" class="mt-2 self-start text-[11px] font-extrabold text-[#0F6E6E] hover:underline">Inspect Full Diagram ↗</button>
+                                      </div>
+                                    </div>
+                                  `).join('')}
+                                </div>
+                              </div>
+                            ` : ''}
+
+                            <!-- Official Nelson 8e Reference Tables Index -->
+                            ${(tm.keyTables && tm.keyTables.length) ? `
+                              <div class="p-3.5 rounded-xl bg-white border border-[#E5ECEB] space-y-2">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-600">Key Nelson 8e Reference Tables in Chapter ${ch.num}</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                  ${tm.keyTables.map(tb => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold leading-snug">${esc(tb)}</span>`).join('')}
+                                </div>
+                              </div>
+                            ` : ''}
+
+                            <!-- High-Yield Exam & Ward Pearls -->
+                            ${(ch.pearls && ch.pearls.length) ? `
+                              <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">High-Yield Exam &amp; Ward Pearls (Ch. ${ch.num})</div>
+                                <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                                  ${ch.pearls.map(p => `<li>${p}</li>`).join('')}
+                                </ul>
+                              </div>
+                            ` : ''}
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  })()}
 
                   <!-- Collapsible Subtopic Bullet Accordions -->
                   <div class="space-y-2.5">
