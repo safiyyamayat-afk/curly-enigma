@@ -686,8 +686,8 @@
         title: '3. Chest X-Rays (CXRs)',
         sub: 'Systematic paediatric CXR reading: projection, tubes/lines, thymic sail sign, CTR, infiltrates, TB & RDS/MAS/TTN.',
         actions: [
-          { label: 'CXR Snap Reader (Isolated)', desc: 'Upload CXR · RDS/MAS/TTN', view: 'cxr-snap' },
-          { label: 'Neonatal & Paediatric CXR Atlas', desc: '17-chapter imaging atlas', view: 'neonatal-imaging' }
+          { label: 'Paediatric Chest X-Rays (CXR)', desc: 'Systematic CXR · TB · CHD · lines', view: 'procedures', subKey: 'xrays' },
+          { label: 'CXR Snap Reader (Isolated)', desc: 'Upload CXR · RDS/MAS/TTN', view: 'cxr-snap' }
         ],
         pearls: [
           'Check rotation (medial clavicles equidistant) and inspiration (≥6 anterior ribs) before calling cardiomegaly.',
@@ -695,21 +695,34 @@
         ]
       },
       {
-        title: '4. Imaging (Ultrasound, CT & MRI)',
-        sub: 'Cranial ultrasound (IVH/PVL), abdominal US (intussusception, pyloric stenosis), renal/VCUG, and neuroimaging cues.',
+        title: '4. Echocardiography',
+        sub: 'Paediatric & neonatal bedside echo windows (subcostal, PLAX, PSAX, apical 4-chamber, suprasternal), CHD screening & PDA/PPHN assessment.',
         actions: [
-          { label: '17-Chapter Imaging Guide', desc: 'CUS · abdominal · neuro', view: 'neonatal-imaging' },
-          { label: 'Growth & OFC Detective', desc: 'Head circumference trends', view: 'growth-detective' }
+          { label: 'Paediatric & Neonatal Echocardiography', desc: 'Windows · views · CHD & PPHN guide', view: 'procedures', subKey: 'echocardiography' }
         ],
         pearls: [
-          'Prioritise radiation-free ultrasound first in children (intussusception target sign, pyloric muscle >3 mm / length >15 mm).'
+          'Always begin with subcostal views in neonates/infants to establish abdominal situs, IVC/aorta position, and atrial septum.',
+          'Document ductal shunting direction (L→R vs bidirectional vs R→L) and tricuspid regurgitation jet to estimate RVSP/PPHN.'
         ]
       },
       {
-        title: '5. 50 Procedures & APLS (7th Ed)',
+        title: '5. Cranial Ultrasound & Neonatal Imaging',
+        sub: 'Neonatal cranial ultrasound (IVH/PVL & ACA RI calculator), 17-chapter neonatal imaging guide, and head circumference detective.',
+        actions: [
+          { label: 'Neonatal Cranial Ultrasound (CUS)', desc: 'CUS windows · IVH grading · RI calc', view: 'procedures', subKey: 'cranial-ultrasound' },
+          { label: 'Neonatal Imaging (17-Chapter Guide)', desc: 'Riccabona 10 collapsible modules', view: 'neonatal-imaging' },
+          { label: 'Growth & OFC Detective', desc: 'Head circumference trends', view: 'growth-detective' }
+        ],
+        pearls: [
+          'Prioritise radiation-free ultrasound first in children (intussusception target sign, pyloric muscle >3 mm / length >15 mm).',
+          'In preterm neonates, combine anterior fontanelle sector/linear views with the mastoid window to visualise posterior fossa haemorrhage.'
+        ]
+      },
+      {
+        title: '6. 50 Procedures & APLS (7th Ed)',
         sub: 'Step-by-step procedural checklists (LP, UVC/UAC, IO, chest drain, intubation) and 35 APLS 7e emergency algorithms.',
         actions: [
-          { label: '50 Paediatric & Neonatal Procedures', desc: 'LP · UVC/UAC · ICD · IO', view: 'procedures' },
+          { label: '50 Paediatric & Neonatal Procedures', desc: 'Clean inline-expandable list · LP · UVC · IO · ICD', view: 'procedures', subKey: 'bedside-procedures' },
           { label: 'APLS (7th Ed) — 35 Algorithms', desc: 'Resus · choking · anaphylaxis', view: 'apls' }
         ],
         pearls: [
@@ -717,7 +730,7 @@
         ]
       },
       {
-        title: 'ABG Analyser',
+        title: '7. ABG Analyser',
         sub: 'Upload ABG thermal printout or enter values manually for HAGMA/NAGMA, Winters’ compensation & SA NDoH STG/PICU recipe.',
         actions: [
           { label: 'Open ABG Analyser (Isolated)', desc: 'Printout upload · Winters’ · STG recipe', view: 'abg-analyser' },
@@ -744,35 +757,28 @@
             </div>
             <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
               ${sec.actions.map(a => `
-                <button type="button" onclick="COCKPIT_V37.openView('${a.view}')"
+                <button type="button" onclick="${a.subKey ? `COCKPIT_V37.openPill('${a.view}', '${a.subKey}')` : `COCKPIT_V37.openView('${a.view}')`}"
                   style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-app);text-align:left;cursor:pointer;gap:10px;">
                   <div class="v40-min0">
                     <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(a.label)}</div>
                     <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(a.desc)}</div>
                   </div>
-                  <span style="font-size:0.88rem;font-weight:800;color:var(--accent-text);flex-shrink:0;">→</span>
+                  <span style="font-size:0.85rem;font-weight:800;color:var(--accent-text);flex-shrink:0;">→</span>
                 </button>
               `).join('')}
             </div>
-            <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
-              <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false"
-                style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:6px 4px;background:transparent;border:none;cursor:pointer;font-size:0.76rem;font-weight:700;color:var(--accent-text);">
-                <span>Show bedside pearls</span>
-                <span data-chev="1">▾</span>
-              </button>
-              <div class="hidden" style="padding:4px 4px 2px;">
-                <ul class="list-disc pl-5 space-y-1 text-xs" style="color:var(--text-secondary);">
-                  ${sec.pearls.map(p => `<li>${esc(p)}</li>`).join('')}
-                </ul>
+            <details class="v37-disclosure" style="margin:12px -16px -16px;">
+              <summary>Show bedside pearls ⌄</summary>
+              <div class="v37-disclosure-body space-y-1.5">
+                ${sec.pearls.map(p => `<div>• ${esc(p)}</div>`).join('')}
               </div>
-            </div>
+            </details>
           </div>
         `).join('')}
       </div>
     `;
   }
 
-  // ---- Dedicated Dr van Wyk's Clinical Notes & Wits Teaching View (Separate from Wits MMed) ----
   function renderVanWykHub() {
     const refEntries = ((window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [])
       .filter(e => /wyk|rmmch|dka|insulin/i.test((e.title || '') + ' ' + (e.filename || '') + ' ' + (e.author || '')));
