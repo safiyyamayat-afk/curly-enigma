@@ -92,7 +92,7 @@ check('14. WCAG 2.1 accessibility upgrades present (:focus-visible, prefers-redu
 let partHeadings = 0;
 N8.sections.forEach(s => s.chapters.forEach(c => (c.cards || []).forEach(card => { if (/\(Part\s+\d+\s*\/\s*\d+\)/i.test(card.heading || '')) partHeadings++; })));
 check('15. Zero (Part X/Y) split card headings remain across all 204 Nelson chapters', partHeadings === 0, `remaining=${partHeadings}`);
-check('16. Service worker bumped to mayat-hub-v41.3', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.3'"));
+check('16. Service worker bumped to mayat-hub-v41.4', sw.includes("const CACHE_VERSION = 'mayat-hub-v41.4'"));
 
 
 // v41.3 regression checks: Growth comma decimal ("15,5"), Normal Vitals & MPH non-blank, Procedures/CXR separation, Neonatal Imaging accordions
@@ -111,6 +111,16 @@ check('19. v41.3 Procedures defaults to bedside-procedures & separates CXR/Crani
   ck.includes("subKey: 'xrays'") &&
   ck.includes("subKey: 'cranial-ultrasound'") &&
   app.includes('All ${mods.length} Modules')
+);
+
+
+check('20. v41.4 50 Procedures inline-expandable standalone list + Echo/CXR/CUS/ECG decoupled in How To',
+  app.includes('id="v41ProcList"') &&
+  !app.includes('1. Paediatric Bedside Procedures') &&
+  ck.includes("subKey: 'echocardiography'") &&
+  ck.includes("subKey: 'xrays'") &&
+  ck.includes("subKey: 'cranial-ultrasound'") &&
+  ck.includes("subKey: 'bedside-procedures'")
 );
 
 console.log(`\nSummary: ${passed}/${passed + failed} v41.0 redevelopment tests passed.`);
