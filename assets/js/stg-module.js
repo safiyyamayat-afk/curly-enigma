@@ -597,7 +597,7 @@
                 ${prefs.recent.slice(0, 6).map(r => `
                   <button type="button" onclick="STG_MODULE.openItem('${esc(r.type)}','${esc(r.id)}')" class="w-full text-left px-3 py-2 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 flex items-center justify-between gap-2 transition">
                     <div class="min-w-0">
-                      <div class="text-xs font-bold text-slate-900 truncate">${esc(r.title)}</div>
+                      <div class="text-xs font-bold text-slate-900 leading-snug break-words">${esc(r.title)}</div>
                       <div class="text-[11px] text-slate-500">${esc(r.ref || '')}</div>
                     </div>
                     <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold uppercase text-slate-600 shrink-0">${esc(r.type)}</span>
@@ -617,7 +617,7 @@
                 ${prefs.bookmarks.slice(0, 6).map(b => `
                   <button type="button" onclick="STG_MODULE.openItem('${esc(b.type)}','${esc(b.id)}')" class="w-full text-left px-3 py-2 rounded-xl bg-amber-50/60 hover:bg-amber-100/70 border border-amber-200 flex items-center justify-between gap-2 transition">
                     <div class="min-w-0">
-                      <div class="text-xs font-bold text-slate-900 truncate">${esc(b.title)}</div>
+                      <div class="text-xs font-bold text-slate-900 leading-snug break-words">${esc(b.title)}</div>
                       <div class="text-[11px] text-amber-900/70">${esc(b.ref || '')}</div>
                     </div>
                     <span class="text-[10px] font-bold uppercase text-amber-800 shrink-0">${esc(b.type)}</span>
@@ -635,7 +635,7 @@
               <button type="button" onclick="STG_MODULE.openChapter(${ch.chapterNum})" class="p-2.5 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-left flex items-center justify-between gap-2 transition">
                 <div class="min-w-0">
                   <div class="text-[10px] font-extrabold uppercase text-teal-700">Chapter ${ch.chapterNum}</div>
-                  <div class="text-xs font-bold text-slate-900 truncate">${esc(ch.title)}</div>
+                  <div class="text-xs font-bold text-slate-900 leading-snug break-words">${esc(ch.title)}</div>
                 </div>
                 <span class="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0">${ch.sectionCount} sec</span>
               </button>
@@ -1098,11 +1098,11 @@
               <button type="button" onclick="STG_MODULE.openSpecialPage('how_to_use')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700">How to Use</button>
             </div>
           </div>
-          <div class="text-[11px] text-slate-500">Showing <b>${filtered.length}</b> matching official STG sections.</div>
+          <div id="stgIndexCount" class="text-[11px] text-slate-500">Showing <b>${filtered.length}</b> matching official STG sections.</div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm max-h-[680px] overflow-y-auto space-y-1">
+          <div id="stgIndexList" class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-3 shadow-sm max-h-[680px] overflow-y-auto space-y-1">
             ${filtered.slice(0, 120).map(s => `
               <button type="button" onclick="STG_MODULE.selectSection('${esc(s.id)}')" class="w-full text-left px-3 py-2 rounded-xl border transition ${!spPage && activeSec && activeSec.id === s.id ? 'bg-teal-50 border-teal-400 text-teal-950' : 'bg-white border-transparent hover:bg-slate-50 text-slate-800'}">
                 <div class="flex items-center justify-between gap-2">
@@ -1110,7 +1110,7 @@
                   ${s.icd10 ? `<span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">${esc(s.icd10)}</span>` : ''}
                 </div>
                 <div class="text-xs font-bold leading-snug mt-0.5">${esc(s.title)}</div>
-                <div class="text-[10px] text-slate-500 truncate">Ch ${s.chapterNum}: ${esc(s.chapterTitle)}</div>
+                <div class="text-[10px] text-slate-500 leading-snug break-words">Ch ${s.chapterNum}: ${esc(s.chapterTitle)}</div>
               </button>
             `).join('') || '<div class="text-xs text-slate-500 p-4 text-center">No matching STG sections found.</div>'}
           </div>
@@ -1298,7 +1298,7 @@
                 <button type="button" onclick="STG_MODULE.toggleStgCard('${esc(secKey)}', ${ci})" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <span class="w-5 h-5 rounded-md ${isOpen ? acc.badge : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
-                    <span class="text-sm font-extrabold text-slate-900 truncate">${esc(card.heading)}</span>
+                    <span class="text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(card.heading)}</span>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
                     <span class="text-[11px] font-semibold text-slate-500">${card.items.length} pts</span>
@@ -1382,7 +1382,7 @@
           </select>
         </div>
 
-        <div class="space-y-3">
+        <div id="stgDrugList" class="space-y-3">
           ${filtered.map(dr => {
             const bm = isBookmarked('drug', dr.id);
             return `
@@ -1673,7 +1673,7 @@
           ${prefs.bookmarks.length ? prefs.bookmarks.map(b => `
             <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 flex items-center justify-between gap-2">
               <button type="button" onclick="STG_MODULE.openItem('${esc(b.type)}','${esc(b.id)}')" class="text-left min-w-0 flex-1">
-                <div class="text-xs font-extrabold text-slate-900 truncate">${esc(b.title)}</div>
+                <div class="text-xs font-extrabold text-slate-900 leading-snug break-words">${esc(b.title)}</div>
                 <div class="text-[11px] text-amber-900/80">${esc(b.ref)} • ${esc(b.type)}</div>
               </button>
               <button type="button" onclick="STG_MODULE.toggleBookmark('${esc(b.type)}','${esc(b.id)}','','')" class="px-2 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-bold text-rose-700">Remove</button>
@@ -1686,7 +1686,7 @@
           ${prefs.recent.length ? prefs.recent.map(r => `
             <button type="button" onclick="STG_MODULE.openItem('${esc(r.type)}','${esc(r.id)}')" class="w-full text-left p-3 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 flex items-center justify-between gap-2 transition">
               <div class="min-w-0">
-                <div class="text-xs font-bold text-slate-900 truncate">${esc(r.title)}</div>
+                <div class="text-xs font-bold text-slate-900 leading-snug break-words">${esc(r.title)}</div>
                 <div class="text-[11px] text-slate-500">${esc(r.ref)}</div>
               </div>
               <span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold uppercase text-slate-600 shrink-0">${esc(r.type)}</span>
@@ -1869,7 +1869,7 @@
           <div class="px-4 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
             <div class="min-w-0">
               <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-300">Session Preserved • ${esc(badge)}</div>
-              <div class="text-sm font-extrabold truncate">${esc(title)}</div>
+              <div class="text-sm font-extrabold leading-snug break-words">${esc(title)}</div>
             </div>
             <button type="button" onclick="STG_MODULE.closeDrawer()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold shrink-0">← Return</button>
           </div>
@@ -1961,7 +1961,36 @@
       if (ui.drawerOpen) renderDrawerDom();
     },
     setTab(tab) { ui.tab = tab; rerenderIfActive(); },
-    setIndexQuery(val) { ui.indexQuery = val; rerenderIfActive(); const el = document.getElementById('stgIndexSearch'); if (el) { el.focus(); el.setSelectionRange(val.length, val.length); } },
+    setIndexQuery(val) {
+      ui.indexQuery = val;
+      const listEl = typeof document !== 'undefined' && document.getElementById('stgIndexList');
+      const cntEl = typeof document !== 'undefined' && document.getElementById('stgIndexCount');
+      if (listEl) {
+        const d = getData();
+        const q = (ui.indexQuery || '').trim().toLowerCase();
+        const filtered = (d.sections || []).filter(s => {
+          if (ui.chapterFilter !== 'all' && String(s.chapterNum) !== String(ui.chapterFilter)) return false;
+          if (ui.specFilter !== 'all' && s.specialtyId !== ui.specFilter) return false;
+          if (!q) return true;
+          return (s.sectionNum + ' ' + s.title + ' ' + s.chapterTitle + ' ' + s.icd10 + ' ' + s.verbatimText.slice(0, 1200)).toLowerCase().includes(q);
+        });
+        const activeSec = findSection(ui.activeSectionId) || filtered[0] || (d.sections || [])[0];
+        const spPage = ui.specialPageKey && d.specialPages ? d.specialPages[ui.specialPageKey] : null;
+        if (cntEl) cntEl.innerHTML = `Showing <b>${filtered.length}</b> matching official STG sections.`;
+        listEl.innerHTML = filtered.slice(0, 120).map(s => `
+          <button type="button" onclick="STG_MODULE.selectSection('${esc(s.id)}')" class="w-full text-left px-3 py-2 rounded-xl border transition ${!spPage && activeSec && activeSec.id === s.id ? 'bg-teal-50 border-teal-400 text-teal-950' : 'bg-white border-transparent hover:bg-slate-50 text-slate-800'}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-extrabold text-teal-700">Sec ${esc(s.sectionNum)} • p.${esc(s.stgPageStart)}</span>
+              ${s.icd10 ? `<span class="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">${esc(s.icd10)}</span>` : ''}
+            </div>
+            <div class="text-xs font-bold leading-snug mt-0.5">${esc(s.title)}</div>
+            <div class="text-[10px] text-slate-500 leading-snug break-words">Ch ${s.chapterNum}: ${esc(s.chapterTitle)}</div>
+          </button>
+        `).join('') || '<div class="text-xs text-slate-500 p-4 text-center">No matching STG sections found.</div>';
+        return;
+      }
+      rerenderIfActive();
+    },
     setChapterFilter(val) { ui.chapterFilter = val; ui.specialPageKey = null; rerenderIfActive(); },
     openChapter(chNum) { ui.tab = 'index'; ui.chapterFilter = String(chNum); ui.specialPageKey = null; const first = (getData().sections || []).find(s => s.chapterNum === chNum); if (first) ui.activeSectionId = first.id; rerenderIfActive(); },
     selectSection(id) {
@@ -2009,7 +2038,17 @@
     },
     togglePhcRaw() { ui.phcShowRaw = !ui.phcShowRaw; rerenderIfActive(); },
     closeSpecialPage() { ui.specialPageKey = null; ui.phcShowRaw = false; rerenderIfActive(); },
-    setDrugQuery(val) { ui.drugQuery = val; rerenderIfActive(); },
+    setDrugQuery(val) {
+      ui.drugQuery = val;
+      const box = typeof document !== 'undefined' && document.getElementById('stgDrugList');
+      if (box) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = renderDrugTab();
+        const fresh = tmp.querySelector('#stgDrugList');
+        if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+      }
+      rerenderIfActive();
+    },
     setDrugSpecFilter(val) { ui.drugSpecFilter = val; rerenderIfActive(); },
     openCalculator(drugId, indId) {
       ui.tab = 'calculator';

@@ -465,7 +465,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     let currentView = 'dashboard';
-    let activeProcMod = 'cranial-ultrasound';
+    let activeProcMod = 'bedside-procedures';
     let activeProcTab = 'perform';
     let activeProcProbe = 'sector';
     let activeProcPathology = 'gm-ivh';
@@ -910,6 +910,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     let nelsonShowStgMaster = false;
     let nelsonRecallMode = false;
     let nelsonOpenCards = {};
+    let nelsonTeachCollapsed = {};
     let nelsonQuizAnswers = {};
     let nelsonStudiedChaps = {};
     try { nelsonQuizAnswers = JSON.parse(localStorage.getItem('mayat_nelson_quiz_v12_6') || '{}'); } catch (e) { nelsonQuizAnswers = {}; }
@@ -1323,6 +1324,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
     }
 
     window.HUB = {
+      setProcMod(modId) { if (modId) { activeProcMod = modId; } if (currentView === 'procedures') render(); },
       refreshStudyLibraryIfActive() { if (currentView === 'library') render(); },
       renderCurrentView() { render(); },
       cacheAllOffline,
@@ -1347,11 +1349,67 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       setBmTab(t) { bmTab = t; render(); },
       setNelsonSec(num) { nelsonSecNum = Number(num) || 1; nelsonChapFilter = 'FIRST'; nelsonOpenCards = {}; nelsonShowStgMaster = false; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); },
       setNelsonChap(val) { nelsonChapFilter = val === 'ALL' ? 'ALL' : Number(val); render(); },
-      setNelsonQuery(q) { nelsonQuery = q || ''; render(); const el = document.getElementById('nelsonSearchInput'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      setNelsonQuery(q) {
+        nelsonQuery = q || '';
+        const box = document.getElementById('nelsonSearchResultsWrap');
+        if (box && typeof renderNelson7e === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderNelson7e();
+          const fresh = tmp.querySelector('#nelsonSearchResultsWrap');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+        render();
+      },
       toggleNelsonRecall() { nelsonRecallMode = !nelsonRecallMode; render(); },
       toggleNelsonCard(cardKey) { nelsonOpenCards[cardKey] = (nelsonOpenCards[cardKey] === false) ? true : (nelsonOpenCards[cardKey] === true ? false : false); render(); },
+      toggleNelsonTeachMe(chNum) { nelsonTeachCollapsed[chNum] = !nelsonTeachCollapsed[chNum]; render(); },
+      openNelsonDiagram(chNum, figIdx) {
+        const N = window.HUB_NELSON_8E || window.HUB_NELSON_7E;
+        if (!N || !N.sections) return;
+        let fig = null, chTitle = '';
+        for (const s of N.sections) {
+          const c = (s.chapters || []).find(x => x.num === Number(chNum));
+          if (c && c.diagrams && c.diagrams[figIdx]) { fig = c.diagrams[figIdx]; chTitle = c.title; break; }
+        }
+        if (!fig) return;
+        let modal = document.getElementById('nelsonDiagramLightbox');
+        if (!modal) {
+          modal = document.createElement('div');
+          modal.id = 'nelsonDiagramLightbox';
+          modal.className = 'nelson-lightbox';
+          modal.setAttribute('role', 'dialog');
+          modal.setAttribute('aria-modal', 'true');
+          modal.onclick = function(e) { if (e.target === modal) HUB.closeNelsonDiagram(); };
+          document.body.appendChild(modal);
+        }
+        modal.innerHTML = `
+          <div class="nelson-lightbox-panel" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3 pb-3 border-b border-slate-200">
+              <div class="min-w-0">
+                <span class="inline-block px-2 py-0.5 rounded-md bg-teal-700 text-white text-[11px] font-extrabold uppercase tracking-wide">${esc(fig.figId || 'Figure')}</span>
+                <span class="ml-1.5 text-xs font-bold text-slate-500">Ch. ${chNum}: ${esc(chTitle)} · PDF p. ${fig.pdfPage || ''}</span>
+              </div>
+              <button type="button" onclick="HUB.closeNelsonDiagram()" aria-label="Close diagram" class="min-w-[44px] min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-base flex items-center justify-center shrink-0">✕</button>
+            </div>
+            <div class="my-3 rounded-xl bg-white border border-slate-200 p-2 flex items-center justify-center overflow-auto max-h-[62vh]">
+              <img src="${esc(fig.src)}" alt="${esc(fig.caption || fig.figId)}" class="max-w-full h-auto rounded-lg object-contain" />
+            </div>
+            <div class="space-y-2 text-xs sm:text-sm">
+              <p class="font-bold text-slate-900 leading-relaxed">${esc(fig.caption || '')}</p>
+              ${fig.context ? `<div class="p-3 rounded-xl bg-teal-50 border border-teal-200 text-teal-950 leading-relaxed"><strong class="text-teal-800">Clinical Context:</strong> ${esc(fig.context)}</div>` : ''}
+            </div>
+          </div>
+        `;
+        modal.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+      },
+      closeNelsonDiagram() {
+        const modal = document.getElementById('nelsonDiagramLightbox');
+        if (modal) modal.style.display = 'none';
+        document.body.style.overflow = '';
+      },
       setAllNelsonCards(chNum, openState) {
-        const N = window.HUB_NELSON_7E;
+        const N = window.HUB_NELSON_8E || window.HUB_NELSON_7E;
         const sec = N && N.sections.find(s => s.secNum === nelsonSecNum);
         const ch = sec && sec.chapters.find(c => c.num === chNum);
         if (ch && ch.cards) { ch.cards.forEach((_, ci) => { nelsonOpenCards[chNum + '_' + ci] = !!openState; }); }
@@ -1470,10 +1528,36 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       setBmAge(c) { bmAgeCode = c; render(); },
       setBmSys(c) { bmSysCode = c; render(); },
       setBmDomain(d) { bmDomain = d; bmExpandedPres = null; render(); },
-      setBmQuery(q) { bmQuery = q || ''; render(); const el = document.getElementById('bmPresSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      setBmQuery(q) {
+        bmQuery = q || '';
+        const box = document.getElementById('bmPresList');
+        const cnt = document.getElementById('bmPresCount');
+        if (box && typeof renderBedsideManual === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderBedsideManual();
+          const fresh = tmp.querySelector('#bmPresList');
+          const freshCnt = tmp.querySelector('#bmPresCount');
+          if (fresh) {
+            box.innerHTML = fresh.innerHTML;
+            if (cnt && freshCnt) cnt.textContent = freshCnt.textContent;
+            return;
+          }
+        }
+        render();
+      },
       toggleBmPres(code) { bmExpandedPres = (bmExpandedPres === code) ? null : code; render(); },
       setBmScenarioSub(s) { bmScenarioSub = s; render(); },
-      setBmRapidQuery(q) { bmRapidQuery = q || ''; render(); const el = document.getElementById('bmRapidSearch'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } },
+      setBmRapidQuery(q) {
+        bmRapidQuery = q || '';
+        const box = document.getElementById('bmRapidList');
+        if (box && typeof renderBedsideManual === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderBedsideManual();
+          const fresh = tmp.querySelector('#bmRapidList');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+        render();
+      },
       toggleBmTemplate(idx) { bmRevealedTemplates[idx] = !bmRevealedTemplates[idx]; render(); },
       revealAllBmTemplates(show) {
         const list = (window.SA_REGISTRAR_MANUAL && window.SA_REGISTRAR_MANUAL.antiFreeze && window.SA_REGISTRAR_MANUAL.antiFreeze.verbalTemplates) || [];
@@ -1578,9 +1662,14 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
       },
       setLetsStudyQuery(q) {
         activeLetsStudy.query = q;
+        const box = document.getElementById('ernChapterGrid');
+        if (box && typeof renderLetsStudy === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderLetsStudy();
+          const fresh = tmp.querySelector('#ernChapterGrid');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
         render();
-        const el = document.getElementById('ernSearchInput');
-        if (el) { el.focus(); el.setSelectionRange(q.length, q.length); }
       },
       openLetsStudyChapter(chNum) {
         activeLetsStudy.chNum = Number(chNum);
@@ -3758,8 +3847,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                       <div class="min-w-0">
                         <span class="text-[10px] font-extrabold uppercase text-indigo-700">${esc(item.badge)}</span>
-                        <div class="text-xs font-bold text-slate-900 truncate">${esc(item.title)}</div>
-                        <div class="text-[11px] text-slate-600 truncate">${esc(item.sectionLabel)}</div>
+                        <div class="text-xs font-bold text-slate-900 leading-snug break-words">${esc(item.title)}</div>
+                        <div class="text-[11px] text-slate-600 leading-snug break-words">${esc(item.sectionLabel)}</div>
                       </div>
                       <button type="button" onclick="HUB.openSavedStudySection('${esc(item.key)}')" class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold shrink-0 min-h-[44px]">Open →</button>
                     </div>
@@ -5529,79 +5618,79 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         const q = (procBookQuery || '').trim().toLowerCase();
         const filtered = procs.filter(p => {
           if (procBookCat !== 'all' && p.category !== procBookCat) return false;
-          if (q && !(p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || p.summary.toLowerCase().includes(q))) return false;
+          if (q && !(p.title.toLowerCase().includes(q) || p.category.toLowerCase().includes(q) || (p.summary || '').toLowerCase().includes(q))) return false;
           return true;
         });
-        const sel = filtered.find(p => p.id === activeProcSheetId) || filtered[0] || procs[0];
 
-        bodyHtml = `
-          <!-- FCPaed Logbook Competency Bar + Search -->
-          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 class="font-bold text-sm text-slate-900">SA Paediatric Registrar Logbook Tracker (${loggedCount} / ${procs.length} Marked Competent)</h3>
-                <div class="w-64 max-w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-1.5"><div class="h-full bg-teal-600" style="width:${Math.round((loggedCount/Math.max(1,procs.length))*100)}%"></div></div>
+        // Return standalone clean 50 Procedures view immediately (zero coupled imaging/X-ray/echo chrome!)
+        return `
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-lg font-extrabold text-slate-900">50 Paediatric Procedures</h2>
+                  <p class="text-xs text-slate-500">Tap any procedure below to expand full step-by-step instructions in place • ${loggedCount}/${procs.length} logged competent</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="document.querySelectorAll('#v41ProcList details').forEach(d=>d.open=true)" class="px-2.5 py-1.5 min-h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
+                  <button type="button" onclick="document.querySelectorAll('#v41ProcList details').forEach(d=>d.open=false)" class="px-2.5 py-1.5 min-h-[38px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
+                </div>
               </div>
-              <input id="procBookSearch" type="search" value="${esc(procBookQuery)}" placeholder="Search 50 procedures (e.g. LP, UVC, IO, consent, TB)..." class="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-300 text-xs" />
+              <input id="procBookSearch" type="search" value="${esc(procBookQuery)}" placeholder="Search 50 procedures (e.g. LP, UVC, IO, ICD, catheter, intubation)..." class="w-full px-3.5 py-2.5 min-h-[44px] rounded-xl border border-slate-300 text-sm" />
+              <div class="flex flex-wrap gap-1.5">
+                ${cats.map(c => `
+                  <button type="button" data-proc-cat="${esc(c)}" class="px-3 py-1.5 min-h-[38px] rounded-lg text-xs font-semibold border transition ${procBookCat === c ? 'bg-teal-700 text-white border-teal-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                    ${c === 'all' ? `All (${procs.length})` : esc(c)}
+                  </button>
+                `).join('')}
+              </div>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              ${cats.map(c => `
-                <button type="button" data-proc-cat="${esc(c)}" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${procBookCat === c ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'} min-h-[44px]">
-                  ${c === 'all' ? `All (${procs.length})` : esc(c)}
-                </button>
-              `).join('')}
-            </div>
-          </div>
 
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <!-- Left List of Procedures -->
-            <div class="lg:col-span-4 bg-white rounded-xl border border-slate-200 shadow-sm max-h-[70vh] overflow-y-auto divide-y divide-slate-100">
+            <div id="v41ProcList" class="space-y-2">
               ${filtered.length ? filtered.map(p => {
-                const isSel = sel && sel.id === p.id;
                 const isDone = !!logMap[p.id];
                 return `
-                  <button type="button" data-proc-sheet="${p.id}" class="w-full text-left p-3.5 transition ${isSel ? 'bg-teal-50 border-l-4 border-teal-700' : 'hover:bg-slate-50'}">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-bold text-teal-700">Sheet #${p.sheet_num} • ${esc(p.category)}</span>
-                      ${isDone ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Logged</span>' : ''}
-                    </div>
-                    <div class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5 leading-snug">${esc(p.title)}</div>
-                  </button>
-                `;
-              }).join('') : `<div class="p-5 text-xs text-slate-500">No procedures match "${esc(procBookQuery)}".</div>`}
-            </div>
-
-            <!-- Right Selected Procedure Full Interactive Sheet -->
-            <div class="lg:col-span-8 bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-              ${sel ? `
-                <div class="flex items-start justify-between flex-wrap gap-3 border-b border-slate-100 pb-3">
-                  <div>
-                    <span class="inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800 mb-1">Sheet #${sel.sheet_num} • ${esc(sel.category)}</span>
-                    <h3 class="text-lg font-extrabold text-slate-900">${esc(sel.title)}</h3>
-                  </div>
-                  <button type="button" data-proc-log="${sel.id}" class="px-3.5 py-2 rounded-lg text-xs font-bold transition ${logMap[sel.id] ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-900 text-white hover:bg-slate-800'}">
-                    ${logMap[sel.id] ? '✓ Competency Logged' : 'Mark Logbook Competent'}
-                  </button>
-                </div>
-                <div class="-mx-5 border-y border-slate-100 mb-2">${renderReaderToolbar('<span class="text-[11px] text-slate-500">Structured for fast ward &amp; exam scanning</span>')}</div>
-                <div class="space-y-4">
-                  ${sel.sections.map(sec => {
-                    const hU = sec.heading.toUpperCase();
-                    let boxCls = 'bg-white border-slate-200';
-                    let badgeCls = 'text-teal-800';
-                    if (hU.includes('HOW TO')) { boxCls = 'bg-teal-50/40 border-teal-200'; badgeCls = 'text-teal-900'; }
-                    else if (hU.includes('MISHAP') || hU.includes('COMPLICATION')) { boxCls = 'bg-rose-50/40 border-rose-200'; badgeCls = 'text-rose-900'; }
-                    else if (hU.includes('NEONATAL VS OLDER')) { boxCls = 'bg-indigo-50/40 border-indigo-200'; badgeCls = 'text-indigo-900'; }
-                    else if (hU.includes('PEARL')) { boxCls = 'bg-amber-50/50 border-amber-200'; badgeCls = 'text-amber-900'; }
-                    return `
-                      <div class="p-5 sm:p-6 rounded-2xl border ${boxCls} space-y-2.5 shadow-sm">
-                        <div class="text-xs font-extrabold uppercase tracking-wider ${badgeCls} pb-1.5 border-b border-slate-200/70">${esc(sec.heading)}</div>
-                        ${formatStudyNotes(sec.body)}
+                  <details class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+                    <summary class="px-4 py-3 cursor-pointer select-none min-h-[52px] flex items-center justify-between gap-3 hover:bg-slate-50 transition">
+                      <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 flex items-center justify-center text-xs font-extrabold shrink-0">${p.sheet_num}</span>
+                        <div class="min-w-0">
+                          <div class="text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(p.title)}</div>
+                          <div class="text-[11px] font-medium text-slate-500 leading-snug">${esc(p.category)}</div>
+                        </div>
                       </div>
-                    `;
-                  }).join('')}
-                </div>
-              ` : ''}
+                      <div class="flex items-center gap-2 shrink-0">
+                        ${isDone ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">✓ Logged</span>' : ''}
+                        <span class="text-xs font-extrabold text-teal-700">▾</span>
+                      </div>
+                    </summary>
+                    <div class="px-4 pb-4 pt-3 border-t border-slate-100 space-y-3 bg-slate-50/40">
+                      <div class="flex justify-end">
+                        <button type="button" data-proc-log="${p.id}" class="px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold transition ${isDone ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-slate-900 text-white hover:bg-slate-800'}">
+                          ${isDone ? '✓ Competency Logged' : 'Mark Logbook Competent'}
+                        </button>
+                      </div>
+                      <div class="space-y-3">
+                        ${(p.sections || []).map(sec => {
+                          const hU = (sec.heading || '').toUpperCase();
+                          let boxCls = 'bg-white border-slate-200';
+                          let badgeCls = 'text-teal-800';
+                          if (hU.includes('HOW TO')) { boxCls = 'bg-teal-50/40 border-teal-200'; badgeCls = 'text-teal-900'; }
+                          else if (hU.includes('MISHAP') || hU.includes('COMPLICATION')) { boxCls = 'bg-rose-50/40 border-rose-200'; badgeCls = 'text-rose-900'; }
+                          else if (hU.includes('NEONATAL VS OLDER')) { boxCls = 'bg-indigo-50/40 border-indigo-200'; badgeCls = 'text-indigo-900'; }
+                          else if (hU.includes('PEARL')) { boxCls = 'bg-amber-50/50 border-amber-200'; badgeCls = 'text-amber-900'; }
+                          return `
+                            <div class="p-4 rounded-xl border ${boxCls} space-y-2 shadow-sm">
+                              <div class="text-xs font-extrabold uppercase tracking-wider ${badgeCls} pb-1 border-b border-slate-200/70">${esc(sec.heading)}</div>
+                              ${formatStudyNotes(sec.body)}
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+                  </details>
+                `;
+              }).join('') : `<div class="p-6 bg-white rounded-xl border border-slate-200 text-sm text-slate-500 text-center">No procedures match "${esc(procBookQuery)}".</div>`}
             </div>
           </div>
         `;
@@ -5902,8 +5991,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
           }
 
           let compFeedback = '';
-          const cRi = parseFloat(riCalc.compRi);
-          const cSec = parseFloat(riCalc.compSec);
+          const cRi = (window.HUB_CALC && window.HUB_CALC.safeNum) ? window.HUB_CALC.safeNum(riCalc.compRi) : parseFloat(String(riCalc.compRi||'').replace(',', '.'));
+          const cSec = (window.HUB_CALC && window.HUB_CALC.safeNum) ? window.HUB_CALC.safeNum(riCalc.compSec) : parseFloat(String(riCalc.compSec||'').replace(',', '.'));
           if (riNum !== null && riNum > 0 && !isNaN(cRi) && cRi > 0) {
             const pctJump = Math.round(((cRi - riNum) / riNum) * 100);
             const abnormal = pctJump > 45 || (!isNaN(cSec) && cSec > 5);
@@ -6224,22 +6313,8 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
                 <p class="text-xs sm:text-sm text-teal-100 max-w-3xl leading-relaxed">${esc(mod.summary)}</p>
                 ${mod.source_citation ? `<p class="text-[11px] text-teal-300 pt-1">Source: ${esc(mod.source_citation)}</p>` : ''}
               </div>
-              <button type="button" onclick="HUB.openImagingScanner()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm shrink-0 transition">
-                Photo &amp; Analyse X-Ray (7-Step Book Review) →
-              </button>
+              ${mod.id === 'xrays' ? `<button type="button" onclick="HUB.openImagingScanner()" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-extrabold shadow-sm shrink-0 transition">Photo &amp; Analyse X-Ray (7-Step Book Review) →</button>` : ''}
             </div>
-          </div>
-
-          ${window.WITS_HOD_MODULE ? window.WITS_HOD_MODULE.renderProcedureConsentCard() : ''}
-
-          <!-- Modular Procedures & Imaging Switcher (Extensible for Echo, X-Rays, Procedures) -->
-          <div class="flex flex-wrap gap-2">
-            ${mods.map(m => `
-              <button type="button" data-proc-mod="${m.id}" class="flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition ${m.id === activeProcMod ? 'bg-teal-700 text-white border-teal-700 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                <span>${esc(m.short_title)}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded-full ${m.status === 'active' ? (m.id === activeProcMod ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800') : 'bg-slate-100 text-slate-500'}">${m.status === 'active' ? 'Live' : 'Add Next'}</span>
-              </button>
-            `).join('')}
           </div>
 
           ${bodyHtml}
@@ -6582,7 +6657,7 @@ window.MAYAT_SUPABASE_CONFIG = window.MAYAT_SUPABASE_CONFIG || { url: "", anonKe
         body = `
           <div class="space-y-4">
             <input type="search" value="${esc(v9Ui.toolkitSearch || '')}" oninput="HUB.setToolkitSearch(this.value)" placeholder="Filter glossary terms or SA paediatric abbreviations (e.g. VTP, MAS, OI, TBM, HUS)..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm" />
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div id="v9ToolkitResults" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-2.5">
                 <h3 class="font-bold text-sm text-teal-800">Paediatric Fellowship Glossary (${gloss.length})</h3>
                 ${gloss.map(g => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 text-xs"><div class="flex justify-between"><b class="text-slate-900">${esc(g.term)}</b><span class="text-[10px] text-teal-700 font-semibold">${esc(g.cat)}</span></div><p class="text-slate-600 mt-1">${esc(g.def)}</p></div>`).join('')}
@@ -6985,7 +7060,17 @@ create policy "Users manage own progress only"
       },
       setDdx(id) { v9Ui.ddxId = id; render(); },
       setToolkitTab(t) { v9Ui.toolkitTab = t; render(); },
-      setToolkitSearch(v) { v9Ui.toolkitSearch = v; render(); },
+      setToolkitSearch(v) {
+        v9Ui.toolkitSearch = v;
+        const box = document.getElementById('v9ToolkitResults');
+        if (box && typeof renderToolkit === 'function') {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderToolkit();
+          const fresh = tmp.querySelector('#v9ToolkitResults');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+        render();
+      },
       setCalc(k, v) { v9Ui[k] = parseFloat(v) || 0; render(); },
       saveCustomMcq() {
         const stem = (document.getElementById('cmStem')?.value || '').trim();
@@ -8216,7 +8301,7 @@ create policy "Users manage own progress only"
     function renderNelson7e() {
       const N = window.HUB_NELSON_7E;
       if (!N || !N.sections) {
-        return '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-700">Nelson Essentials 7e dataset is loading. Please refresh the page.</div>';
+        return '<div class="bg-white rounded-2xl border border-slate-200 p-6 text-sm text-slate-700">Nelson Essentials 8th Edition dataset is loading. Please refresh the page.</div>';
       }
 
       const activeSec = N.sections.find(s => s.secNum === nelsonSecNum) || N.sections[0];
@@ -8301,15 +8386,16 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div><strong>🇿🇦 SA Guideline Precedence Notice — US Reference (Nelson 8e, 2019):</strong> Verify US drug names (<em>epinephrine→adrenaline, acetaminophen→paracetamol, albuterol→salbutamol, meperidine→pethidine</em>) and US units (<em>mg/dL, mEq/L, °F</em>) against <strong>SA Paediatric STG/EML (2026)</strong> &amp; <strong>CHBAH 2024</strong>.</div>
+            <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px] min-h-[44px]">Open SA STG</button>
+          </div>
+
           <div class="space-y-4">
             ${quizList.map((qObj, qi) => {
               const chosen = nelsonQuizAnswers[activeSec.secNum + '_' + qi];
               const isAnswered = chosen !== undefined;
               return `
-      <div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
-        <div><strong>🇿🇦 SA Guideline Precedence Notice — US Reference (Nelson 7e):</strong> Verify US drug names (<em>epinephrine→adrenaline, acetaminophen→paracetamol, albuterol→salbutamol, meperidine→pethidine</em>) and US units (<em>mg/dL, mEq/L, °F</em>) against <strong>SA Paediatric STG/EML (2026)</strong> &amp; <strong>CHBAH 2024</strong>.</div>
-        <button type="button" onclick="HUB.navigate('stg-eml')" class="px-2.5 py-1 rounded-lg bg-teal-700 text-white font-bold text-[11px] min-h-[44px]">Open SA STG</button>
-      </div>
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
                   <div class="text-sm font-bold text-slate-900 leading-snug">
                     <span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-indigo-700 text-white text-xs font-extrabold">Q${qi + 1}</span>
@@ -8365,8 +8451,8 @@ create policy "Users manage own progress only"
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-bold uppercase tracking-wide">Interactive Bulleted Study Mode • SA STG Highlighted</div>
-                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (7th Ed)</h1>
-                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">26 Sections • 204 Bulleted Chapters • 130 End-of-Section MCQs • Depth Without Text Walls</p>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight mt-1.5">Nelson Essentials of Pediatrics (8th Ed · 2019)</h1>
+                <p class="text-xs sm:text-sm text-slate-300 mt-0.5">Marcdante &amp; Kliegman (Elsevier, 2019) • 204 In-Depth Teach Me Guides • 209 Textbook Diagrams + 204 Visual Flows • 130 SA STG MCQs</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-teal-200 border border-white/15">Chapters: ${totalStudied}/204</span>
@@ -8383,7 +8469,7 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
-          ${searchResultsHtml}
+          <div id="nelsonSearchResultsWrap">${searchResultsHtml}</div>
 
           <!-- 26-Section Selector Grid -->
           <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
@@ -8401,7 +8487,7 @@ create policy "Users manage own progress only"
                       <span class="font-extrabold ${isAct ? 'text-indigo-200' : 'text-indigo-700'}">Sec ${sec.secNum}</span>
                       <span class="text-[10px] ${isAct ? 'text-indigo-200' : 'text-slate-400'}">${qDone ? '✓ Quiz' : 'Ch ' + sec.chStart + '–' + sec.chEnd}</span>
                     </div>
-                    <div class="font-bold truncate mt-0.5">${esc(sec.title)}</div>
+                    <div class="font-bold leading-snug break-words mt-0.5">${esc(sec.title)}</div>
                   </button>
                 `;
               }).join('')}
@@ -8412,7 +8498,7 @@ create policy "Users manage own progress only"
           <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
               <div class="space-y-1">
-                <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Section ${activeSec.secNum} of 26 • Chapters ${activeSec.chStart}–${activeSec.chEnd} • Book pp. ${esc(activeSec.pageRange)}</div>
+                <div class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Section ${activeSec.secNum} of 26 • Chapters ${activeSec.chStart}–${activeSec.chEnd} • 8e PDF pp. ${esc(activeSec.pdfPageRange8e || activeSec.pageRange)}</div>
                 <h2 class="text-xl font-extrabold text-slate-900">${esc(activeSec.title)}</h2>
                 <div class="flex items-center gap-3 pt-1">
                   <div class="w-36 h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-emerald-600 transition-all" style="width:${secPct}%"></div></div>
@@ -8443,7 +8529,7 @@ create policy "Users manage own progress only"
                   const isDone = !!nelsonStudiedChaps[ch.num];
                   return `
                     <button type="button" onclick="HUB.setNelsonChap(${ch.num})" class="px-3 py-1.5 rounded-xl text-xs font-bold transition border ${isActCh ? 'bg-indigo-700 border-indigo-700 text-white shadow-sm' : (isDone ? 'bg-emerald-50 border-emerald-300 text-emerald-900 hover:bg-emerald-100' : 'bg-slate-100 border-slate-200 hover:bg-slate-200 text-slate-700')} min-h-[44px]">
-                      ${isDone ? '✓ ' : ''}Ch ${ch.num}: ${esc(ch.title)}${ch.saStgNote ? ' 🇿🇦' : ''}
+                      ${isDone ? '✓ ' : ''}Ch ${ch.num}: ${esc(ch.title)}${(ch.diagrams && ch.diagrams.length) ? ' · ' + ch.diagrams.length + ' fig' : ''}${ch.saStgNote ? ' 🇿🇦' : ''}
                     </button>
                   `;
                 }).join('')}
@@ -8460,8 +8546,15 @@ create policy "Users manage own progress only"
               const nextCh = (chIdx >= 0 && chIdx + 1 < activeSec.chapters.length) ? activeSec.chapters[chIdx + 1] : null;
               return `
                 <article id="nelson-ch-${ch.num}" class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+                  ${ch.editionChangeNote ? `
+                    <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-950 leading-relaxed">
+                      <span class="inline-block px-2 py-0.5 mr-1.5 rounded bg-indigo-700 text-white text-[10px] font-extrabold uppercase tracking-wide">7e → 8e Edition Update</span>
+                      ${esc(ch.editionChangeNote)}
+                    </div>
+                  ` : ''}
                   <div class="border-b border-slate-100 pb-3.5 flex flex-wrap items-center justify-between gap-2.5">
                     <div>
+                      ${ch.pdfPage8e ? `<span class="inline-block mb-1 px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Nelson 8e (2019) · PDF p. ${ch.pdfPage8e}</span>` : ''}
                       <span class="text-xs font-extrabold uppercase tracking-wide text-indigo-700">Chapter ${ch.num} • Book p. ${ch.page} • ${(ch.cards || []).length} Topic Cards • ${ch.bulletCount} Key Bullets</span>
                       <h3 class="text-lg font-extrabold text-slate-900 mt-0.5">${esc(ch.title)}</h3>
                     </div>
@@ -8479,14 +8572,119 @@ create policy "Users manage own progress only"
                     </div>
                   ` : ''}
 
-                  ${(ch.pearls && ch.pearls.length) ? `
-                    <div class="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-                      <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">Quick High-Yield Pearls (Ch. ${ch.num})</div>
-                      <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm text-slate-800 leading-relaxed">
-                        ${ch.pearls.map(p => `<li>${p}</li>`).join('')}
-                      </ul>
-                    </div>
-                  ` : ''}
+                  ${(() => {
+                    const tm = ch.teachMe || {};
+                    const isTeachOpen = !nelsonTeachCollapsed[ch.num];
+                    const diags = ch.diagrams || [];
+                    const flow = ch.visualFlow || [];
+                    const sections = [
+                      { key: 'overview', label: '1. Big Picture & Core Concept', accent: 'teal', text: tm.overview },
+                      { key: 'pathophysiology', label: '2. Pathophysiology & Mechanism', accent: 'indigo', text: tm.pathophysiology },
+                      { key: 'clinical', label: '3. Clinical Presentation & Exam Clues', accent: 'amber', text: tm.clinical },
+                      { key: 'diagnosis', label: '4. Diagnostic Workup & Differential', accent: 'sky', text: tm.diagnosis },
+                      { key: 'management', label: '5. Management, Complications & Prognosis', accent: 'emerald', text: tm.management }
+                    ].filter(x => x.text && x.text.trim().length > 20);
+                    const flowColors = ['#0F6E6E', '#4338CA', '#B45309', '#047857'];
+                    return `
+                      <!-- In-Depth Teach Me Chapter Summary -->
+                      <div class="nelson-teach-card rounded-2xl border border-teal-200 bg-[#F6F8F9] overflow-hidden">
+                        <button type="button" onclick="HUB.toggleNelsonTeachMe(${ch.num})" class="w-full px-4 py-3.5 bg-gradient-to-r from-[#0F6E6E] to-[#115E59] text-white flex items-center justify-between gap-2 text-left">
+                          <div class="min-w-0">
+                            <div class="text-[10px] font-extrabold uppercase tracking-wider text-teal-100">In-Depth Textbook Teaching Guide · Nelson 8e</div>
+                            <div class="text-sm sm:text-base font-extrabold leading-snug mt-0.5">Teach Me: ${esc(ch.title)}</div>
+                          </div>
+                          <div class="flex items-center gap-2 shrink-0">
+                            ${diags.length ? `<span class="px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold text-white">${diags.length} Fig${diags.length > 1 ? 's' : ''}</span>` : ''}
+                            <span class="px-2.5 py-1 rounded-lg bg-white/15 text-xs font-extrabold">${isTeachOpen ? 'Hide ▾' : 'Read ▸'}</span>
+                          </div>
+                        </button>
+                        ${isTeachOpen ? `
+                          <div class="p-4 sm:p-5 space-y-4">
+                            <!-- 5 Structured Teaching Modules -->
+                            <div class="space-y-3">
+                              ${sections.map(sec => `
+                                <div class="p-3.5 rounded-xl bg-white border border-[#E5ECEB] shadow-sm space-y-1.5">
+                                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-${sec.accent}-800 flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full bg-${sec.accent}-600 inline-block"></span>
+                                    ${sec.label}
+                                  </div>
+                                  <p class="text-xs sm:text-sm text-slate-800 leading-relaxed">${esc(sec.text)}</p>
+                                </div>
+                              `).join('')}
+                            </div>
+
+                            <!-- 4-Stage Visual Clinical Flow Diagram -->
+                            ${flow.length ? `
+                              <div class="p-3.5 sm:p-4 rounded-xl bg-white border border-[#E5ECEB] space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-[#0F6E6E]">Visual Concept Flow · Clinical Reasoning Map</div>
+                                  <span class="text-[10px] font-bold text-slate-400">Ch. ${ch.num}</span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                  ${flow.map((step, si) => `
+                                    <div class="relative p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-1.5" style="border-top: 3px solid ${flowColors[si % 4]}">
+                                      <div class="text-[11px] font-extrabold" style="color:${flowColors[si % 4]}">${esc(step.stage)}</div>
+                                      <div class="text-xs text-slate-700 leading-snug">${esc(step.detail)}</div>
+                                    </div>
+                                  `).join('')}
+                                </div>
+                              </div>
+                            ` : ''}
+
+                            <!-- Real Extracted Nelson 8e Textbook Diagrams & Figures -->
+                            ${diags.length ? `
+                              <div class="space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                  <div class="text-[11px] font-extrabold uppercase tracking-wide text-[#0F6E6E]">Nelson 8e Textbook Diagrams &amp; Figures (${diags.length})</div>
+                                  <span class="text-[11px] font-semibold text-slate-500">Tap any diagram to zoom</span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  ${diags.map((fig, fi) => `
+                                    <div class="nelson-diagram-card rounded-xl bg-white border border-[#E5ECEB] shadow-sm overflow-hidden flex flex-col">
+                                      <button type="button" onclick="HUB.openNelsonDiagram(${ch.num}, ${fi})" class="w-full bg-slate-50 hover:bg-teal-50/40 p-2.5 flex items-center justify-center border-b border-slate-100 transition group">
+                                        <img src="${esc(fig.src)}" alt="${esc(fig.caption || fig.figId)}" loading="lazy" class="max-h-56 w-auto object-contain rounded-lg group-hover:scale-[1.01] transition" />
+                                      </button>
+                                      <div class="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                                        <div class="space-y-1">
+                                          <div class="flex items-center justify-between gap-2">
+                                            <span class="px-2 py-0.5 rounded bg-teal-50 text-[#0F6E6E] border border-teal-200 text-[10px] font-extrabold uppercase">${esc(fig.figId || 'Figure')}</span>
+                                            <span class="text-[10px] font-semibold text-slate-400">PDF p. ${fig.pdfPage || ''}</span>
+                                          </div>
+                                          <p class="text-xs font-bold text-slate-900 leading-snug">${esc(fig.caption || '')}</p>
+                                          ${fig.context ? `<p class="text-[11px] text-slate-600 leading-relaxed pt-0.5">${esc(fig.context)}</p>` : ''}
+                                        </div>
+                                        <button type="button" onclick="HUB.openNelsonDiagram(${ch.num}, ${fi})" class="mt-2 self-start text-[11px] font-extrabold text-[#0F6E6E] hover:underline">Inspect Full Diagram ↗</button>
+                                      </div>
+                                    </div>
+                                  `).join('')}
+                                </div>
+                              </div>
+                            ` : ''}
+
+                            <!-- Official Nelson 8e Reference Tables Index -->
+                            ${(tm.keyTables && tm.keyTables.length) ? `
+                              <div class="p-3.5 rounded-xl bg-white border border-[#E5ECEB] space-y-2">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-slate-600">Key Nelson 8e Reference Tables in Chapter ${ch.num}</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                  ${tm.keyTables.map(tb => `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold leading-snug">${esc(tb)}</span>`).join('')}
+                                </div>
+                              </div>
+                            ` : ''}
+
+                            <!-- High-Yield Exam & Ward Pearls -->
+                            ${(ch.pearls && ch.pearls.length) ? `
+                              <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-indigo-900">High-Yield Exam &amp; Ward Pearls (Ch. ${ch.num})</div>
+                                <ul class="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                                  ${ch.pearls.map(p => `<li>${p}</li>`).join('')}
+                                </ul>
+                              </div>
+                            ` : ''}
+                          </div>
+                        ` : ''}
+                      </div>
+                    `;
+                  })()}
 
                   <!-- Collapsible Subtopic Bullet Accordions -->
                   <div class="space-y-2.5">
@@ -8499,7 +8697,10 @@ create policy "Users manage own progress only"
                           <button type="button" onclick="HUB.toggleNelsonCard('${cKey}')" class="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
                             <div class="flex items-center gap-2 min-w-0">
                               <span class="w-5 h-5 rounded-md ${isOpen ? 'bg-teal-700 text-white' : 'bg-slate-200 text-slate-700'} flex items-center justify-center text-[11px] font-extrabold shrink-0">${ci + 1}</span>
-                              <span class="text-sm font-extrabold text-slate-900 truncate">${esc(card.heading)}</span>
+                              <div class="min-w-0">
+                                <span class="block text-sm font-extrabold text-slate-900 leading-snug break-words">${esc(card.heading)}</span>
+                                ${card.preview ? `<span class="block text-[11px] font-medium text-slate-500 leading-snug mt-0.5 break-words">${esc(card.preview)}</span>` : ''}
+                              </div>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
                               <span class="text-[11px] font-semibold text-slate-500">${card.bullets.length} pts</span>
@@ -8829,7 +9030,7 @@ create policy "Users manage own progress only"
                 <h2 class="text-base font-bold text-slate-900">98 Presenting-Complaint Approaches (10 Paediatric Domains)</h2>
                 <p class="text-xs text-slate-600 mt-0.5">Filter by domain or search any symptom, sign, differential, or red flag across all ${M.presentations.length} structured syndrome entries.</p>
               </div>
-              <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">${filtered.length} shown</span>
+              <span id="bmPresCount" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">${filtered.length} shown</span>
             </div>
             <div>
               <label for="bmPresSearch" class="sr-only">Search presenting complaints</label>
@@ -8841,7 +9042,7 @@ create policy "Users manage own progress only"
                 <button type="button" onclick="HUB.setBmDomain('${esc(d.code)}')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${bmDomain === d.code ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-800 hover:bg-slate-200'} min-h-[44px]">${esc(d.code)} ${esc(d.name)}</button>
               `).join('')}
             </div>
-            <div class="space-y-2.5">
+            <div id="bmPresList" class="space-y-2.5">
               ${filtered.length ? filtered.map(p => {
                 const isOpen = bmExpandedPres === p.code;
                 return `
@@ -8943,7 +9144,7 @@ create policy "Users manage own progress only"
                   <label for="bmRapidSearch" class="sr-only">Search rapid scenarios</label>
                   <input id="bmRapidSearch" aria-label="Search rapid scenarios" type="search" value="${esc(bmRapidQuery)}" oninput="HUB.setBmRapidQuery(this.value)" placeholder="Filter 30 rapid SA scenarios (e.g. Kwashiorkor, TB, HIV, Rheumatic, DKA, Pyloric)..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50 text-sm focus:outline-none focus:border-teal-600 focus:bg-white" />
                 </div>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div id="bmRapidList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
                   ${rapidFiltered.map(r => `
                     <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                       <span class="inline-block px-2 py-0.5 rounded bg-slate-900 text-white text-[11px] font-bold">Scenario ${r.num}</span>
@@ -9221,7 +9422,7 @@ create policy "Users manage own progress only"
             </div>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <div id="ernChapterGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             ${filtered.map(ch => {
               const st = getChapterStats(ch);
               const sm = statusMeta[st.p.status] || statusMeta.not_started;
@@ -9281,7 +9482,7 @@ create policy "Users manage own progress only"
                     const isCur = c.ch === ch.ch;
                     const dotCls = cst.p.status === 'mastered' ? 'bg-emerald-500' : cst.p.status === 'confident' ? 'bg-amber-500' : cst.p.status === 'needs_revision' ? 'bg-rose-500' : cst.p.status === 'in_progress' ? 'bg-sky-500' : 'bg-slate-300';
                     return `<button type="button" onclick="HUB.openLetsStudyChapter(${c.ch})" class="w-full text-left px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition ${isCur ? 'bg-teal-700 text-white font-bold' : 'hover:bg-slate-100 text-slate-700'}">
-                      <span class="truncate"><span class="opacity-75 mr-1">${c.ch}.</span>${esc(c.title)}</span>
+                      <span class="leading-snug break-words"><span class="opacity-75 mr-1">${c.ch}.</span>${esc(c.title)}</span>
                       <span class="w-2 h-2 rounded-full shrink-0 ${isCur ? 'bg-white' : dotCls}"></span>
                     </button>`;
                   }).join('')}
@@ -9731,7 +9932,7 @@ create policy "Users manage own progress only"
                     <div class="text-[10px] font-bold uppercase text-slate-500">Recent Logged Runs (${state.simHistory.length})</div>
                     ${state.simHistory.slice(0, 3).map(h => `
                       <div class="flex justify-between text-[11px] text-slate-600">
-                        <span class="truncate pr-2">${esc(h.title)}</span>
+                        <span class="leading-snug break-words pr-2">${esc(h.title)}</span>
                         <span class="font-bold shrink-0 ${h.grade === 'Clear Pass' ? 'text-emerald-700' : h.grade === 'Borderline' ? 'text-amber-700' : 'text-rose-700'}">${esc(h.grade)} (${h.score})</span>
                       </div>
                     `).join('')}
@@ -10512,46 +10713,62 @@ create policy "Users manage own progress only"
         const curMod = mods.find(m => m.id === v12Ui.neoModId) || mods[0];
         const isDone = !!state.neoImgProgress.readMods[curMod.id];
         body = `
-          <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
-            <div class="lg:col-span-1 space-y-1.5">
-              ${mods.map(m => {
-                const done = !!state.neoImgProgress.readMods[m.id];
-                return `
-                  <button type="button" onclick="HUB.v12SetNeoMod(${m.id})" class="w-full text-left p-3 rounded-xl border text-xs transition ${m.id === curMod.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                    <div class="flex items-center justify-between gap-1">
-                      <span class="font-bold text-[10px] ${m.id === curMod.id ? 'text-sky-300' : 'text-sky-700'}">Mod ${m.id} • ${esc(m.chapters)}</span>
-                      ${done ? '<span class="text-emerald-400 font-bold">✓</span>' : ''}
-                    </div>
-                    <div class="font-semibold mt-0.5 leading-snug">${esc(m.title)}</div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
+          <div class="space-y-4">
+            <details class="rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <summary class="px-4 py-3 text-xs font-extrabold text-slate-900 cursor-pointer select-none min-h-[46px] flex items-center justify-between gap-2">
+                <span>Active Module: <span class="text-teal-700">Mod ${curMod.id} — ${esc(curMod.title)}</span></span>
+                <span class="px-2.5 py-1 rounded-full bg-slate-100 text-teal-800 text-[11px] font-bold shrink-0">All ${mods.length} Modules ▾</span>
+              </summary>
+              <div class="p-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${mods.map(m => {
+                  const done = !!state.neoImgProgress.readMods[m.id];
+                  return `
+                    <button type="button" onclick="HUB.v12SetNeoMod(${m.id})" class="w-full text-left p-3 min-h-[44px] rounded-xl border text-xs transition ${m.id === curMod.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                      <div class="flex items-center justify-between gap-1">
+                        <span class="font-bold text-[10px] ${m.id === curMod.id ? 'text-sky-300' : 'text-sky-700'}">Mod ${m.id} • ${esc(m.chapters)}</span>
+                        ${done ? '<span class="text-emerald-400 font-bold">✓</span>' : ''}
+                      </div>
+                      <div class="font-semibold mt-0.5 leading-snug">${esc(m.title)}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </details>
 
-            <div class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
               <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                 <div>
                   <span class="text-[11px] font-bold px-2.5 py-0.5 rounded bg-sky-100 text-sky-900">Riccabona (2023) • ${esc(curMod.chapters)}</span>
                   <h3 class="text-xl font-extrabold text-slate-900 mt-1.5">${esc(curMod.title)}</h3>
                 </div>
-                <button type="button" onclick="HUB.v12ToggleNeoModDone(${curMod.id})" class="px-3.5 py-2 rounded-xl text-xs font-bold border ${isDone ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
-                  ${isDone ? '✓ Module Completed' : 'Mark Module Complete'}
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="document.querySelectorAll('#viewRoot details.v41-neo-sec').forEach(d=>d.open=true)" class="px-2.5 py-1.5 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Expand All</button>
+                  <button type="button" onclick="document.querySelectorAll('#viewRoot details.v41-neo-sec').forEach(d=>d.open=false)" class="px-2.5 py-1.5 min-h-[40px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Collapse All</button>
+                  <button type="button" onclick="HUB.v12ToggleNeoModDone(${curMod.id})" class="px-3.5 py-2 min-h-[40px] rounded-xl text-xs font-bold border ${isDone ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                    ${isDone ? '✓ Module Completed' : 'Mark Module Complete'}
+                  </button>
+                </div>
               </div>
 
-              <div class="space-y-2.5">
-                <h4 class="font-extrabold text-sm text-slate-900 uppercase tracking-wider">Registrar-Level Core Concepts</h4>
-                <ul class="space-y-2 text-sm text-slate-700 leading-relaxed">
-                  ${curMod.key_concepts.map(c => `<li class="p-3 rounded-xl bg-slate-50 border border-slate-100">${esc(c).replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-900">$1</strong>')}</li>`).join('')}
+              <details class="v41-neo-sec rounded-xl border border-slate-200 bg-slate-50/60" open>
+                <summary class="px-4 py-3 font-extrabold text-xs sm:text-sm text-slate-900 uppercase tracking-wider cursor-pointer select-none min-h-[44px] flex items-center justify-between">
+                  <span>Registrar-Level Core Concepts (${curMod.key_concepts.length})</span>
+                  <span class="text-teal-700 text-xs">▾</span>
+                </summary>
+                <ul class="p-3 pt-1 space-y-2 text-sm text-slate-700 leading-relaxed">
+                  ${curMod.key_concepts.map(c => `<li class="p-3 rounded-xl bg-white border border-slate-200">${esc(c).replace(/\*\*([^*]+)\*\*/g, '<strong class="text-slate-900">$1</strong>')}</li>`).join('')}
                 </ul>
-              </div>
+              </details>
 
-              <div class="p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2">
-                <h4 class="font-extrabold text-xs uppercase tracking-wider text-teal-900">Systematic Image Reading Checklist</h4>
-                <ol class="list-decimal list-inside space-y-1 text-xs text-teal-950 font-medium">
+              <details class="v41-neo-sec rounded-xl bg-teal-50/70 border border-teal-200">
+                <summary class="px-4 py-3 font-extrabold text-xs uppercase tracking-wider text-teal-900 cursor-pointer select-none min-h-[44px] flex items-center justify-between">
+                  <span>Systematic Image Reading Checklist (${curMod.systematic_checklist.length} steps)</span>
+                  <span class="text-teal-700 text-xs">▾</span>
+                </summary>
+                <ol class="px-4 pb-4 pt-1 list-decimal list-inside space-y-1 text-xs text-teal-950 font-medium">
                   ${curMod.systematic_checklist.map(s => `<li>${esc(s)}</li>`).join('')}
                 </ol>
-              </div>
+              </details>
 
               ${curMod.comparison_table ? `
                 <div class="space-y-2">
@@ -11069,6 +11286,7 @@ create policy "Users manage own progress only"
       else if (currentView === 'bedside-scores') root.innerHTML = (window.BEDSIDE_SCORES_MODULE ? window.BEDSIDE_SCORES_MODULE.renderView() : '');
       else if (currentView === 'biostats-ebm') root.innerHTML = (window.BIOSTATS_EBM_MODULE ? window.BIOSTATS_EBM_MODULE.renderView() : '');
       else if (currentView === 'mindmap') root.innerHTML = (window.MINDMAP_MODULE ? window.MINDMAP_MODULE.renderView() : '');
+      else if (currentView === 'phc-paeds-2024') root.innerHTML = (window.PHC_PAEDS_MODULE ? window.PHC_PAEDS_MODULE.renderView() : '');
       else if (currentView === 'wits-mmed') {
         if (window.WITS_MMED_MODULE && typeof window.WITS_MMED_MODULE.renderView === 'function') {
           root.innerHTML = window.WITS_MMED_MODULE.renderView();

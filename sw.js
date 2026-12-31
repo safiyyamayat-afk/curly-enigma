@@ -1,5 +1,5 @@
-/* Mayat Study Hub v40.3 — Local-First PWA Service Worker */
-const CACHE_VERSION = 'mayat-hub-v40.3';
+/* Mayat Study Hub v41.4 — Local-First PWA Service Worker */
+const CACHE_VERSION = 'mayat-hub-v41.7';
 
 const CORE_PRECACHE = [
   './',
@@ -14,7 +14,7 @@ const CORE_PRECACHE = [
   './assets/css/wits-mmed.css?v=40.2',
   './assets/css/ux-v33.css?v=40.2',
   './assets/css/nav-v362.css?v=40.2',
-  './assets/css/tokens.css?v=40.2',
+  './assets/css/tokens.css?v=41.7',
   './assets/vendor/tailwind.min.js',
   './assets/vendor/chart.umd.min.js',
   './assets/vendor/lucide.min.js',
@@ -35,13 +35,15 @@ const CORE_PRECACHE = [
   './assets/data/hub-neonatology-v30.js?v=40.2',
   './assets/js/neonatal-module.js?v=40.2',
   './assets/js/fluids-dka-module.js?v=40.2',
-  './assets/js/growth-bp-module.js?v=40.2',
+  './assets/js/growth-bp-module.js?v=41.3',
   './assets/js/road-to-health-module.js?v=40.2',
   './assets/js/hiv-tb-module.js?v=40.2',
   './assets/data/hub-apls.js?v=40.2',
   './assets/js/apls-module.js?v=40.2',
   './assets/data/hub-stg-eml.js?v=40.2',
   './assets/data/hub-phc-appendices-2026.js?v=40.2',
+  './assets/data/hub-phc-2024-paeds.js?v=41.6',
+  './assets/js/phc-paeds-2024-module.js?v=41.6',
   './assets/js/stg-module.js?v=40.2',
   './assets/data/hub-chbah-2024.js?v=40.2',
   './assets/data/hub-radiology-v35.js?v=40.2',
@@ -105,21 +107,21 @@ const CORE_PRECACHE = [
   './assets/data/hub-study-guide-v29.js?v=40.2',
   './assets/js/study-guide-engine.js?v=40.2',
   './assets/js/unified-topic-view.js?v=40.2',
-  './assets/js/smart-search-engine.js?v=40.2',
+  './assets/js/smart-search-engine.js?v=41.1',
   './assets/js/cockpit-ux.js?v=40.2',
-  './assets/js/app.js?v=40.2',
+  './assets/js/app.js?v=41.7',
   './assets/js/ux-v33-upgrade.js?v=40.2',
   './assets/js/nav-v362-pillars.js?v=40.2',
   './assets/js/bedside-analysers-v38.js?v=40.2',
-  './assets/js/cockpit-v37.js?v=40.2',
+  './assets/js/cockpit-v37.js?v=41.6',
   './assets/data/hub-curated.js',
-  './assets/data/hub-mcq-note-map.js'
+  './assets/data/hub-mcq-note-map.js?v=41.2'
 ];
 
-// v40.3: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
+// v41.4: Large study databases moved to lazy runtime/idle caching to cut initial PWA install by ~10 MB on 3G/LTE
 const LAZY_STUDY_ASSETS = [
   './assets/data/hub-db.js?v=40.2',
-  './assets/data/hub-nelson-7e.js',
+  './assets/data/hub-nelson-7e.js?v=41.7',
   './assets/data/hub-fc-paed-part2-intense.js?v=40.2'
 ];
 
@@ -177,7 +179,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-First for static images, vendored libraries, and versioned (?v=) JS/CSS/Data assets (v40.3 instant ward load)
+  // Cache-First for static images, vendored libraries, and versioned (?v=) JS/CSS/Data assets (v41.4 instant ward load)
   const isVersionedAsset = url.searchParams.has('v') && (url.pathname.includes('/assets/js/') || url.pathname.includes('/assets/css/') || url.pathname.includes('/assets/data/'));
   if (url.pathname.includes('/assets/img/') || url.pathname.includes('/assets/vendor/') || isVersionedAsset) {
     event.respondWith(

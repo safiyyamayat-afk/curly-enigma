@@ -431,7 +431,7 @@
           ${state.activeTab === 'hub' ? `
             <div class="v402-mm-picker">
               <input type="text" placeholder="Filter hub notes (e.g. DKA, Van Wyk, STG, asthma, jaundice…)" value="${esc(state.searchQuery)}" oninput="MINDMAP_MODULE.setSearch(this.value)" class="v402-mm-input" />
-              <select aria-label="Select a hub study note" onchange="MINDMAP_MODULE.selectHubNote(this.value)" class="v402-mm-select">
+              <select id="mmHubNoteSelect" aria-label="Select a hub study note" onchange="MINDMAP_MODULE.selectHubNote(this.value)" class="v402-mm-select">
                 ${filteredNotes.slice(0, 80).map(n => `<option value="${esc(n.key)}" ${n.key === state.selectedNoteKey ? 'selected' : ''}>${esc(n.title)} — ${esc(n.source)}</option>`).join('')}
               </select>
             </div>
@@ -535,7 +535,18 @@
     },
     setTab(t) { state.activeTab = (t === 'paste') ? 'paste' : 'hub'; rerender(); },
     setDisplayMode(m) { state.displayMode = (m === 'outline') ? 'outline' : 'tree'; rerender(); },
-    setSearch(q) { state.searchQuery = String(q || ''); rerender(); },
+    setSearch(q) {
+      state.searchQuery = String(q || '');
+      const sel = typeof document !== 'undefined' && document.getElementById('mmHubNoteSelect');
+      if (sel) {
+        const notes = collectHubNotes();
+        const flt = state.searchQuery.trim().toLowerCase();
+        const filtered = flt ? notes.filter(n => (n.title + ' ' + n.source).toLowerCase().includes(flt)) : notes;
+        sel.innerHTML = filtered.slice(0, 80).map(n => `<option value="${esc(n.key)}" ${n.key === state.selectedNoteKey ? 'selected' : ''}>${esc(n.title)} — ${esc(n.source)}</option>`).join('') || '<option value="">No matching hub notes</option>';
+        return;
+      }
+      rerender();
+    },
     selectHubNote(key) {
       const notes = collectHubNotes();
       const found = notes.find(n => n.key === key);

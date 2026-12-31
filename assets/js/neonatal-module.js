@@ -612,6 +612,7 @@
             <input type="text" value="${esc(ui.condFilter)}" oninput="NEONATAL_MODULE.set('condFilter', this.value)"
               placeholder="Filter conditions or type any neonatal topic..."
               class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <div id="neoCondListWrap" class="space-y-2">
             ${flt && list.length === 0 ? `
               <button type="button" onclick="NEONATAL_MODULE.generateAndOpen('${esc(ui.condFilter).replace(/'/g, "\\'")}')"
                 class="w-full px-3 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800">
@@ -624,6 +625,7 @@
                   <div class="text-xs font-extrabold leading-snug">${esc(c.title)}</div>
                   <div class="text-[10px] mt-0.5 ${active && active.id === c.id ? 'text-teal-100' : 'text-slate-500'}">${esc(c.stgRef)} • ${esc(c.category)}</div>
                 </button>`).join('')}
+            </div>
             </div>
           </div>
         </div>
@@ -786,12 +788,12 @@
         <!-- Searchable SA STG Neonatal Formulary -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-black text-slate-900">SA STG Stratified Neonatal Drug Formulary (${drugs.length} drugs)</h3>
+            <h3 id="neoDrugHeading" class="text-sm font-black text-slate-900">SA STG Stratified Neonatal Drug Formulary (${drugs.length} drugs)</h3>
             <input type="text" value="${esc(ui.drugFilter)}" oninput="NEONATAL_MODULE.set('drugFilter', this.value)"
               placeholder="Search neonatal drug (e.g. ampicillin, gentamicin, caffeine, morphine)..."
               class="w-full sm:w-80 px-3 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
           </div>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div id="neoDrugGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3">
             ${drugs.map(d => `
               <div class="rounded-xl border border-slate-200 p-3.5 bg-slate-50/60 space-y-1.5">
                 <div class="flex items-start justify-between gap-2">
@@ -1352,7 +1354,34 @@
       if (LEGACY_CALC_TABS.has(t)) this.openCalc(t);
       else { ui.section = t; rerender(); }
     },
-    set(k, v) { ui[k] = v; rerender(); },
+    set(k, v) {
+      ui[k] = v;
+      if (k === 'condFilter' && typeof document !== 'undefined') {
+        const box = document.getElementById('neoCondListWrap');
+        if (box) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderConditionsSection();
+          const fresh = tmp.querySelector('#neoCondListWrap');
+          if (fresh) { box.innerHTML = fresh.innerHTML; return; }
+        }
+      }
+      if (k === 'drugFilter' && typeof document !== 'undefined') {
+        const grid = document.getElementById('neoDrugGrid');
+        const head = document.getElementById('neoDrugHeading');
+        if (grid) {
+          const tmp = document.createElement('div');
+          tmp.innerHTML = renderFormularySection();
+          const freshGrid = tmp.querySelector('#neoDrugGrid');
+          const freshHead = tmp.querySelector('#neoDrugHeading');
+          if (freshGrid) {
+            grid.innerHTML = freshGrid.innerHTML;
+            if (head && freshHead) head.textContent = freshHead.textContent;
+            return;
+          }
+        }
+      }
+      rerender();
+    },
     setNested(objKey, fieldKey, val) { if (ui[objKey]) ui[objKey][fieldKey] = Number(val) || 0; rerender(); },
     toggleRecall(k) { ui.revealedRecall[k] = !ui.revealedRecall[k]; rerender(); },
     generateAndOpen(q) { generateNeonatalEntry(q); rerender(); },

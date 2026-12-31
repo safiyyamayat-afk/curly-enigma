@@ -1,5 +1,5 @@
 /* ============================================================================
- * Mayat Study Hub v40.3 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
+ * Mayat Study Hub v41.0 — Calm Clinical Cockpit (5-Tab Mobile-First Architecture)
  *   Tabs: Ward | Calcs | How To | Study | MCQs
  *   • Slim Header (App mark + Sun/Moon Dark Mode toggle + Global Search ⌘K)
  *   • Persistent Collapsible Active Patient Bar (localStorage + dynamic Calcs sync)
@@ -13,6 +13,8 @@
 
   const ACTIVE_PT_KEY = 'mayat_active_patient_v37';
   const RESUME_STUDY_KEY = 'mayat_study_resume_v37';
+  const REFLECTIONS_KEY = 'mayat_study_reflections_v41';
+  function announceLive(msg) { const el = document.getElementById('v41AriaLive'); if (el) { el.textContent = ''; setTimeout(() => { el.textContent = String(msg || ''); }, 30); } }
 
   const TABS = [
     {
@@ -41,7 +43,7 @@
         { view: 'dosing-calculator', subKey: 'converter', label: 'Stock Converter', desc: 'Syrup & vial mL' },
         { view: 'fluids-dka', subKey: 'dka', label: 'Fluids & DKA', desc: '2-Bag · electrolytes' },
         { view: 'fluids-dka', subKey: 'sam', label: 'SAM (Malnutrition)', desc: '15 mL/kg SAM lock' },
-        { view: 'abg-analyser', label: '6. ABG Analyser (Snap)', desc: 'Printout OCR · Winters’' },
+        { view: 'abg-analyser', label: 'ABG Analyser (Snap)', desc: 'Printout OCR · Winters’' },
         { view: 'blood-gas', label: 'Blood Gas Lab', desc: 'Anion gap · 7-step ABG' },
         { view: 'iv-clash-guard', label: 'IV Y-Site Clash Guard', desc: 'Compatibility & PK' },
         { view: 'neonatal-workbench', label: 'NICU Calcs', desc: 'GIR · bili · fluids' },
@@ -55,7 +57,8 @@
         { view: 'abx-stewardship', label: 'Empiric Sepsis & Abx', desc: 'SA STG sepsis doses' },
         { view: 'specialty-emergencies', label: 'Haem-Onc / Endo / BSA', desc: 'BSA · TLS · endocrine' },
         { view: 'paed-protocols', label: 'Burns (Parkland) & Pain', desc: 'Parkland · sedation' },
-        { view: 'trajectory-engine', label: 'Trajectory (Δ T1→T2)', desc: 'Serial clinical trend' }
+        { view: 'trajectory-engine', label: 'Trajectory (Δ T1→T2)', desc: 'Serial clinical trend' },
+        { view: 'palf-guide', label: 'PALF (Acute Liver Failure)', desc: 'INR · NH3 · transplant criteria' }
       ]
     },
     {
@@ -68,10 +71,13 @@
         { view: 'howto-hub', label: 'How To Hub', desc: 'All practical checklists' },
         { view: 'clinical-skills', label: 'Examine a Patient', desc: 'Talley & Dangor skills' },
         { view: 'ecg', label: 'ECGs', desc: 'Paediatric rhythm & QTc' },
-        { view: 'neonatal-imaging', label: 'CXRs & Imaging', desc: '17 imaging chapters' },
-        { view: 'procedures', label: '50 Procedures', desc: 'LP · UVC · IO steps' },
+        { view: 'procedures', subKey: 'bedside-procedures', label: '50 Procedures', desc: 'LP · UVC · IO · ICD · full book' },
+        { view: 'procedures', subKey: 'xrays', label: 'Paediatric Chest X-Rays (CXR)', desc: 'Systematic CXR · TB · CHD · lines' },
+        { view: 'procedures', subKey: 'cranial-ultrasound', label: 'Neonatal Cranial Ultrasound', desc: 'CUS windows · IVH · RI calc' },
+        { view: 'procedures', subKey: 'echocardiography', label: 'Echocardiography', desc: 'Windows · views · CHD echo' },
+        { view: 'neonatal-imaging', label: 'Neonatal Imaging (17 Ch)', desc: 'Riccabona 10 collapsible modules' },
         { view: 'apls', label: 'APLS (7th Ed)', desc: '35 emergency algorithms' },
-        { view: 'abg-analyser', label: '6. ABG Analyser', desc: 'Printout upload · Winters’' },
+        { view: 'abg-analyser', label: 'ABG Analyser (Snap)', desc: 'Printout upload · Winters’' },
         { view: 'cxr-snap', label: 'CXR Snap Reader', desc: 'Isolated CXR checklist' },
         { view: 'ecg-snap', label: 'ECG Snap Reader', desc: 'Isolated age-based ECG' },
         { view: 'sound-lab', label: 'Sound Lab', desc: 'Heart & lung sounds' }
@@ -88,9 +94,12 @@
         { view: 'stg-eml', label: 'SA STG & PHC Apps', desc: 'Jul 2026 · 435 sec' },
         { view: 'library', subKey: 'core', label: 'Clinical Notes / Core Library', desc: 'Registrar study notes' },
         { view: 'vanwyk-hub', label: 'Dr van Wyk’s Clinical Notes', desc: 'Wits DKA & endocrine teaching' },
-        { view: 'ref-library', label: 'All 133 Uploaded Books', desc: 'Master PDF library' },
+        { view: 'phc-paeds-2024', label: 'PHC Paeds 2024', desc: 'Bites · skin · ENT · primary care' },
         { view: 'chbah-2024', label: 'Bara (CHBAH) 2024', desc: 'Hospital protocols' },
-        { view: 'nelson-7e', label: 'Nelson’s Essentials', desc: '26 study sections' },
+        { view: 'nelson-7e', label: 'Nelson’s Essentials (8th Ed)', desc: '26 sections · 204 ch · 2019' },
+        { view: 'mindmap', label: 'Visual Mind Maps', desc: 'Any note → interactive map' },
+        { view: 'flashcards', label: 'Flashcards & SRS', desc: 'Spaced repetition · OSCE' },
+        { view: 'ref-library', label: 'Master Reference Library', desc: 'All indexed books & PDFs' },
         { view: 'wits-mmed', label: 'Wits MMed Research', desc: 'Protocol · biostats · HREC' }
       ]
     },
@@ -100,7 +109,12 @@
       selectorTitle: 'MCQ Bank',
       defaultView: 'mcq-bank',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
-      pills: []
+      pills: [
+        { view: 'mcq-bank', label: 'MCQ Bank & Practice', desc: 'Filter by system · rationale' },
+        { view: 'mock-exam', label: 'Timed Mock Exam', desc: 'FC Paed SA exam simulation' },
+        { view: 'flashcards', label: 'Flashcards & Spaced Recall', desc: 'Active recall · SRS review' },
+        { view: 'nelson-7e', label: 'Nelson 8e Section Quizzes', desc: '130 chapter-linked MCQs' }
+      ]
     }
   ];
 
@@ -119,7 +133,7 @@
     'nelson-7e': 'study', 'neonatal': 'study', 'specialists': 'study', 'wits-mmed': 'study',
     'biostats-ebm': 'study', 'ddx-framework': 'study', 'high-yield': 'study', 'flashcards': 'study',
     'cases': 'study', 'osce': 'study', 'ai-tutor': 'study', 'bookmarks': 'study', 'tracker': 'study',
-    'planner': 'study', 'account': 'study', 'mindmap': 'study',
+    'planner': 'study', 'account': 'study', 'mindmap': 'study', 'phc-paeds-2024': 'study',
     'mcq-bank': 'mcqs', 'quizzes': 'mcqs', 'mock-exam': 'mcqs'
   };
 
@@ -129,6 +143,9 @@
   let _sheetOpen = false;
   let _searchOpen = false;
   let _searchQuery = '';
+  let _studySegment = 'charts';
+  let _studyFilterOpen = false;
+  let _studyErrorsOpen = false;
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -171,6 +188,8 @@
       };
       writeJson(ACTIVE_PT_KEY, clean);
       this.syncToCalculators(clean);
+      renderSlimHeader();
+      renderSlimHeader();
       renderPatientBar();
       if (window.HUB && typeof window.HUB.renderCurrentView === 'function' && VIEW_TO_TAB[_activeView] === 'calcs') {
         try { window.HUB.renderCurrentView(); } catch (e) {}
@@ -189,6 +208,7 @@
       if (window.CRASH_CARD_MODULE && typeof window.CRASH_CARD_MODULE.setWeight === 'function') {
         try { window.CRASH_CARD_MODULE.setWeight(''); } catch (e) {}
       }
+      renderSlimHeader();
       renderPatientBar();
       if (window.HUB && typeof window.HUB.renderCurrentView === 'function' && VIEW_TO_TAB[_activeView] === 'calcs') {
         try { window.HUB.renderCurrentView(); } catch (e) {}
@@ -324,7 +344,10 @@
     } else if (viewId === 'dosing-calculator' && window.DOSING_CALC && typeof window.DOSING_CALC.setSubTab === 'function') {
       if (subKey === 'converter') window.DOSING_CALC.setSubTab('converter');
       else if (subKey === 'formulary') window.DOSING_CALC.setSubTab('formulary');
-    } else if (viewId === 'growth-bp' && window.GROWTH_BP_MODULE && typeof window.GROWTH_BP_MODULE.setTab === 'function') {
+    } else if (viewId === 'procedures' && subKey && window.HUB && typeof window.HUB.setProcMod === 'function') {
+      try { window.HUB.setProcMod(subKey); } catch (e) {}
+    }
+    if (viewId === 'growth-bp' && window.GROWTH_BP_MODULE && typeof window.GROWTH_BP_MODULE.setTab === 'function') {
       if (subKey === 'growth' || subKey === 'bp' || subKey === 'renal') {
         window.GROWTH_BP_MODULE.setTab(subKey);
       }
@@ -361,7 +384,13 @@
       main.prepend(hdr);
     }
     const activeTab = VIEW_TO_TAB[_activeView] || 'study';
+    const isStudyHome = _activeView === 'study-hub';
     const dark = isDark();
+    const pt = ActivePatient.get();
+    const hasPt = ActivePatient.hasData(pt);
+    const ptChipText = hasPt
+      ? [pt.weightKg ? `${pt.weightKg} kg` : '', pt.bed ? (/^bed/i.test(pt.bed) ? pt.bed : `Bed ${pt.bed}`) : '', pt.age || ''].filter(Boolean).slice(0, 2).join(' · ') || 'Active Pt'
+      : '+ Set Patient';
     const sunSvg = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>';
     const moonSvg = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
     const searchSvg = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
@@ -373,12 +402,13 @@
       </button>
       <nav class="v37-desktop-tabs" aria-label="Primary 5-Tab Navigation">
         ${TABS.map(t => `
-          <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-dtab ${activeTab === t.id ? 'active' : ''}">${esc(t.label)}</button>
+          <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-dtab ${activeTab === t.id ? 'active' : ''}" ${t.id === activeTab ? 'aria-current="page"' : ''}>${esc(t.label)}</button>
         `).join('')}
       </nav>
       <div class="v37-header-actions">
+        ${isStudyHome ? `<button type="button" class="v415-hdr-pt-chip ${hasPt ? 'has-pt' : ''}" onclick="COCKPIT_V37.openPatientSheet()" aria-label="Set or edit active patient">${esc(ptChipText)}</button>` : ''}
         <button type="button" class="v37-icon-btn" onclick="COCKPIT_V37.toggleTheme()" aria-label="Toggle dark mode" title="Toggle Light / Dark Mode">${dark ? sunSvg : moonSvg}</button>
-        <button type="button" class="v37-icon-btn" onclick="COCKPIT_V37.openSearch()" aria-label="Global Search" title="Search across all calculators, notes, uploads & MCQs (⌘K)">${searchSvg}</button>
+        ${!isStudyHome ? `<button type="button" class="v37-icon-btn" onclick="COCKPIT_V37.openSearch()" aria-label="Global Search" title="Search across all calculators, notes, uploads & MCQs (⌘K)">${searchSvg}</button>` : ''}
       </div>
     `;
   }
@@ -399,6 +429,11 @@
       bar.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPatientSheet(); } };
       hdr.insertAdjacentElement('afterend', bar);
     }
+    if (_activeView === 'study-hub') {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'flex';
     const pt = ActivePatient.get();
     const active = ActivePatient.hasData(pt);
     bar.innerHTML = `
@@ -424,7 +459,7 @@
     }
     const activeTabId = VIEW_TO_TAB[_activeView] || 'study';
     const tab = TABS.find(t => t.id === activeTabId);
-    if (!tab || !tab.pills || !tab.pills.length) {
+    if (_activeView === 'study-hub' || !tab || !tab.pills || !tab.pills.length) {
       wrap.style.display = 'none';
       wrap.innerHTML = '';
       return;
@@ -470,7 +505,7 @@
     }
     const activeTab = VIEW_TO_TAB[_activeView] || 'study';
     nav.innerHTML = TABS.map(t => `
-      <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-btab ${activeTab === t.id ? 'active' : ''}" aria-label="${esc(t.label)}">
+      <button type="button" onclick="COCKPIT_V37.openTab('${t.id}')" class="v37-btab ${activeTab === t.id ? 'active' : ''}" aria-label="${esc(t.label)}" ${t.id === activeTab ? 'aria-current="page"' : ''}>
         ${t.icon}
         <span>${esc(t.label)}</span>
         <span class="v37-btab-ind"></span>
@@ -651,8 +686,8 @@
         title: '3. Chest X-Rays (CXRs)',
         sub: 'Systematic paediatric CXR reading: projection, tubes/lines, thymic sail sign, CTR, infiltrates, TB & RDS/MAS/TTN.',
         actions: [
-          { label: 'CXR Snap Reader (Isolated)', desc: 'Upload CXR · RDS/MAS/TTN', view: 'cxr-snap' },
-          { label: 'Neonatal & Paediatric CXR Atlas', desc: '17-chapter imaging atlas', view: 'neonatal-imaging' }
+          { label: 'Paediatric Chest X-Rays (CXR)', desc: 'Systematic CXR · TB · CHD · lines', view: 'procedures', subKey: 'xrays' },
+          { label: 'CXR Snap Reader (Isolated)', desc: 'Upload CXR · RDS/MAS/TTN', view: 'cxr-snap' }
         ],
         pearls: [
           'Check rotation (medial clavicles equidistant) and inspiration (≥6 anterior ribs) before calling cardiomegaly.',
@@ -660,21 +695,34 @@
         ]
       },
       {
-        title: '4. Imaging (Ultrasound, CT & MRI)',
-        sub: 'Cranial ultrasound (IVH/PVL), abdominal US (intussusception, pyloric stenosis), renal/VCUG, and neuroimaging cues.',
+        title: '4. Echocardiography',
+        sub: 'Paediatric & neonatal bedside echo windows (subcostal, PLAX, PSAX, apical 4-chamber, suprasternal), CHD screening & PDA/PPHN assessment.',
         actions: [
-          { label: '17-Chapter Imaging Guide', desc: 'CUS · abdominal · neuro', view: 'neonatal-imaging' },
-          { label: 'Growth & OFC Detective', desc: 'Head circumference trends', view: 'growth-detective' }
+          { label: 'Paediatric & Neonatal Echocardiography', desc: 'Windows · views · CHD & PPHN guide', view: 'procedures', subKey: 'echocardiography' }
         ],
         pearls: [
-          'Prioritise radiation-free ultrasound first in children (intussusception target sign, pyloric muscle >3 mm / length >15 mm).'
+          'Always begin with subcostal views in neonates/infants to establish abdominal situs, IVC/aorta position, and atrial septum.',
+          'Document ductal shunting direction (L→R vs bidirectional vs R→L) and tricuspid regurgitation jet to estimate RVSP/PPHN.'
         ]
       },
       {
-        title: '5. 50 Procedures & APLS (7th Ed)',
+        title: '5. Cranial Ultrasound & Neonatal Imaging',
+        sub: 'Neonatal cranial ultrasound (IVH/PVL & ACA RI calculator), 17-chapter neonatal imaging guide, and head circumference detective.',
+        actions: [
+          { label: 'Neonatal Cranial Ultrasound (CUS)', desc: 'CUS windows · IVH grading · RI calc', view: 'procedures', subKey: 'cranial-ultrasound' },
+          { label: 'Neonatal Imaging (17-Chapter Guide)', desc: 'Riccabona 10 collapsible modules', view: 'neonatal-imaging' },
+          { label: 'Growth & OFC Detective', desc: 'Head circumference trends', view: 'growth-detective' }
+        ],
+        pearls: [
+          'Prioritise radiation-free ultrasound first in children (intussusception target sign, pyloric muscle >3 mm / length >15 mm).',
+          'In preterm neonates, combine anterior fontanelle sector/linear views with the mastoid window to visualise posterior fossa haemorrhage.'
+        ]
+      },
+      {
+        title: '6. 50 Procedures & APLS (7th Ed)',
         sub: 'Step-by-step procedural checklists (LP, UVC/UAC, IO, chest drain, intubation) and 35 APLS 7e emergency algorithms.',
         actions: [
-          { label: '50 Paediatric & Neonatal Procedures', desc: 'LP · UVC/UAC · ICD · IO', view: 'procedures' },
+          { label: '50 Paediatric & Neonatal Procedures', desc: 'Clean inline-expandable list · LP · UVC · IO · ICD', view: 'procedures', subKey: 'bedside-procedures' },
           { label: 'APLS (7th Ed) — 35 Algorithms', desc: 'Resus · choking · anaphylaxis', view: 'apls' }
         ],
         pearls: [
@@ -682,7 +730,7 @@
         ]
       },
       {
-        title: '6. ABG Analyser',
+        title: '7. ABG Analyser',
         sub: 'Upload ABG thermal printout or enter values manually for HAGMA/NAGMA, Winters’ compensation & SA NDoH STG/PICU recipe.',
         actions: [
           { label: 'Open ABG Analyser (Isolated)', desc: 'Printout upload · Winters’ · STG recipe', view: 'abg-analyser' },
@@ -709,35 +757,28 @@
             </div>
             <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
               ${sec.actions.map(a => `
-                <button type="button" onclick="COCKPIT_V37.openView('${a.view}')"
+                <button type="button" onclick="${a.subKey ? `COCKPIT_V37.openPill('${a.view}', '${a.subKey}')` : `COCKPIT_V37.openView('${a.view}')`}"
                   style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-app);text-align:left;cursor:pointer;gap:10px;">
                   <div class="v40-min0">
                     <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(a.label)}</div>
                     <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(a.desc)}</div>
                   </div>
-                  <span style="font-size:0.88rem;font-weight:800;color:var(--accent-text);flex-shrink:0;">→</span>
+                  <span style="font-size:0.85rem;font-weight:800;color:var(--accent-text);flex-shrink:0;">→</span>
                 </button>
               `).join('')}
             </div>
-            <div style="margin-top:10px;border-top:1px solid var(--border-subtle);padding-top:8px;">
-              <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false"
-                style="display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:6px 4px;background:transparent;border:none;cursor:pointer;font-size:0.76rem;font-weight:700;color:var(--accent-text);">
-                <span>Show bedside pearls</span>
-                <span data-chev="1">▾</span>
-              </button>
-              <div class="hidden" style="padding:4px 4px 2px;">
-                <ul class="list-disc pl-5 space-y-1 text-xs" style="color:var(--text-secondary);">
-                  ${sec.pearls.map(p => `<li>${esc(p)}</li>`).join('')}
-                </ul>
+            <details class="v37-disclosure" style="margin:12px -16px -16px;">
+              <summary>Show bedside pearls ⌄</summary>
+              <div class="v37-disclosure-body space-y-1.5">
+                ${sec.pearls.map(p => `<div>• ${esc(p)}</div>`).join('')}
               </div>
-            </div>
+            </details>
           </div>
         `).join('')}
       </div>
     `;
   }
 
-  // ---- Dedicated Dr van Wyk's Clinical Notes & Wits Teaching View (Separate from Wits MMed) ----
   function renderVanWykHub() {
     const refEntries = ((window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [])
       .filter(e => /wyk|rmmch|dka|insulin/i.test((e.title || '') + ' ' + (e.filename || '') + ' ' + (e.author || '')));
@@ -776,7 +817,7 @@
           </div>
           <div class="divide-y" style="border-color:var(--border-subtle);">
             ${dbNotes.map(n => `
-              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+              <button type="button" onclick="if(window.HUB && window.HUB.openMappedResource){window.HUB.openMappedResource('library','endocrinology','${esc(n.id)}',0);}else{COCKPIT_V37.openView('library');}" class="v37-row w-full text-left v40-btn-plain-bottom" >
                 <div class="v40-min0">
                   <div style="font-size:0.86rem;font-weight:700;color:var(--text-primary);">${esc(n.title)}</div>
                   <div class="v40-muted-sm">${esc(n.specialty_id || 'Endocrinology & DKA')}</div>
@@ -793,7 +834,7 @@
           </div>
           <div class="divide-y" style="border-color:var(--border-subtle);">
             ${refEntries.map(r => `
-              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+              <button type="button" onclick="COCKPIT_V37.openView('ref-library')" class="v37-row w-full text-left v40-btn-plain-bottom" >
                 <div class="v40-min0">
                   <div style="font-size:0.85rem;font-weight:700;color:var(--text-primary);">${esc(r.title || r.filename)}</div>
                   <div style="font-size:0.74rem;color:var(--text-secondary);">${esc(r.filename || '')}</div>
@@ -1080,7 +1121,7 @@
         <div style="font-size:0.68rem;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--accent-text);margin-bottom:4px;">${esc(g.title)} (${g.items.length})</div>
         <div class="v37-card">
           ${g.items.slice(0, 5).map((it, idx) => `
-            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left" class="v40-btn-plain-bottom">
+            <button type="button" onclick="COCKPIT_V37.runSearchHit('${g.key}', ${idx})" class="v37-row w-full text-left v40-btn-plain-bottom" >
               <div class="v40-min0">
                 <div style="font-size:0.83rem;font-weight:700;color:var(--text-primary);">${esc(it.title)}</div>
                 <div style="font-size:0.73rem;color:var(--text-secondary);">${esc(it.subtitle || '')}</div>
@@ -1093,151 +1134,450 @@
     `).join('');
   }
 
-  // ---- Dedicated STUDY Tab (Exact Order: 1. Hero Search + Resume, 2. Must-Knows & Charts Grid, 3. Core Library & All 133 Uploads, 4. Wits MMed Research LAST) ----
-  function renderStudyHub() {
-    const resume = readJson(RESUME_STUDY_KEY, null);
-    const refCount = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) ? window.HUB_REF_LIBRARY.entries.length : 133;
+  // ---- Dedicated STUDY Tab (v41.5 Clean Mobile Redesign — Zero Scroll Fatigue, 100% Feature Parity) ----
+  function setStudySegment(seg) {
+    if (seg !== 'charts' && seg !== 'library' && seg !== 'mmed') return;
+    _studySegment = seg;
+    if (_activeView === 'study-hub') {
+      const root = document.getElementById('viewRoot');
+      if (root) root.innerHTML = renderStudyHub();
+    }
+  }
 
-    const mustKnowCards = [
-      { title: 'APLS (Emergency Algorithms)', sub: '35 structured algorithms & resus', featured: true, action: "COCKPIT_V37.openView('apls')" },
-      { title: 'Neurodevelopment Chart', sub: '0–60 mo milestones & red flags', action: "COCKPIT_V37.openChartModal('neurodev')" },
-      { title: 'Normal Vitals by Age', sub: 'APLS 7e HR · RR · SBP · ETT', action: "COCKPIT_V37.openChartModal('vitals')" },
-      { title: 'Growth / RTHB & Z-Scores', sub: 'WHO Z-scores · MUAC · RTHB', action: "COCKPIT_V37.openView('road-to-health')" },
-      { title: 'BP Centiles Chart', sub: 'Paediatric BP by age & height', action: "COCKPIT_V37.openPill('growth-bp', 'bp')" },
-      { title: 'Phototherapy & Jaundice', sub: 'Gestation TSB thresholds', action: "COCKPIT_V37.openChartModal('jaundice')" },
-      { title: 'SA EPI Vaccination', sub: 'Birth to 12y NDoH schedule', action: "COCKPIT_V37.openChartModal('epi')" },
-      { title: 'HIV & TB Weight-Bands', sub: 'SA 2026 ART & TB tables', action: "COCKPIT_V37.openView('hiv-tb')" },
-      { title: 'Fluids, DKA & SAM Table', sub: '4-2-1 · SAM 15 mL/kg · K⁺', action: "COCKPIT_V37.openChartModal('fluids')" },
-      { title: 'GCS, AVPU & Thomson', sub: 'Coma, HIE, PRAM & Westley', action: "COCKPIT_V37.openChartModal('scores')" },
-      { title: 'ECG Age Intervals', sub: 'Park’s HR · PR · QRS · QTc', action: "COCKPIT_V37.openChartModal('ecg')" },
-      { title: 'Blood Gas & Acid-Base', sub: 'Winter’s · AG · Corr Na⁺', action: "COCKPIT_V37.openChartModal('bloodgas')" }
+  function toggleStudyFilter() {
+    _studyFilterOpen = !_studyFilterOpen;
+    const panel = document.getElementById('v415StudySectionsDrawer');
+    const btn = document.getElementById('v415StudyFilterBtn');
+    if (panel) panel.classList.toggle('hidden', !_studyFilterOpen);
+    if (btn) {
+      btn.classList.toggle('active', _studyFilterOpen);
+      btn.setAttribute('aria-expanded', _studyFilterOpen ? 'true' : 'false');
+    }
+  }
+
+  function toggleStudyErrors() {
+    _studyErrorsOpen = !_studyErrorsOpen;
+    const panel = document.getElementById('v415ErrorsDrawer');
+    const tile = document.getElementById('v415ErrorsTile');
+    if (panel) panel.classList.toggle('hidden', !_studyErrorsOpen);
+    if (tile) {
+      tile.classList.toggle('is-open', _studyErrorsOpen);
+      tile.setAttribute('aria-expanded', _studyErrorsOpen ? 'true' : 'false');
+    }
+  }
+
+  function miniRingSvg(pct) {
+    const r = 8;
+    const c = 2 * Math.PI * r;
+    const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+    const offset = c - (clamped / 100) * c;
+    return `<svg class="v415-ring" viewBox="0 0 20 20" aria-hidden="true"><circle class="v415-ring-track" cx="10" cy="10" r="${r}"/><circle class="v415-ring-fill" cx="10" cy="10" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}"/></svg>`;
+  }
+
+  function renderStudyHub() {
+    const resume = readJson(RESUME_STUDY_KEY, null) || { view: 'stg-eml', label: 'STG & EML' };
+    const refCount = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) ? window.HUB_REF_LIBRARY.entries.length : 133;
+    const nTotal = (window.HUB_NELSON_8E && window.HUB_NELSON_8E.meta && window.HUB_NELSON_8E.meta.chaptersCount) ? window.HUB_NELSON_8E.meta.chaptersCount : 204;
+
+    const nStudied = readJson('mayat_nelson_studied_v12_8', {});
+    const nStudiedCnt = Object.keys(nStudied).filter(k => nStudied[k]).length;
+    const nQuiz = readJson('mayat_nelson_quiz_v12_6', {});
+    const nQuizAns = Object.keys(nQuiz).length;
+    const neoDone = readJson('mayat_neo_done_v1', {});
+    const neoCnt = Object.keys(neoDone).filter(k => neoDone[k]).length;
+    const reflections = readJson(REFLECTIONS_KEY, []);
+
+    const nPct = Math.round((nStudiedCnt / nTotal) * 100);
+    const qPct = Math.round((nQuizAns / 130) * 100);
+    const neoPct = Math.min(100, Math.round((neoCnt / 20) * 100));
+    const errPct = Math.min(100, reflections.length * 10);
+
+    const studyTabObj = TABS.find(t => t.id === 'study');
+    const studyPills = (studyTabObj && studyTabObj.pills) || [];
+
+    // Crisp 18px teal line icons
+    const ic = {
+      search: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+      sliders: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="var(--bg-surface)"/><circle cx="15" cy="17" r="2.2" fill="var(--bg-surface)"/></svg>',
+      bookmark: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>',
+      loop: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent-text)" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>',
+      mcq: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+      srs: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="4" width="12" height="14" rx="2"/><path d="M4 8v10a2 2 0 0 0 2 2h10"/></svg>',
+      pulse: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="2 12 6 12 9 4 14 20 17 12 22 12"/></svg>',
+      brain: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 2a3.5 3.5 0 0 0-3.2 4.9A3.5 3.5 0 0 0 4 10.5 3.5 3.5 0 0 0 6.5 14a3.5 3.5 0 0 0 5.5 2.8V2z"/><path d="M14.5 2a3.5 3.5 0 0 1 3.2 4.9A3.5 3.5 0 0 1 20 10.5a3.5 3.5 0 0 1-2.5 3.5 3.5 3.5 0 0 1-5.5 2.8V2z"/></svg>',
+      vitals: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="2 12 6 12 9 5 14 19 17 12 22 12"/></svg>',
+      growth: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 16c3-1 6-4 10-10"/></svg>',
+      bp: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><circle cx="12" cy="12" r="1.5"/></svg>',
+      sun: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2"/></svg>',
+      syringe: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2l4 4"/><path d="M17 7l3-3"/><path d="M19 9L8.7 19.3a1 1 0 0 1-.7.3H4v-4a1 1 0 0 1 .3-.7L15 5"/><path d="M9 11l4 4"/></svg>',
+      shield: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+      drop: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>',
+      eye: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+      flask: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6m-5 0v6l-4.5 9A2 2 0 0 0 7.3 21h9.4a2 2 0 0 0 1.8-3L14 9V3"/></svg>',
+      book: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+      stethoscope: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1"/><path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>',
+      map: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="20" cy="18" r="2"/><line x1="6" y1="7" x2="9.5" y2="10"/><line x1="18" y1="7" x2="14.5" y2="10"/><line x1="18" y1="17" x2="14.5" y2="14"/></svg>',
+      list: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>',
+      grad: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+      chart: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+      check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>'
+    };
+
+    const chartCards = [
+      { title: 'Neurodevelopment', sub: 'Milestones & reflexes', icon: ic.brain, action: "COCKPIT_V37.openChartModal('neurodev')" },
+      { title: 'Normal Vitals', sub: 'Paediatric references', icon: ic.vitals, action: "COCKPIT_V37.openChartModal('vitals')" },
+      { title: 'Growth & Z-Scores', sub: 'WHO percentiles & RTHB', icon: ic.growth, action: "COCKPIT_V37.openView('road-to-health')" },
+      { title: 'BP Centiles', sub: 'Age & height thresholds', icon: ic.bp, action: "COCKPIT_V37.openPill('growth-bp', 'bp')" },
+      { title: 'Phototherapy', sub: 'Bilirubin nomograms', icon: ic.sun, action: "COCKPIT_V37.openChartModal('jaundice')" },
+      { title: 'SA EPI Vaccines', sub: 'National schedule', icon: ic.syringe, action: "COCKPIT_V37.openChartModal('epi')" },
+      { title: 'HIV & TB Bands', sub: 'SA 2026 ART & TB', icon: ic.shield, action: "COCKPIT_V37.openView('hiv-tb')" },
+      { title: 'Fluids, DKA & SAM', sub: '4-2-1 · SAM 15 mL/kg', icon: ic.drop, action: "COCKPIT_V37.openChartModal('fluids')" },
+      { title: 'GCS, AVPU & Thomson', sub: 'Coma, HIE & PRAM', icon: ic.eye, action: "COCKPIT_V37.openChartModal('scores')" },
+      { title: 'ECG Age Intervals', sub: 'Park’s HR, PR & QTc', icon: ic.vitals, action: "COCKPIT_V37.openChartModal('ecg')" },
+      { title: 'Blood Gas & ABG', sub: 'Winter’s · AG · Corr Na⁺', icon: ic.flask, action: "COCKPIT_V37.openChartModal('bloodgas')" }
     ];
 
-    return `
-      <div class="space-y-5">
-        <!-- 1. HERO SEARCH BAR + SLIM RESUME LINE -->
-        <section class="v37-hero-search-wrap" aria-label="Study Search">
-          <label for="v37StudyHeroSearch" style="display:block;font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent-text);margin-bottom:6px;">Study Search</label>
-          <input id="v37StudyHeroSearch" type="search" class="v37-hero-search-input"
-            placeholder="What do you want to study? (e.g. DKA, jaundice, asthma, ECG, milestones…)"
-            oninput="COCKPIT_V37.handleStudyHeroSearch(this.value)" />
-          <div id="v37StudyHeroResults" class="hidden"></div>
-          ${resume ? `
-            <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="min-width:0;font-size:0.78rem;color:var(--text-secondary);" class="truncate">
-                Continue where you left off: <b style="color:var(--text-primary);">${esc(resume.label)}</b>
-              </div>
-              <button type="button" class="v37-btn-ghost" style="min-height:38px;padding:4px 12px;font-size:0.76rem;flex-shrink:0;" onclick="COCKPIT_V37.openView('${esc(resume.view)}')">Resume →</button>
-            </div>
-          ` : ''}
-        </section>
+    const big4Refs = [
+      { tag: 'SA National', title: 'SA STG & EML', sub: 'Jul 2026 · PHC Apps', primary: true, action: "COCKPIT_V37.openView('stg-eml')" },
+      { tag: 'Hospital', title: 'Bara (CHBAH) 2024', sub: 'Paeds & NICU protocols', primary: false, action: "COCKPIT_V37.openView('chbah-2024')" },
+      { tag: 'Textbook', title: 'Nelson’s 8th Ed', sub: `26 sec · ${nTotal} chapters`, primary: false, action: "COCKPIT_V37.openView('nelson-7e')" },
+      { tag: 'NICU', title: 'Gomella’s Neonatology', sub: 'SA STG Ch. 19 · NICU', primary: false, action: "COCKPIT_V37.openView('neonatal-workbench')" }
+    ];
 
-        <!-- 2. QUICK-ACCESS MUST-KNOWS & CHARTS GRID -->
-        <section aria-label="Must-Knows and Charts">
-          <div style="margin-bottom:8px;">
-            <h2 style="font-size:0.95rem;font-weight:800;color:var(--text-primary);">Must-Knows &amp; Clinical Charts</h2>
-            <p style="font-size:0.76rem;color:var(--text-secondary);">One-tap high-yield algorithms, milestones, vitals, and South African reference charts.</p>
+    const libraryDirectory = [
+      { tag: 'Primary Care', title: 'PHC Paeds 2024', sub: 'Bites, skin & ENT', icon: ic.shield, action: "COCKPIT_V37.openView('phc-paeds-2024')" },
+      { tag: 'Wits Teaching', title: 'Dr van Wyk’s Notes', sub: 'DKA & endocrine', icon: ic.book, action: "COCKPIT_V37.openView('vanwyk-hub')" },
+      { tag: 'Exam & OSCE', title: 'Dangor Clinical Skills', sub: 'Bedside exam guide', icon: ic.stethoscope, action: "COCKPIT_V37.openView('clinical-skills')" },
+      { tag: 'Core Notes', title: 'Study Notes Library', sub: 'Registrar summaries', icon: ic.list, action: "COCKPIT_V37.openView('library')" },
+      { tag: 'Visual', title: 'Visual Mind Maps', sub: 'Interactive maps', icon: ic.map, action: "COCKPIT_V37.openView('mindmap')" },
+      { tag: 'Reasoning', title: 'HOD DDx Framework', sub: 'Symptom differentials', icon: ic.brain, action: "COCKPIT_V37.openView('ddx-framework')" },
+      { tag: 'Active Recall', title: 'Flashcards · OSCE', sub: 'SRS & ward stations', icon: ic.srs, action: "COCKPIT_V37.openView('flashcards')" },
+      { tag: 'Full Index', title: `Master Library (${refCount})`, sub: 'All books & PDFs', icon: ic.book, action: "COCKPIT_V37.openView('ref-library')" }
+    ];
+
+    const renderShelfBrowser = () => {
+      const entries = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [];
+      const classifyShelf = (e) => {
+        const raw = (e.category || (Array.isArray(e.topics) && e.topics[0] && e.topics[0].label) || '').toLowerCase();
+        const title = ((e.title || '') + ' ' + (e.filename || '') + ' ' + (e.author || '')).toLowerCase();
+        const txt = raw + ' ' + title;
+        if (txt.includes('apls') || txt.includes('crash') || txt.includes('etat') || txt.includes('emergency') || txt.includes('resus')) return 'Emergency, APLS & Resuscitation';
+        if (txt.includes('stg') || txt.includes('eml') || txt.includes('phc') || txt.includes('ndoh') || txt.includes('dosing')) return 'SA NDoH STG, EML & Dosing Guidelines';
+        if (txt.includes('chbah') || txt.includes('bara') || txt.includes('rmmch')) return 'CHBAH (Bara) & SA Hospital Protocols';
+        if (txt.includes('neonat') || txt.includes('nicu') || txt.includes('sono') || txt.includes('cranial') || txt.includes('gomella')) return 'Neonatology & NICU';
+        if (txt.includes('pulmon') || txt.includes('bronchio') || txt.includes('asthma') || txt.includes('ventilat') || txt.includes('picu') || txt.includes('critical care') || txt.includes('blood gas')) return 'Pulmonology, PICU & Ventilation';
+        if (txt.includes('cardio') || txt.includes('ecg') || txt.includes('parks')) return 'Cardiology & ECGs';
+        if (txt.includes('endocrin') || txt.includes('dka') || txt.includes('fluid') || txt.includes('diabet') || txt.includes('wyk')) return 'Endocrinology, Fluids & DKA';
+        if (txt.includes('hiv') || txt.includes('tb') || txt.includes('infect') || txt.includes('meningitis') || txt.includes('exanthem') || txt.includes('ebv') || txt.includes('pep')) return 'Infectious Diseases, HIV & TB';
+        if (txt.includes('gastro') || txt.includes('liver') || txt.includes('palf') || txt.includes('hepat') || txt.includes('nutrition') || txt.includes('sam')) return 'Gastroenterology, Hepatology & Nutrition';
+        if (txt.includes('neuro') || txt.includes('psych') || txt.includes('develop')) return 'Neurology, Neurodevelopment & Psychiatry';
+        if (txt.includes('exam') || txt.includes('talley') || txt.includes('dangor') || txt.includes('osce') || txt.includes('procedure') || txt.includes('approach') || txt.includes('ddx')) return 'Clinical Examination, OSCE & Procedures';
+        if (txt.includes('nelson') || txt.includes('coovadia') || txt.includes('textbook') || txt.includes('study notes') || txt.includes('mcq') || txt.includes('subspecialt') || txt.includes('nephro') || txt.includes('haemat') || txt.includes('allergy') || txt.includes('rheum') || txt.includes('ortho') || txt.includes('social') || txt.includes('biostat') || txt.includes('ambulatory')) return 'Core Textbooks, Subspecialties & Study Notes';
+        return 'General Reference & Clinical Guides';
+      };
+      const byCat = {};
+      entries.forEach(e => { const c = classifyShelf(e); (byCat[c] = byCat[c] || []).push(e); });
+      return Object.keys(byCat).sort().map(cat => `
+        <div style="border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);overflow:hidden;">
+          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2 v40-btn-plain">
+            <span style="font-weight:700;font-size:0.8rem;color:var(--text-primary);">${esc(cat)}</span>
+            <span class="tabular-num" style="font-size:0.72rem;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;flex-shrink:0;">${byCat[cat].length}</span>
+          </button>
+          <div class="hidden px-3 pb-2.5 divide-y" style="border-top:1px solid var(--border-subtle);border-color:var(--border-subtle);">
+            ${byCat[cat].map(it => {
+              const targetView = (Array.isArray(it.topics) && it.topics[0] && it.topics[0].view) ? it.topics[0].view : 'ref-library';
+              return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80 v40-btn-plain">
+                <span><b style="color:var(--text-primary);">${esc(it.title || it.filename)}</b>${it.author ? '<span style="color:var(--text-muted);"> · ' + esc(it.author) + '</span>' : ''}</span>
+                <span style="color:var(--accent-text);font-weight:700;white-space:nowrap;">Open →</span>
+              </button>`;
+            }).join('')}
           </div>
-          <div class="v37-mustknow-grid">
-            ${mustKnowCards.map(c => `
-              <button type="button" onclick="${c.action}" class="v37-mk-card ${c.featured ? 'featured' : ''}">
-                <span class="v37-mk-title">${esc(c.title)}</span>
-                <span class="v37-mk-sub">${esc(c.sub)}</span>
+        </div>
+      `).join('');
+    };
+
+    const renderTabPanel = () => {
+      if (_studySegment === 'library') {
+        return `
+          <div class="space-y-3" role="tabpanel" aria-label="Library Resources">
+            <!-- Core Big 4 Quick-Access Buttons -->
+            <div class="v415-big4-grid">
+              ${big4Refs.map(b => `
+                <button type="button" onclick="${b.action}" class="v415-big4-btn ${b.primary ? 'is-primary' : ''}">
+                  <span class="v415-big4-tag">${esc(b.tag)}</span>
+                  <div>
+                    <div class="v415-big4-title">${esc(b.title)}</div>
+                    <div class="v415-big4-sub">${esc(b.sub)}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Uniform 2-Column Directory Grid -->
+            <div class="v415-grid-2">
+              ${libraryDirectory.map(item => `
+                <button type="button" onclick="${item.action}" class="v415-chart-card">
+                  <span class="v415-card-icon">${item.icon}</span>
+                  <div class="v415-card-body">
+                    <span class="v415-cat-tag">${esc(item.tag)}</span>
+                    <div class="v415-card-title">${esc(item.title)}</div>
+                    <div class="v415-card-sub">${esc(item.sub)}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Full-Width Browse All 133 Indexed Books, Guidelines & PDFs -->
+            <div class="v415-browse-all-wrap">
+              <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="v415-browse-all-btn">
+                <span>Browse All ${refCount} Indexed Books, Guidelines &amp; PDFs</span>
+                <span data-chev="1" style="font-size:0.9rem;">▾</span>
+              </button>
+              <div class="hidden p-3 space-y-2" style="background:var(--bg-app);border-top:1px solid var(--border-subtle);">
+                ${renderShelfBrowser()}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (_studySegment === 'mmed') {
+        return `
+          <div class="space-y-3" role="tabpanel" aria-label="MMed Research">
+            <button type="button" onclick="COCKPIT_V37.openView('wits-mmed')" class="v415-apls-banner">
+              <div style="display:flex;align-items:center;gap:12px;min-width:0;position:relative;z-index:1;">
+                <span class="v415-apls-icon">${ic.grad}</span>
+                <div style="min-width:0;">
+                  <div class="v415-apls-title">Wits MMed Research Hub</div>
+                  <div class="v415-apls-sub">Protocol builder · HREC ethics · Dissertation prep</div>
+                </div>
+              </div>
+              <span style="font-size:1.1rem;font-weight:700;opacity:0.9;position:relative;z-index:1;">›</span>
+            </button>
+
+            <div class="v415-grid-2">
+              <button type="button" onclick="COCKPIT_V37.openView('biostats-ebm')" class="v415-chart-card">
+                <span class="v415-card-icon">${ic.chart}</span>
+                <div class="v415-card-body">
+                  <span class="v415-cat-tag">Biostats</span>
+                  <div class="v415-card-title">Biostatistics &amp; EBM</div>
+                  <div class="v415-card-sub">Sample size, tests &amp; NNT</div>
+                </div>
+              </button>
+              <button type="button" onclick="COCKPIT_V37.openView('wits-mmed')" class="v415-chart-card">
+                <span class="v415-card-icon">${ic.check}</span>
+                <div class="v415-card-body">
+                  <span class="v415-cat-tag">Ethics</span>
+                  <div class="v415-card-title">HREC Checklists</div>
+                  <div class="v415-card-sub">Wits HREC &amp; consent</div>
+                </div>
+              </button>
+              <button type="button" onclick="COCKPIT_V37.openView('high-yield')" class="v415-chart-card">
+                <span class="v415-card-icon">${ic.book}</span>
+                <div class="v415-card-body">
+                  <span class="v415-cat-tag">FC Paed</span>
+                  <div class="v415-card-title">Wits High-Yield</div>
+                  <div class="v415-card-sub">Exam &amp; research pearls</div>
+                </div>
+              </button>
+              <button type="button" onclick="COCKPIT_V37.openView('wits-mmed')" class="v415-chart-card">
+                <span class="v415-card-icon">${ic.list}</span>
+                <div class="v415-card-body">
+                  <span class="v415-cat-tag">Writing</span>
+                  <div class="v415-card-title">Dissertation Prep</div>
+                  <div class="v415-card-sub">Submissible manuscript</div>
+                </div>
+              </button>
+            </div>
+
+            <div class="v415-loop-card">
+              <div style="font-size:0.86rem;font-weight:800;color:var(--text-primary);">MMed Protocol Milestones</div>
+              <div class="v415-mmed-steps">
+                <div class="v415-mmed-step"><b>1. PICO Framing</b>Research question &amp; aims</div>
+                <div class="v415-mmed-step"><b>2. Lit Review</b>PubMed &amp; SA context</div>
+                <div class="v415-mmed-step"><b>3. Wits HREC</b>Ethics &amp; hospital approval</div>
+                <div class="v415-mmed-step"><b>4. REDCap</b>Data capture &amp; cleaning</div>
+                <div class="v415-mmed-step"><b>5. Biostats</b>Parametric &amp; regression</div>
+                <div class="v415-mmed-step"><b>6. Manuscript</b>Submissible paper &amp; viva</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Default Tab 1: Clinical Charts (12)
+      return `
+        <div class="space-y-3" role="tabpanel" aria-label="Clinical Charts">
+          <!-- Full-Width Dark Teal Priority Banner: APLS Emergency Algorithms -->
+          <button type="button" onclick="COCKPIT_V37.openView('apls')" class="v415-apls-banner">
+            <svg class="v415-apls-wave" viewBox="0 0 200 70" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M0 38 H36 L44 38 L52 14 L60 58 L68 28 L74 38 H112 L120 38 L128 18 L136 54 L144 30 L150 38 H200"/>
+            </svg>
+            <div style="display:flex;align-items:center;gap:12px;min-width:0;position:relative;z-index:1;">
+              <span class="v415-apls-icon">${ic.pulse}</span>
+              <div style="min-width:0;">
+                <div class="v415-apls-title">APLS Emergency Algorithms</div>
+                <div class="v415-apls-sub">· 35 protocols</div>
+              </div>
+            </div>
+            <span style="font-size:1.15rem;font-weight:700;opacity:0.9;position:relative;z-index:1;">›</span>
+          </button>
+
+          <!-- Remaining 11 Charts in Uniform 2-Column White Icon Cards -->
+          <div class="v415-grid-2">
+            ${chartCards.map(c => `
+              <button type="button" onclick="${c.action}" class="v415-chart-card">
+                <span class="v415-card-icon">${c.icon}</span>
+                <div class="v415-card-body">
+                  <div class="v415-card-title">${esc(c.title)}</div>
+                  <div class="v415-card-sub">${esc(c.sub)}</div>
+                </div>
               </button>
             `).join('')}
           </div>
-        </section>
+        </div>
+      `;
+    };
 
-        <!-- 3. CORE CLINICAL LIBRARY & ALL 133 UPLOADS (VAN WYK STRICTLY HERE) -->
-        <section class="v37-card" aria-label="Core Clinical Library and Uploads">
-          <div class="v37-card-header">
-            <div>
-              <div style="font-size:0.95rem;font-weight:800;">Core Clinical Library &amp; All ${refCount} Uploads</div>
-              <div style="font-size:0.78rem;color:var(--text-secondary);">SA NDoH STG &amp; EML (Jul 2026) + PHC Appendices, Dr van Wyk’s Notes &amp; Methods, Bara 2024, Nelson’s, Dangor, NICD, SAPA, WHO, Gomella’s, Talley &amp; O’Connor’s &amp; all uploaded PDFs.</div>
-            </div>
-          </div>
-          <div style="padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px;">
-            <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('stg-eml')">SA STG &amp; EML + PHC Apps →</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('vanwyk-hub')">Dr van Wyk’s Clinical Notes →</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('mindmap')">Visual Mind Maps</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('chbah-2024')">Bara (CHBAH) 2024</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('nelson-7e')">Nelson’s Essentials</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('clinical-skills')">Dangor Clinical Skills</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('library')">Study Notes Library</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ddx-framework')">HOD DDx Framework</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('flashcards')">Flashcards · OSCE</button>
-            <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('ref-library')">Master Reference Library (${refCount})</button>
-          </div>
-          <div style="border-top:1px solid var(--border-subtle);">
-            <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[46px] px-4 py-3 text-left flex items-center justify-between gap-2 text-xs font-bold" style="color:var(--accent-text);background:var(--bg-subtle);cursor:pointer;">
-              <span>Browse All ${refCount} Indexed Books, Guidelines &amp; Uploaded PDFs</span>
-              <span data-chev="1" style="font-size:0.85rem;">▾</span>
+    return `
+      <div class="v415-study-root">
+        <!-- 1. UNIFIED ROUNDED SEARCH BAR + FILTER DRAWER -->
+        <section aria-label="Study Search">
+          <div class="v415-search-shell">
+            <span class="v415-search-icon" aria-hidden="true">${ic.search}</span>
+            <input id="v37StudyHeroSearch" type="search" class="v415-search-input"
+              placeholder="Search DKA, jaundice, STG, ${refCount} PDFs..."
+              aria-label="Search Study Hub"
+              oninput="COCKPIT_V37.handleStudyHeroSearch(this.value)" />
+            <button id="v415StudyFilterBtn" type="button" class="v415-filter-btn ${_studyFilterOpen ? 'active' : ''}"
+              onclick="COCKPIT_V37.toggleStudyFilter()"
+              aria-label="Browse all study sections" aria-expanded="${_studyFilterOpen ? 'true' : 'false'}"
+              title="All Study Sections (${studyPills.length})">
+              ${ic.sliders}
             </button>
-            <div class="hidden p-3 space-y-2" style="background:var(--bg-app);">
-              ${(() => {
-                const entries = (window.HUB_REF_LIBRARY && window.HUB_REF_LIBRARY.entries) || [];
-                const classifyShelf = (e) => {
-                  const raw = (e.category || (Array.isArray(e.topics) && e.topics[0] && e.topics[0].label) || '').toLowerCase();
-                  const title = ((e.title || '') + ' ' + (e.filename || '') + ' ' + (e.author || '')).toLowerCase();
-                  const txt = raw + ' ' + title;
-                  if (txt.includes('apls') || txt.includes('crash') || txt.includes('etat') || txt.includes('emergency') || txt.includes('resus')) return 'Emergency, APLS & Resuscitation';
-                  if (txt.includes('stg') || txt.includes('eml') || txt.includes('phc') || txt.includes('ndoh') || txt.includes('dosing')) return 'SA NDoH STG, EML & Dosing Guidelines';
-                  if (txt.includes('chbah') || txt.includes('bara') || txt.includes('rmmch')) return 'CHBAH (Bara) & SA Hospital Protocols';
-                  if (txt.includes('neonat') || txt.includes('nicu') || txt.includes('sono') || txt.includes('cranial') || txt.includes('gomella')) return 'Neonatology & NICU';
-                  if (txt.includes('pulmon') || txt.includes('bronchio') || txt.includes('asthma') || txt.includes('ventilat') || txt.includes('picu') || txt.includes('critical care') || txt.includes('blood gas')) return 'Pulmonology, PICU & Ventilation';
-                  if (txt.includes('cardio') || txt.includes('ecg') || txt.includes('parks')) return 'Cardiology & ECGs';
-                  if (txt.includes('endocrin') || txt.includes('dka') || txt.includes('fluid') || txt.includes('diabet') || txt.includes('wyk')) return 'Endocrinology, Fluids & DKA';
-                  if (txt.includes('hiv') || txt.includes('tb') || txt.includes('infect') || txt.includes('meningitis') || txt.includes('exanthem') || txt.includes('ebv') || txt.includes('pep')) return 'Infectious Diseases, HIV & TB';
-                  if (txt.includes('gastro') || txt.includes('liver') || txt.includes('palf') || txt.includes('hepat') || txt.includes('nutrition') || txt.includes('sam')) return 'Gastroenterology, Hepatology & Nutrition';
-                  if (txt.includes('neuro') || txt.includes('psych') || txt.includes('develop')) return 'Neurology, Neurodevelopment & Psychiatry';
-                  if (txt.includes('exam') || txt.includes('talley') || txt.includes('dangor') || txt.includes('osce') || txt.includes('procedure') || txt.includes('approach') || txt.includes('ddx')) return 'Clinical Examination, OSCE & Procedures';
-                  if (txt.includes('nelson') || txt.includes('coovadia') || txt.includes('textbook') || txt.includes('study notes') || txt.includes('mcq') || txt.includes('subspecialt') || txt.includes('nephro') || txt.includes('haemat') || txt.includes('allergy') || txt.includes('rheum') || txt.includes('ortho') || txt.includes('social') || txt.includes('biostat') || txt.includes('ambulatory')) return 'Core Textbooks, Subspecialties & Study Notes';
-                  return 'General Reference & Clinical Guides';
-                };
-                const byCat = {};
-                entries.forEach(e => { const c = classifyShelf(e); (byCat[c] = byCat[c] || []).push(e); });
-                return Object.keys(byCat).sort().map(cat => `
-                  <div style="border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-surface);overflow:hidden;">
-                    <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[44px] px-3 py-2.5 text-left flex items-center justify-between gap-2" class="v40-btn-plain">
-                      <span style="font-weight:700;font-size:0.8rem;color:var(--text-primary);">${esc(cat)}</span>
-                      <span class="tabular-num" style="font-size:0.72rem;color:var(--accent-text);background:var(--accent-soft);padding:2px 8px;border-radius:999px;flex-shrink:0;">${byCat[cat].length}</span>
-                    </button>
-                    <div class="hidden px-3 pb-2.5 divide-y" style="border-top:1px solid var(--border-subtle);border-color:var(--border-subtle);">
-                      ${byCat[cat].map(it => {
-                        const targetView = (Array.isArray(it.topics) && it.topics[0] && it.topics[0].view) ? it.topics[0].view : 'ref-library';
-                        return `<button type="button" onclick="COCKPIT_V37.openView('${esc(targetView)}')" class="w-full text-left py-2.5 min-h-[44px] flex items-center justify-between gap-2 text-xs hover:opacity-80" class="v40-btn-plain">
-                          <span><b style="color:var(--text-primary);">${esc(it.title || it.filename)}</b>${it.author ? '<span style="color:var(--text-muted);"> · ' + esc(it.author) + '</span>' : ''}</span>
-                          <span style="color:var(--accent-text);font-weight:700;white-space:nowrap;">Open →</span>
-                        </button>`;
-                      }).join('')}
-                    </div>
-                  </div>
-                `).join('');
-              })()}
+          </div>
+
+          <div id="v415StudySectionsDrawer" class="v415-sections-drawer ${_studyFilterOpen ? '' : 'hidden'}" role="menu" aria-label="All Study Sections">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px;">
+              <span style="font-size:0.72rem;font-weight:800;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent-text);">All Study Sections (${studyPills.length})</span>
+              <button type="button" onclick="COCKPIT_V37.toggleStudyFilter()" style="font-size:0.74rem;font-weight:700;color:var(--text-secondary);background:none;border:none;cursor:pointer;min-height:32px;padding:0 6px;">Close</button>
             </div>
+            <div class="v415-sections-grid">
+              ${studyPills.map(p => `
+                <button type="button" role="menuitem" onclick="COCKPIT_V37.openPill('${p.view}', '${p.subKey || ''}')" class="v37-selector-item ${p.view === 'study-hub' ? 'active' : ''}">
+                  <div class="v40-min0">
+                    <div class="v37-selector-item-title">${esc(p.label)}</div>
+                    ${p.desc ? `<div class="v37-selector-item-desc">${esc(p.desc)}</div>` : ''}
+                  </div>
+                  <span style="font-size:0.72rem;font-weight:800;color:var(--accent-text);flex-shrink:0;">Open →</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div id="v37StudyHeroResults" class="hidden"></div>
+        </section>
+
+        <!-- 2. SLIM SINGLE-LINE CONTINUE STRIP -->
+        <button type="button" class="v415-continue-strip" onclick="COCKPIT_V37.openView('${esc(resume.view)}')">
+          <span class="v415-continue-left">
+            ${ic.bookmark}
+            <span class="truncate">Continue: <strong>${esc(resume.label)}</strong></span>
+          </span>
+          <span class="v415-continue-cta">Resume →</span>
+        </button>
+
+        <!-- 3. COMPACT LEARNING LOOP SUMMARY CARD -->
+        <section class="v415-loop-card" aria-label="Learning Loop">
+          <div class="v415-loop-head">
+            <div class="v415-loop-title">${ic.loop}<span>Learning Loop</span></div>
+          </div>
+
+          <div class="v415-loop-grid">
+            <button type="button" onclick="COCKPIT_V37.openView('nelson-7e')" class="v415-loop-metric" title="Nelson 8th Edition Chapters Studied">
+              <span class="v415-loop-mlabel">Nelson 8e</span>
+              <div class="v415-loop-mrow">
+                <span class="v415-loop-mval">${nStudiedCnt}/${nTotal}</span>
+                ${miniRingSvg(nPct)}
+              </div>
+            </button>
+            <button type="button" onclick="COCKPIT_V37.openView('nelson-7e')" class="v415-loop-metric" title="Nelson 8th Edition Section Quizzes">
+              <span class="v415-loop-mlabel">Quizzes</span>
+              <div class="v415-loop-mrow">
+                <span class="v415-loop-mval">${nQuizAns}/130</span>
+                ${miniRingSvg(qPct)}
+              </div>
+            </button>
+            <button type="button" onclick="COCKPIT_V37.openView('neonatal-workbench')" class="v415-loop-metric" title="Neonatology Units Completed">
+              <span class="v415-loop-mlabel">Neonates</span>
+              <div class="v415-loop-mrow">
+                <span class="v415-loop-mval">${neoCnt}</span>
+                ${miniRingSvg(neoPct)}
+              </div>
+            </button>
+            <button id="v415ErrorsTile" type="button" onclick="COCKPIT_V37.toggleStudyErrors()" aria-expanded="${_studyErrorsOpen ? 'true' : 'false'}" class="v415-loop-metric ${_studyErrorsOpen ? 'is-open' : ''}" title="Open Error Analysis & Study Reflection Log">
+              <span class="v415-loop-mlabel">Errors</span>
+              <div class="v415-loop-mrow">
+                <span class="v415-loop-mval">${reflections.length}</span>
+                ${miniRingSvg(errPct)}
+              </div>
+            </button>
+          </div>
+
+          <div class="v415-loop-actions">
+            <button type="button" class="v415-btn-solid" onclick="COCKPIT_V37.openView('mcq-bank')">${ic.mcq}<span>Practice MCQs</span></button>
+            <button type="button" class="v415-btn-outline" onclick="COCKPIT_V37.openView('flashcards')">${ic.srs}<span>SRS Recall</span></button>
+          </div>
+
+          <!-- Collapsible Error Analysis & Study Reflection Log (Toggled by Tapping Errors) -->
+          <div id="v415ErrorsDrawer" class="${_studyErrorsOpen ? '' : 'hidden'} pt-3 space-y-3" style="border-top:1px solid var(--border-subtle);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+              <span style="font-size:0.78rem;font-weight:800;color:var(--accent-text);">Error Analysis &amp; Study Reflection Log (${reflections.length})</span>
+              <button type="button" onclick="COCKPIT_V37.toggleStudyErrors()" style="font-size:0.74rem;font-weight:700;color:var(--text-secondary);background:none;border:none;cursor:pointer;min-height:32px;padding:0 6px;">Hide ▴</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="v41RefTopic" type="text" maxlength="120" placeholder="Topic (e.g. DKA K+ replacement, Nelson Ch. 171)" class="v41-input" aria-label="Reflection topic" />
+              <select id="v41RefType" class="v41-input" aria-label="Error category">
+                <option value="Knowledge Gap">Knowledge Gap</option>
+                <option value="SA STG vs US Difference">SA STG vs US Difference</option>
+                <option value="Calculation / Dose Trap">Calculation / Dose Trap</option>
+                <option value="Misread Stem / Exam Technique">Misread Stem / Exam Technique</option>
+              </select>
+              <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.addReflection()">Save Reflection</button>
+            </div>
+            <textarea id="v41RefNote" rows="2" maxlength="400" placeholder="Key takeaway or rule to remember next time..." class="v41-input w-full" aria-label="Reflection takeaway"></textarea>
+            <div id="v41RefFeedback" class="text-xs font-semibold" style="color:var(--accent-text);"></div>
+            ${reflections.length ? `
+              <div class="space-y-2 max-h-60 overflow-y-auto">
+                ${reflections.slice(0, 15).map(r => `
+                  <div class="v41-reflection-box">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                      <div>
+                        <span class="v41-ref-badge">${esc(r.type)}</span>
+                        <strong style="font-size:0.8rem;color:var(--text-primary);margin-left:6px;">${esc(r.topic)}</strong>
+                        <span style="font-size:0.7rem;color:var(--text-muted);margin-left:6px;">${esc(r.date)}</span>
+                      </div>
+                      <button type="button" aria-label="Remove reflection" onclick="COCKPIT_V37.removeReflection('${esc(r.id)}')" style="font-size:0.72rem;color:var(--text-muted);min-height:32px;padding:2px 8px;border-radius:6px;border:1px solid var(--border-subtle);background:transparent;cursor:pointer;">Remove</button>
+                    </div>
+                    <div style="font-size:0.78rem;color:var(--text-secondary);margin-top:4px;line-height:1.45;">${esc(r.note)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : '<p style="font-size:0.76rem;color:var(--text-secondary);">No reflections logged yet. After missing an MCQ or reviewing a difficult ward case, log the error type and 1-sentence takeaway here for targeted revision.</p>'}
           </div>
         </section>
 
-        <!-- 4. WITS MMED RESEARCH (STRICTLY LAST ON THE PAGE — COLLAPSED BY DEFAULT) -->
-        <section class="v37-card" aria-label="Wits MMed Research">
-          <button type="button" onclick="COCKPIT_V37.toggleAccordion(this)" aria-expanded="false" class="w-full min-h-[52px] px-4 py-3 text-left flex items-center justify-between gap-2" class="v40-btn-plain">
-            <div>
-              <div style="font-size:0.92rem;font-weight:800;color:var(--text-primary);">Wits MMed Research</div>
-              <div class="v40-muted-sm">Research methodology, biostatistics, HREC protocol checklists &amp; dissertation prep.</div>
-            </div>
-            <span data-chev="1" style="font-size:0.88rem;color:var(--accent-text);font-weight:800;flex-shrink:0;">▾</span>
-          </button>
-          <div class="hidden" style="border-top:1px solid var(--border-subtle);padding:12px 16px;">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-              <button type="button" class="v37-btn-primary" onclick="COCKPIT_V37.openView('wits-mmed')">Open Wits MMed Research →</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('biostats-ebm')">Biostats &amp; EBM Drill</button>
-              <button type="button" class="v37-btn-ghost" onclick="COCKPIT_V37.openView('high-yield')">Wits High-Yield Centre</button>
-            </div>
-            <div style="font-size:0.76rem;color:var(--text-secondary);line-height:1.45;">
-              <b>Protocol Milestones:</b> PICO framing → Literature review → Wits HREC ethics submission → REDCap data capture → Biostatistics (sample size, parametric vs non-parametric, regression) → Submissible manuscript.
-            </div>
+        <!-- 4. STICKY 3-TAB SEGMENTED CONTROL -->
+        <div class="v415-seg-sticky">
+          <div class="v415-seg-bar" role="tablist" aria-label="Study Hub Sections">
+            <button type="button" role="tab" aria-selected="${_studySegment === 'charts' ? 'true' : 'false'}" class="v415-seg-btn ${_studySegment === 'charts' ? 'active' : ''}" onclick="COCKPIT_V37.setStudySegment('charts')">Clinical Charts (12)</button>
+            <button type="button" role="tab" aria-selected="${_studySegment === 'library' ? 'true' : 'false'}" class="v415-seg-btn ${_studySegment === 'library' ? 'active' : ''}" onclick="COCKPIT_V37.setStudySegment('library')">Library (${refCount})</button>
+            <button type="button" role="tab" aria-selected="${_studySegment === 'mmed' ? 'true' : 'false'}" class="v415-seg-btn ${_studySegment === 'mmed' ? 'active' : ''}" onclick="COCKPIT_V37.setStudySegment('mmed')">MMed Research</button>
           </div>
-        </section>
+        </div>
+
+        <!-- 5. ACTIVE SEGMENT PANEL -->
+        ${renderTabPanel()}
       </div>
     `;
   }
@@ -1413,7 +1753,43 @@
     }, 150);
   }
 
+  function addReflection() {
+    const tEl = document.getElementById('v41RefTopic');
+    const tyEl = document.getElementById('v41RefType');
+    const nEl = document.getElementById('v41RefNote');
+    const fb = document.getElementById('v41RefFeedback');
+    const topic = tEl ? tEl.value.trim() : '';
+    const type = tyEl ? tyEl.value : 'Knowledge Gap';
+    const note = nEl ? nEl.value.trim() : '';
+    if (!topic || !note) {
+      if (fb) fb.textContent = 'Please enter both a topic and a short takeaway before saving.';
+      announceLive('Please enter both a topic and a takeaway.');
+      return;
+    }
+    const list = readJson(REFLECTIONS_KEY, []);
+    list.unshift({ id: 'ref_' + Date.now(), topic, type, note, date: new Date().toISOString().slice(0, 10) });
+    writeJson(REFLECTIONS_KEY, list.slice(0, 100));
+    _studyErrorsOpen = true;
+    announceLive('Study reflection saved.');
+    if (_activeView === 'study-hub') { const r = document.getElementById('viewRoot'); if (r) r.innerHTML = renderStudyHub(); } else if (window.HUB && typeof window.HUB.renderCurrentView === 'function') {
+      window.HUB.renderCurrentView();
+    }
+  }
+  function removeReflection(id) {
+    if (typeof window.confirm === 'function' && !window.confirm('Remove this reflection entry?')) return;
+    const list = readJson(REFLECTIONS_KEY, []).filter(r => r.id !== id);
+    writeJson(REFLECTIONS_KEY, list);
+    _studyErrorsOpen = true;
+    announceLive('Study reflection removed.');
+    if (_activeView === 'study-hub') { const r = document.getElementById('viewRoot'); if (r) r.innerHTML = renderStudyHub(); } else if (window.HUB && typeof window.HUB.renderCurrentView === 'function') {
+      window.HUB.renderCurrentView();
+    }
+  }
+
   window.COCKPIT_V37 = {
+    addReflection,
+    removeReflection,
+    announceLive,
     TABS,
     VIEW_TO_TAB,
     ActivePatient,
@@ -1439,6 +1815,9 @@
     runSearchHit,
     renderHowToHub,
     renderStudyHub,
+    setStudySegment,
+    toggleStudyFilter,
+    toggleStudyErrors,
     renderVanWykHub,
     onViewChanged
   };

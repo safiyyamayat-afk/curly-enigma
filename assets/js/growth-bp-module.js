@@ -9,6 +9,10 @@
 
   const ui = {
     tab: 'growth',
+    vitalsAgeMo: '36',
+    mphSex: 'm',
+    fatherCm: '175',
+    motherCm: '162',
     vAgeMonths: 24, vHr: 115, vRr: 26, vTemp: 36.8, vCrt: 1.5, vFatherCm: 175, vMotherCm: 162, vUpperCm: 52, vLowerCm: 48,
     sex: 'M',
     ageMonths: '24',
@@ -39,8 +43,11 @@
   }
 
   function validNum(val, min, max) {
-    const n = Number(val);
-    if (val === '' || val == null || !Number.isFinite(n) || n < min || n > max) return null;
+    if (val === '' || val == null) return null;
+    const n = (window.HUB_CALC && typeof window.HUB_CALC.safeNum === 'function')
+      ? window.HUB_CALC.safeNum(val)
+      : Number(String(val).trim().replace(',', '.'));
+    if (n === null || !Number.isFinite(n) || n < min || n > max) return null;
     return n;
   }
 
@@ -379,6 +386,128 @@
             ]) : ''}
             ${window.HUB_CALC && window.HUB_CALC.sourceBadge ? window.HUB_CALC.sourceBadge('KDIGO AKI • Bedside Schwartz • SA STG Sec 6.3') : `<div class="text-[11px] text-slate-500 font-semibold">Source: ${esc(r.ref)}</div>`}
           `}
+        </div>
+      `;
+    } else if (ui.tab === 'vitals') {
+      const ageM = validNum(ui.vitalsAgeMo, 0, 216);
+      const APLS_BANDS = [
+        { label: 'Neonate (<1 mo)', minM: 0, maxM: 1, hr: '110–160', rr: '30–50', sbp: '60–80', hypo: '<60', ett: '3.0–3.5 uncuffed' },
+        { label: 'Infant (1–12 mo)', minM: 1, maxM: 12, hr: '100–160', rr: '25–40', sbp: '70–95', hypo: '<70', ett: '3.5–4.0 cuffed (3.0–3.5)' },
+        { label: 'Toddler (1–2 y)', minM: 12, maxM: 24, hr: '95–140', rr: '25–35', sbp: '80–100', hypo: '<72', ett: '4.0 cuffed' },
+        { label: 'Preschool (2–5 y)', minM: 24, maxM: 60, hr: '80–120', rr: '22–30', sbp: '85–105', hypo: '<70 + 2×age', ett: '4.5–5.0 cuffed' },
+        { label: 'School Age (6–11 y)', minM: 60, maxM: 144, hr: '70–110', rr: '18–24', sbp: '90–115', hypo: '<70 + 2×age', ett: '5.5–6.5 cuffed' },
+        { label: 'Adolescent (≥12 y)', minM: 144, maxM: 240, hr: '60–100', rr: '12–20', sbp: '100–125', hypo: '<90', ett: '6.5–7.5 cuffed' }
+      ];
+      const matchedBand = ageM !== null ? (APLS_BANDS.find(b => ageM >= b.minM && ageM < b.maxM) || APLS_BANDS[APLS_BANDS.length - 1]) : null;
+      const ageY = ageM !== null ? (ageM / 12) : null;
+      const calcHypo = ageY !== null ? (ageY < 1 ? 70 : (ageY >= 10 ? 90 : Math.round(70 + 2 * ageY))) : null;
+
+      const fCm = validNum(ui.fatherCm, 110, 230);
+      const mCm = validNum(ui.motherCm, 110, 230);
+      let mphHtml = '<div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">Enter valid Father and Mother heights (110–230 cm). Decimal commas (e.g. 165,5) are supported.</div>';
+      if (fCm !== null && mCm !== null) {
+        const mph = ui.mphSex === 'm' ? ((fCm + mCm + 13) / 2) : ((fCm + mCm - 13) / 2);
+        const low = (mph - 8.5).toFixed(1);
+        const high = (mph + 8.5).toFixed(1);
+        mphHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div class="p-4 rounded-xl bg-teal-50 border border-teal-200">
+              <div class="text-teal-800 font-semibold">Mid-Parental Height (MPH)</div>
+              <div class="text-2xl font-extrabold text-teal-950">${mph.toFixed(1)} <span class="text-xs font-normal">cm</span></div>
+              <div class="text-[11px] text-teal-800 font-semibold">${ui.mphSex === 'm' ? 'Boy: (F + M + 13) ÷ 2' : 'Girl: (F + M − 13) ÷ 2'}</div>
+            </div>
+            <div class="p-4 rounded-xl bg-sky-50 border border-sky-200">
+              <div class="text-sky-800 font-semibold">Target Adult Height Range (±8.5 cm)</div>
+              <div class="text-2xl font-extrabold text-sky-950">${low} – ${high} <span class="text-xs font-normal">cm</span></div>
+              <div class="text-[11px] text-sky-800 font-semibold">~3rd to 97th genetic target centile</div>
+            </div>
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-slate-700 font-semibold">Clinical Use (Short Stature Workup)</div>
+              <div class="text-[11px] text-slate-700 leading-relaxed mt-1">Compare child’s projected adult height centile against MPH target range. Deviation &gt;2 SD below MPH warrants endocrine / systemic evaluation (Nelson 8e Ch. 173).</div>
+            </div>
+          </div>
+        `;
+      }
+
+      panel = `
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h3 class="font-extrabold text-base text-slate-900">Paediatric Normal Vitals by Age (APLS 7th Ed)</h3>
+              <p class="text-xs text-slate-500">Enter age in months (supports decimal commas, e.g. 18,5) to highlight age-specific HR, RR, SBP &amp; hypotension threshold.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
+              <label class="space-y-1">
+                <span class="font-bold text-slate-700">Child Age (months, 0–216)</span>
+                <input type="text" inputmode="decimal" value="${esc(ui.vitalsAgeMo)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="GROWTH_BP_MODULE.set('vitalsAgeMo', this.value)" class="w-full px-3 py-2 min-h-[44px] rounded-xl border border-slate-300 font-semibold" />
+              </label>
+              ${matchedBand ? `
+                <div class="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div class="p-3 rounded-xl bg-teal-50 border border-teal-200"><div class="text-[10px] font-bold text-teal-800 uppercase">HR (bpm)</div><div class="text-base font-extrabold text-teal-950">${matchedBand.hr}</div></div>
+                  <div class="p-3 rounded-xl bg-sky-50 border border-sky-200"><div class="text-[10px] font-bold text-sky-800 uppercase">RR (/min)</div><div class="text-base font-extrabold text-sky-950">${matchedBand.rr}</div></div>
+                  <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-800 uppercase">Normal SBP</div><div class="text-base font-extrabold text-emerald-950">${matchedBand.sbp}</div></div>
+                  <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[10px] font-bold text-rose-800 uppercase">Hypotension</div><div class="text-base font-extrabold text-rose-950">&lt;${calcHypo} mmHg</div></div>
+                </div>
+              ` : '<div class="sm:col-span-2 p-3 rounded-xl bg-rose-50 border border-rose-300 text-xs font-bold text-rose-900">Enter a valid age between 0 and 216 months.</div>'}
+            </div>
+            <details class="rounded-xl border border-slate-200 bg-slate-50/70">
+              <summary class="px-4 py-3 text-xs font-extrabold text-slate-800 cursor-pointer select-none min-h-[44px] flex items-center justify-between">
+                <span>Full APLS 7e Age-Band Vitals &amp; ETT Reference Table</span>
+                <span class="text-teal-700">Tap to expand / collapse ▾</span>
+              </summary>
+              <div class="p-3 overflow-x-auto border-t border-slate-200 bg-white">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-100 text-slate-700">
+                      <th class="p-2 font-bold">Age Band</th>
+                      <th class="p-2 font-bold">HR (bpm)</th>
+                      <th class="p-2 font-bold">RR (/min)</th>
+                      <th class="p-2 font-bold">Normal SBP</th>
+                      <th class="p-2 font-bold">Hypotension</th>
+                      <th class="p-2 font-bold">ETT Size</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200">
+                    ${APLS_BANDS.map(b => `
+                      <tr class="${matchedBand && matchedBand.label === b.label ? 'bg-teal-50 font-bold' : ''}">
+                        <td class="p-2 text-slate-900">${esc(b.label)}</td>
+                        <td class="p-2">${esc(b.hr)}</td>
+                        <td class="p-2">${esc(b.rr)}</td>
+                        <td class="p-2">${esc(b.sbp)}</td>
+                        <td class="p-2 text-rose-700 font-semibold">${esc(b.hypo)}</td>
+                        <td class="p-2">${esc(b.ett)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div>
+              <h3 class="font-extrabold text-base text-slate-900">Mid-Parental Height (MPH) &amp; Genetic Target Calculator</h3>
+              <p class="text-xs text-slate-500">Tanner formula • Boys: (Father + Mother + 13) ÷ 2 • Girls: (Father + Mother − 13) ÷ 2</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <label class="space-y-1">
+                <span class="font-bold text-slate-700">Child Sex</span>
+                <select onchange="GROWTH_BP_MODULE.set('mphSex', this.value)" class="w-full px-3 py-2 min-h-[44px] rounded-xl border border-slate-300 bg-white font-semibold">
+                  <option value="m" ${ui.mphSex === 'm' ? 'selected' : ''}>Male (Boy)</option>
+                  <option value="f" ${ui.mphSex === 'f' ? 'selected' : ''}>Female (Girl)</option>
+                </select>
+              </label>
+              <label class="space-y-1">
+                <span class="font-bold text-slate-700">Father’s Height (cm)</span>
+                <input type="text" inputmode="decimal" value="${esc(ui.fatherCm)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="GROWTH_BP_MODULE.set('fatherCm', this.value)" class="w-full px-3 py-2 min-h-[44px] rounded-xl border border-slate-300 font-semibold" />
+              </label>
+              <label class="space-y-1">
+                <span class="font-bold text-slate-700">Mother’s Height (cm)</span>
+                <input type="text" inputmode="decimal" value="${esc(ui.motherCm)}" onkeydown="if(event.key==='Enter')this.blur()" onchange="GROWTH_BP_MODULE.set('motherCm', this.value)" class="w-full px-3 py-2 min-h-[44px] rounded-xl border border-slate-300 font-semibold" />
+              </label>
+            </div>
+            ${mphHtml}
+          </div>
         </div>
       `;
     }

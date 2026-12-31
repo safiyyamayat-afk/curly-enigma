@@ -176,10 +176,10 @@
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-1.5">
                     <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold shrink-0">${esc(x.entry.id)}</span>
-                    ${x.pagesNote ? `<span class="text-[10px] font-bold text-teal-700 truncate">${esc(x.pagesNote)}</span>` : ''}
+                    ${x.pagesNote ? `<span class="text-[10px] font-bold text-teal-700 leading-snug break-words">${esc(x.pagesNote)}</span>` : ''}
                   </div>
-                  <div class="text-xs font-bold text-slate-800 group-hover:text-teal-950 truncate mt-0.5">${esc(x.entry.title)}</div>
-                  <div class="text-[10px] text-slate-500 truncate">${esc(x.entry.author)}</div>
+                  <div class="text-xs font-bold text-slate-800 group-hover:text-teal-950 leading-snug break-words mt-0.5">${esc(x.entry.title)}</div>
+                  <div class="text-[10px] text-slate-500 leading-snug break-words">${esc(x.entry.author)}</div>
                 </div>
                 <span class="text-[11px] font-extrabold text-teal-700 shrink-0 mt-1">Details</span>
               </button>
@@ -302,18 +302,75 @@
     else if (typeof window.render === 'function') window.render();
   }
 
-  function renderView() {
-    const lib = getLib();
-    const audit = runLiveAudit();
-    const customBase = getCustomBaseUrl();
+  function getFilteredEntries(lib) {
     const q = state.query.trim().toLowerCase();
-    const filtered = lib.entries.filter(e => {
+    return (lib.entries || []).filter(e => {
       if (state.statusFilter === 'Integrated' && e.status !== 'Integrated') return false;
       if (state.statusFilter === 'Pending' && e.status === 'Integrated') return false;
       if (!q) return true;
       const hay = (e.id + ' ' + e.title + ' ' + e.author + ' ' + e.filename + ' ' + (e.topics || []).map(t => t.label).join(' ')).toLowerCase();
       return hay.includes(q);
     });
+  }
+
+  function renderLibraryRows(filtered) {
+    if (!filtered.length) {
+      return `<tr><td colspan="5" class="p-6 text-center text-xs text-slate-500 font-semibold">No matching sources found for "${esc(state.query)}".</td></tr>`;
+    }
+    return filtered.map(e => {
+      const optUrl = buildOptionalFileUrl(e.filename, 1);
+      return `
+        <tr class="odd:bg-white even:bg-slate-50/70 hover:bg-teal-50/40">
+          <td class="p-2.5 border-b border-slate-200 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold">${esc(e.id)}</span>
+          </td>
+          <td class="p-2.5 border-b border-slate-200 font-bold text-slate-900">
+            ${esc(e.title)}
+            <div class="text-[10px] font-mono text-slate-500 mt-0.5">${esc(e.filename)} (${e.size_mb} MB)
+              ${optUrl ? `<a href="${esc(optUrl)}" target="_blank" rel="noopener" class="ml-1.5 text-teal-700 underline font-sans font-extrabold">Open PDF ↗</a>` : ''}
+            </div>
+          </td>
+          <td class="p-2.5 border-b border-slate-200 text-slate-700">${esc(e.author)}</td>
+          <td class="p-2.5 border-b border-slate-200">
+            <div class="flex flex-wrap gap-1">
+              ${(e.topics || []).map(t => `
+                <button type="button" onclick="REF_LIBRARY_MODULE.jumpTopic('${esc(t.view)}','${esc(t.specId || '')}','${esc(t.protId || '')}')"
+                  class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-extrabold">
+                  ${esc(t.label)}
+                </button>
+              `).join('')}
+            </div>
+          </td>
+          <td class="p-2.5 border-b border-slate-200 whitespace-nowrap">
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${e.status === 'Integrated'
+              ? 'bg-emerald-100 text-emerald-900'
+              : 'bg-amber-100 text-amber-900'}">
+              ${esc(e.status)}
+            </span>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function patchLibraryResults() {
+    const lib = getLib();
+    const filtered = getFilteredEntries(lib);
+    const tbody = typeof document !== 'undefined' && document.getElementById('refLibTableBody');
+    const cnt = typeof document !== 'undefined' && document.getElementById('refLibCount');
+    if (tbody) {
+      tbody.innerHTML = renderLibraryRows(filtered);
+      if (cnt) cnt.textContent = filtered.length + ' shown';
+      return true;
+    }
+    return false;
+  }
+
+  function renderView() {
+    const lib = getLib();
+    const audit = runLiveAudit();
+    const customBase = getCustomBaseUrl();
+    const filtered = getFilteredEntries(lib);
 
     return `
       <div id="refLibraryRoot" class="space-y-4 max-w-6xl mx-auto pb-8">
@@ -374,7 +431,7 @@
               <option value="Integrated" ${state.statusFilter === 'Integrated' ? 'selected' : ''}>Integrated (${audit.integrated})</option>
               <option value="Pending" ${state.statusFilter === 'Pending' ? 'selected' : ''}>Pending Full Extraction (${audit.pending.length})</option>
             </select>
-            <span class="text-xs font-bold text-slate-500">${filtered.length} shown</span>
+            <span id="refLibCount" class="text-xs font-bold text-slate-500">${filtered.length} shown</span>
           </div>
 
           <div class="rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden">
@@ -389,41 +446,8 @@
                     <th class="p-2.5 border-b border-slate-700">Status</th>
                   </tr>
                 </thead>
-                <tbody>
-                  ${filtered.map(e => {
-                    const optUrl = buildOptionalFileUrl(e.filename, 1);
-                    return `
-                      <tr class="odd:bg-white even:bg-slate-50/70 hover:bg-teal-50/40">
-                        <td class="p-2.5 border-b border-slate-200 whitespace-nowrap">
-                          <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-extrabold">${esc(e.id)}</span>
-                        </td>
-                        <td class="p-2.5 border-b border-slate-200 font-bold text-slate-900">
-                          ${esc(e.title)}
-                          <div class="text-[10px] font-mono text-slate-500 mt-0.5">${esc(e.filename)} (${e.size_mb} MB)
-                            ${optUrl ? `<a href="${esc(optUrl)}" target="_blank" rel="noopener" class="ml-1.5 text-teal-700 underline font-sans font-extrabold">Open PDF ↗</a>` : ''}
-                          </div>
-                        </td>
-                        <td class="p-2.5 border-b border-slate-200 text-slate-700">${esc(e.author)}</td>
-                        <td class="p-2.5 border-b border-slate-200">
-                          <div class="flex flex-wrap gap-1">
-                            ${(e.topics || []).map(t => `
-                              <button type="button" onclick="REF_LIBRARY_MODULE.jumpTopic('${esc(t.view)}','${esc(t.specId || '')}','${esc(t.protId || '')}')"
-                                class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[10px] font-extrabold">
-                                ${esc(t.label)}
-                              </button>
-                            `).join('')}
-                          </div>
-                        </td>
-                        <td class="p-2.5 border-b border-slate-200 whitespace-nowrap">
-                          <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${e.status === 'Integrated'
-                            ? 'bg-emerald-100 text-emerald-900'
-                            : 'bg-amber-100 text-amber-900'}">
-                            ${esc(e.status)}
-                          </span>
-                        </td>
-                      </tr>
-                    `;
-                  }).join('')}
+                <tbody id="refLibTableBody">
+                  ${renderLibraryRows(filtered)}
                 </tbody>
               </table>
             </div>
@@ -453,7 +477,7 @@
               ${audit.pending.map(p => `
                 <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
                   <span class="font-extrabold text-amber-950">${esc(p.id)}</span>
-                  <div class="text-[11px] text-slate-700 truncate">${esc(p.filename)} (${p.size_mb} MB)</div>
+                  <div class="text-[11px] text-slate-700 leading-snug break-words">${esc(p.filename)} (${p.size_mb} MB)</div>
                 </div>
               `).join('')}
             </div>
@@ -474,7 +498,7 @@
   window.REF_LIBRARY_MODULE = {
     renderView,
     setTab(t) { state.tab = t; rerender(); },
-    setQuery(v) { state.query = v; rerender(); },
+    setQuery(v) { state.query = v; if (!patchLibraryResults()) rerender(); },
     setStatusFilter(v) { state.statusFilter = v; rerender(); },
     toggleBaseEditor() { state.editingBase = !state.editingBase; rerender(); },
     saveBaseUrl() {
